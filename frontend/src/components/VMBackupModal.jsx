@@ -18,6 +18,7 @@ import {
 import { api } from '../api/client';
 
 export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, showToast }) {
+  const isAdmin = user?.role ? user.role.toUpperCase() === 'ADMIN' : api.isAdmin();
   const isVMware = vm?.hypervisor_type === 'VMWARE';
   const defaultProvider = vm?.backup_provider && vm.backup_provider !== 'NONE'
     ? vm.backup_provider
@@ -25,60 +26,115 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
   const defaultMode = vm?.backup_mode && vm.backup_mode !== 'NONE'
     ? vm.backup_mode
     : 'WARM';
+  const defaultSchedule = vm?.backup_schedule && !['NONE', 'MANUAL'].includes(vm.backup_schedule)
+    ? vm.backup_schedule
+    : (defaultMode === 'COLD' ? 'WEEKLY' : 'DAILY');
 
   const [backups, setBackups] = useState([]);
+  const [storages, setStorages] = useState([]);
+  const [selectedStorageRepo, setSelectedStorageRepo] = useState('');
+  const [filterModeTab, setFilterModeTab] = useState('ALL'); // 'ALL' | 'WARM' | 'COLD'
   const [loading, setLoading] = useState(true);
+  const [syncingEnv, setSyncingEnv] = useState(false);
   const [creatingBackup, setCreatingBackup] = useState(false);
   const [restoringId, setRestoringId] = useState(null);
   const [confirmRestoreBackup, setConfirmRestoreBackup] = useState(null);
   const [startAfterRestore, setStartAfterRestore] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
 
-  // Create Backup Form State
+  // Auto-Backup Policy State (Admin Only)
   const [selectedMode, setSelectedMode] = useState(defaultMode);
   const [selectedProvider, setSelectedProvider] = useState(defaultProvider);
-  const [notes, setNotes] = useState('');
+  const [selectedSchedule, setSelectedSchedule] = useState(defaultSchedule);
   const [error, setError] = useState('');
 
   const loadBackups = useCallback(async () => {
     if (!vm?.id) return;
     setLoading(true);
     try {
-      const list = await api.getVMBackups(vm.id);
-      setBackups(Array.isArray(list) ? list : []);
+      const [list, stList] = await Promise.all([
+        api.getVMBackups(vm.id),
+        api.getBackupStorages(vm.cluster_id).catch(() => [])
+      ]);
+      const backupArr = Array.isArray(list) ? list : [];
+      setBackups(backupArr);
+      const stArr = Array.isArray(stList) ? stList : [];
+      setStorages(stArr);
+      if (!selectedStorageRepo) {
+        if (backupArr[0]?.storage_repo) {
+          setSelectedStorageRepo(backupArr[0].storage_repo);
+        } else if (stArr[0]?.id) {
+          setSelectedStorageRepo(stArr[0].id);
+        }
+      }
     } catch (err) {
       setError(err.message || 'Gagal memuat daftar snapshot backup');
     } finally {
       setLoading(false);
     }
-  }, [vm?.id]);
+  }, [vm?.id, vm?.cluster_id, selectedStorageRepo]);
 
   useEffect(() => {
     loadBackups();
   }, [loadBackups]);
 
-  const handleCreateBackup = async (e) => {
-    if (e) e.preventDefault();
+  const handleSyncEnvironment = async () => {
+    setSyncingEnv(true);
     setError('');
-    setCreatingBackup(true);
     try {
-      const provider = isVMware ? selectedProvider : 'PBS';
-      const res = await api.triggerVMBackup(vm.id, {
-        backup_mode: selectedMode,
-        backup_provider: provider,
-        notes: notes.trim(),
-      });
-      setNotes('');
+      const res = await api.syncEnvironmentBackups();
       if (showToast) {
-        showToast(res.message || `Backup ${selectedMode} (${provider}) berhasil dibuat untuk '${vm.name}'`);
+        showToast(res.message || 'Berhasil membaca backup yang sedang berjalan di lingkungan');
       }
       await loadBackups();
       if (onBackupSuccess) onBackupSuccess(res);
     } catch (err) {
-      setError(err.message || 'Gagal membuat backup baru');
+      setError(err.message || 'Gagal menyinkronkan backup lingkungan');
+    } finally {
+      setSyncingEnv(false);
+    }
+  };
+
+  const applyAutoBackupPolicy = async (nextMode, nextProvider = selectedProvider, nextSched = selectedSchedule, nextRepo = selectedStorageRepo) => {
+    if (!isAdmin) return;
+    setError('');
+    setSelectedMode(nextMode);
+    setSelectedProvider(nextProvider);
+    setSelectedSchedule(nextSched);
+    if (nextRepo !== undefined) setSelectedStorageRepo(nextRepo);
+    setCreatingBackup(true);
+    try {
+      const provider = isVMware ? nextProvider : 'PBS';
+      const res = await api.triggerVMBackup(vm.id, {
+        backup_mode: nextMode,
+        backup_provider: provider,
+        backup_schedule: nextSched,
+        storage_repo: nextRepo || '',
+        notes: nextMode === 'NONE'
+          ? ''
+          : `Auto-Backup Policy Active (${provider} • ${nextMode} • ${nextSched})`,
+      });
+      if (showToast) {
+        if (nextMode === 'NONE') {
+          showToast(`Auto-Backup dinonaktifkan untuk '${vm.name}'`);
+        } else {
+          showToast(res.message || `Auto-Backup ${nextMode} (${provider} • ${nextSched}) otomatis aktif & berjalan untuk '${vm.name}'`);
+        }
+      }
+      await loadBackups();
+      if (onBackupSuccess) onBackupSuccess(res);
+    } catch (err) {
+      setError(err.message || 'Gagal mengaktifkan Auto-Backup');
     } finally {
       setCreatingBackup(false);
     }
+  };
+
+  const handleCreateBackup = async (e) => {
+    if (e) e.preventDefault();
+    if (!isAdmin) return;
+    const targetMode = selectedMode === 'NONE' ? 'WARM' : selectedMode;
+    await applyAutoBackupPolicy(targetMode, selectedProvider, selectedSchedule, selectedStorageRepo);
   };
 
   const handleConfirmRestore = async () => {
@@ -128,6 +184,10 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
   };
 
   const hasAddon = vm?.backup_mode === 'WARM' || vm?.backup_mode === 'COLD';
+  const warmCount = backups.filter((b) => b.backup_mode === 'WARM').length;
+  const coldCount = backups.filter((b) => b.backup_mode === 'COLD').length;
+  const filteredBackups = backups.filter((b) => filterModeTab === 'ALL' || b.backup_mode === filterModeTab);
+  const providerStorages = storages.filter((s) => !isVMware || s.provider === selectedProvider);
 
   return (
     <div className="modal-overlay">
@@ -150,16 +210,16 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                 <Database size={18} />
               </div>
               <h2 style={{ fontSize: '1.22rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                Backup &amp; Restore Center — {vm.name}
+                {isAdmin ? `Backup & Restore Center — ${vm.name}` : `Self-Service Restore Center (Warm & Cold) — ${vm.name}`}
               </h2>
               <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
                 {vm.hypervisor_type}
               </span>
             </div>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px', marginLeft: '44px' }}>
-              {isVMware
-                ? 'vCenter Backup & Disaster Recovery via NetApp ONTAP SnapCenter & Veeam Backup & Replication (Warm & Cold)'
-                : 'Proxmox VE Backup & Disaster Recovery via Proxmox Backup Server / PBS (Warm Live Snapshot & Cold Archive)'}
+              {isAdmin
+                ? 'Administrator: Tentukan lokasi repository penyimpanan backup (PBS / NetApp / Veeam), baca backup lingkungan, dan kelola kebijakan Warm & Cold.'
+                : 'Operator: Lokasi penyimpanan & jadwal backup ditentukan oleh Administrator. Anda dapat melihat dan melakukan Restore (Warm maupun Cold) secara mandiri.'}
             </p>
           </div>
           <button className="btn btn-secondary btn-sm" onClick={onClose} style={{ padding: '6px' }}>
@@ -196,20 +256,20 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
           }}>
             <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-                Status Add-On VM
+                Status Backup Lingkungan
               </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: hasAddon ? '#059669' : '#64748b', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: selectedMode !== 'NONE' || backups.length > 0 ? '#059669' : '#64748b', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Shield size={15} />
-                <span>{hasAddon ? `Add-On Aktif (${vm.backup_mode})` : 'Mode Manual / On-Demand'}</span>
+                <span>{selectedMode !== 'NONE' || backups.length > 0 ? `Aktif (Warm & Cold)` : 'Auto-Backup Nonaktif'}</span>
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                Jadwal: {vm.backup_schedule && vm.backup_schedule !== 'NONE' ? vm.backup_schedule : 'Manual Trigger'}
+                Jadwal: {selectedMode !== 'NONE' ? `${selectedSchedule} (Otomatis)` : 'Terjadwal di Lingkungan'}
               </div>
             </div>
 
             <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-                Backup Engine
+                Lokasi Storage &amp; Engine
               </div>
               <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#1e3a8a', marginTop: '4px' }}>
                 {!isVMware
@@ -217,16 +277,16 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                   : (selectedProvider === 'VEEAM' ? 'Veeam B&R (VUL)' : 'NetApp ONTAP')}
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                {!isVMware ? 'Zstd + SHA-256 Deduplication' : (selectedProvider === 'VEEAM' ? 'vSphere CBT + Instant Recovery' : 'SnapCenter + SnapMirror/Vault')}
+                {backups[0]?.storage_repo || selectedStorageRepo || (!isVMware ? 'pbs-datastore-01' : 'Enterprise Backup Repo')}
               </div>
             </div>
 
             <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-                Kuota &amp; Snapshot Tersedia
+                Arsip Warm &amp; Cold Tersedia
               </div>
               <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#b45309', marginTop: '4px' }}>
-                {backups.length} Restore Point
+                {backups.length} Restore Point ({warmCount} Warm • {coldCount} Cold)
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '2px' }}>
                 Kuota: {vm.backup_quota_gb || vm.disk_gb} GB (Disk VM: {vm.disk_gb} GB)
@@ -235,7 +295,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
 
             <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-                Backup Terakhir
+                Backup Terakhir Terbaca
               </div>
               <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
                 {backups[0]?.created_at
@@ -243,172 +303,10 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                   : (vm.last_backup_at ? new Date(vm.last_backup_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : 'Belum ada snapshot')}
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                Oleh: {backups[0]?.created_by_name || (user?.username || 'Operator')}
+                Sumber: {backups[0]?.created_by_name || 'Auto-Backup Scheduler'}
               </div>
             </div>
           </div>
-
-          {/* Create New Backup Section */}
-          <form onSubmit={handleCreateBackup} style={{
-            background: '#f8fafc',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: '12px',
-            padding: '16px 18px',
-            marginBottom: '20px'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Plus size={16} color="#1e3a8a" />
-                <span style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                  Buat Snapshot Backup Baru (Warm / Cold)
-                </span>
-              </div>
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                {getProviderBadgeLabel(isVMware ? selectedProvider : 'PBS')}
-              </span>
-            </div>
-
-            {/* If VMware vCenter: Allow selecting between NetApp ONTAP and Veeam B&R */}
-            {isVMware && (
-              <div style={{ marginBottom: '12px' }}>
-                <label className="form-label" style={{ fontSize: '0.76rem', fontWeight: 700, marginBottom: '6px' }}>
-                  Pilih Engine Backup vCenter (NetApp ONTAP / Veeam B&amp;R):
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedProvider('NETAPP')}
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: '9px',
-                      border: selectedProvider === 'NETAPP' ? '2px solid #0284c7' : '1px solid var(--border-subtle)',
-                      background: selectedProvider === 'NETAPP' ? '#f0f9ff' : '#ffffff',
-                      color: selectedProvider === 'NETAPP' ? '#0284c7' : 'var(--text-main)',
-                      cursor: 'pointer',
-                      textAlign: 'left'
-                    }}
-                  >
-                    <div style={{ fontWeight: 800, fontSize: '0.82rem' }}>NetApp ONTAP / SnapCenter</div>
-                    <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      Storage-level SAN/NAS Snapshot, SnapMirror (Warm) &amp; SnapVault (Cold)
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setSelectedProvider('VEEAM')}
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: '9px',
-                      border: selectedProvider === 'VEEAM' ? '2px solid #059669' : '1px solid var(--border-subtle)',
-                      background: selectedProvider === 'VEEAM' ? '#ecfdf5' : '#ffffff',
-                      color: selectedProvider === 'VEEAM' ? '#059669' : 'var(--text-main)',
-                      cursor: 'pointer',
-                      textAlign: 'left'
-                    }}
-                  >
-                    <div style={{ fontWeight: 800, fontSize: '0.82rem' }}>Veeam Backup &amp; Replication</div>
-                    <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      vSphere Changed Block Tracking (CBT), Instant VM Recovery &amp; SOBR Archive
-                    </div>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Warm vs Cold Mode Selection */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px', marginBottom: '12px' }}>
-              <button
-                type="button"
-                onClick={() => setSelectedMode('WARM')}
-                style={{
-                  padding: '11px 14px',
-                  borderRadius: '10px',
-                  border: selectedMode === 'WARM' ? '2px solid #d97706' : '1px solid var(--border-subtle)',
-                  background: selectedMode === 'WARM' ? '#fffbeb' : '#ffffff',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '10px'
-                }}
-              >
-                <Flame size={18} color="#d97706" style={{ marginTop: '2px', flexShrink: 0 }} />
-                <div>
-                  <div style={{ fontSize: '0.84rem', fontWeight: 800, color: selectedMode === 'WARM' ? '#b45309' : 'var(--text-main)' }}>
-                    Warm Backup (Live Online Snapshot)
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px', lineHeight: 1.35 }}>
-                    {isVMware
-                      ? (selectedProvider === 'VEEAM'
-                        ? 'Backup saat VM menyala via vSphere CBT tanpa downtime (Instant Recovery Ready).'
-                        : 'Snapshot online via NetApp SnapCenter + SnapMirror tanpa mematikan VM.')
-                      : 'Backup online via Proxmox Backup Server (mode=snapshot dirty-bitmap) tanpa downtime.'}
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedMode('COLD')}
-                style={{
-                  padding: '11px 14px',
-                  borderRadius: '10px',
-                  border: selectedMode === 'COLD' ? '2px solid #0284c7' : '1px solid var(--border-subtle)',
-                  background: selectedMode === 'COLD' ? '#f0f9ff' : '#ffffff',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '10px'
-                }}
-              >
-                <Snowflake size={18} color="#0284c7" style={{ marginTop: '2px', flexShrink: 0 }} />
-                <div>
-                  <div style={{ fontSize: '0.84rem', fontWeight: 800, color: selectedMode === 'COLD' ? '#0369a1' : 'var(--text-main)' }}>
-                    Cold Backup (Offline Consistent Archive)
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px', lineHeight: 1.35 }}>
-                    {isVMware
-                      ? (selectedProvider === 'VEEAM'
-                        ? 'Full consistent archive (.vbk) ke Veeam Scale-Out Repository untuk retensi jangka panjang.'
-                        : 'Quiesced/offline consistent volume backup ke NetApp SnapVault Cold Storage.')
-                      : 'Consistent stop-mode backup terkompresi penuh Zstd ke Proxmox Backup Server (PBS).'}
-                  </div>
-                </div>
-              </button>
-            </div>
-
-            {/* Notes & Submit */}
-            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="Catatan backup opsional (misal: Sebelum update patch OS / DB)..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                style={{ flex: 1, minWidth: '220px', padding: '8px 12px', fontSize: '0.84rem' }}
-              />
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={creatingBackup}
-                style={{ padding: '9px 18px', fontSize: '0.84rem', whiteSpace: 'nowrap' }}
-              >
-                {creatingBackup ? (
-                  <>
-                    <RefreshCw size={14} className="spin" />
-                    <span>Memproses Backup...</span>
-                  </>
-                ) : (
-                  <>
-                    <Database size={14} />
-                    <span>Jalankan {selectedMode} Backup ({isVMware ? selectedProvider : 'PBS'})</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
 
           {/* Restore Confirmation Banner */}
           {confirmRestoreBackup && (
@@ -480,10 +378,38 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
 
           {/* Backups Table */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                Daftar Restore Point &amp; Riwayat Backup ({backups.length})
-              </h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                  Daftar Restore Point Warm &amp; Cold ({filteredBackups.length})
+                </h3>
+                <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '8px', gap: '4px' }}>
+                  {[
+                    { id: 'ALL', label: `Semua (${backups.length})` },
+                    { id: 'WARM', label: `🔥 Warm (${warmCount})` },
+                    { id: 'COLD', label: `❄️ Cold (${coldCount})` }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setFilterModeTab(tab.id)}
+                      style={{
+                        border: 'none',
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: filterModeTab === tab.id ? '#ffffff' : 'transparent',
+                        color: filterModeTab === tab.id ? '#1e3a8a' : '#64748b',
+                        boxShadow: filterModeTab === tab.id ? '0 1px 3px rgba(15,23,42,0.1)' : 'none'
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -502,7 +428,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                   <tr>
                     <th>Snapshot / Archive ID</th>
                     <th>Mode &amp; Engine</th>
-                    <th>Storage Repository &amp; Ukuran</th>
+                    <th>Lokasi Storage Repository &amp; Ukuran</th>
                     <th>Waktu Dibuat</th>
                     <th style={{ textAlign: 'right' }}>Aksi Restore</th>
                   </tr>
@@ -511,23 +437,25 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                   {loading ? (
                     <tr>
                       <td colSpan="5" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
-                        Memuat daftar backup...
+                        Memuat daftar backup dari lingkungan...
                       </td>
                     </tr>
-                  ) : backups.length === 0 ? (
+                  ) : filteredBackups.length === 0 ? (
                     <tr>
                       <td colSpan="5" style={{ textAlign: 'center', padding: '36px 20px', color: 'var(--text-muted)' }}>
                         <Database size={30} color="var(--text-dim)" style={{ margin: '0 auto 8px auto' }} />
                         <div style={{ fontWeight: 700, color: 'var(--text-main)', marginBottom: '4px' }}>
-                          Belum Ada Snapshot Backup untuk VM Ini
+                          Belum Ada Snapshot Backup untuk Filter Ini
                         </div>
                         <div style={{ fontSize: '0.8rem' }}>
-                          Gunakan panel di atas untuk membuat <strong>Warm Backup</strong> atau <strong>Cold Backup</strong> pertama Anda.
+                          {isAdmin
+                            ? 'Pilih Warm Backup atau Cold Backup di atas atau klik Baca Backup Lingkungan.'
+                            : 'Menunggu jadwal Auto-Backup yang dikonfigurasi oleh Administrator.'}
                         </div>
                       </td>
                     </tr>
                   ) : (
-                    backups.map((b) => {
+                    filteredBackups.map((b) => {
                       const isWarm = b.backup_mode === 'WARM';
                       return (
                         <tr key={b.id}>
@@ -585,7 +513,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                               {new Date(b.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
                             </div>
                             <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>
-                              Oleh: {b.created_by_name || 'Operator'}
+                              Sumber: {b.created_by_name || 'Auto-Backup Scheduler'}
                             </div>
                           </td>
 
@@ -596,7 +524,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                                 className="btn btn-secondary btn-sm"
                                 onClick={() => setConfirmRestoreBackup(b)}
                                 disabled={restoringId !== null}
-                                title="Restore VM ke titik backup ini"
+                                title={`Restore VM menggunakan ${b.backup_mode} Backup ini`}
                                 style={{
                                   background: '#ecfdf5',
                                   color: '#059669',
@@ -605,18 +533,20 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                                 }}
                               >
                                 <RotateCcw size={13} />
-                                <span>Restore</span>
+                                <span>Restore {isWarm ? 'Warm' : 'Cold'}</span>
                               </button>
 
-                              <button
-                                type="button"
-                                className="btn btn-danger btn-sm"
-                                onClick={() => handleDeleteBackup(b)}
-                                disabled={deletingId === b.id}
-                                title="Hapus Snapshot Backup"
-                              >
-                                <Trash2 size={13} />
-                              </button>
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-sm"
+                                  onClick={() => handleDeleteBackup(b)}
+                                  disabled={deletingId === b.id}
+                                  title="Hapus Snapshot Backup (Khusus Admin)"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -632,7 +562,9 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
         {/* Footer */}
         <div className="modal-footer" style={{ padding: '12px 24px', background: '#f8fafc', borderTop: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-            Operator &amp; Administrator dapat melakukan Backup (Warm/Cold) dan Restore mandiri pada VM yang ditugaskan.
+            {isAdmin
+              ? 'Administrator memiliki hak penuh untuk menentukan lokasi penyimpanan backup (PBS / NetApp / Veeam) serta melakukan Restore.'
+              : 'Operator dapat melakukan Restore mandiri (Warm maupun Cold) dari arsip backup yang telah berjalan di lingkungan.'}
           </div>
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Tutup

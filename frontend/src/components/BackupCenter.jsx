@@ -27,13 +27,16 @@ export default function BackupCenter({
   onRefresh,
   showToast
 }) {
-  const isAdmin = user?.role === 'ADMIN' || api.isAdmin();
+  const isAdmin = user?.role ? user.role.toUpperCase() === 'ADMIN' : api.isAdmin();
 
   const [backups, setBackups] = useState([]);
+  const [storages, setStorages] = useState([]);
+  const [selectedStorageRepo, setSelectedStorageRepo] = useState('');
   const [loading, setLoading] = useState(true);
+  const [syncingEnv, setSyncingEnv] = useState(false);
   const [error, setError] = useState('');
 
-  // Quick Create Backup Form State
+  // Quick Create Backup Form State (Admin Only)
   const [selectedVMId, setSelectedVMId] = useState('');
   const [selectedMode, setSelectedMode] = useState('WARM');
   const [selectedProvider, setSelectedProvider] = useState('PBS');
@@ -100,21 +103,77 @@ export default function BackupCenter({
     setLoading(true);
     setError('');
     try {
-      const list = await api.getAllBackups();
+      const [list, stList] = await Promise.all([
+        api.getAllBackups(),
+        api.getBackupStorages().catch(() => [])
+      ]);
       setBackups(Array.isArray(list) ? list : []);
+      const stArr = Array.isArray(stList) ? stList : [];
+      setStorages(stArr);
+      if (!selectedStorageRepo && stArr[0]?.id) {
+        setSelectedStorageRepo(stArr[0].id);
+      }
     } catch (err) {
       setError(err.message || 'Gagal memuat daftar snapshot backup');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedStorageRepo]);
 
   useEffect(() => {
     loadAllBackups();
   }, [loadAllBackups]);
 
+  const handleSyncEnvironment = async () => {
+    setSyncingEnv(true);
+    setError('');
+    try {
+      const res = await api.syncEnvironmentBackups();
+      if (showToast) {
+        showToast(res.message || 'Backup yang sedang berjalan di lingkungan berhasil dibaca');
+      }
+      await loadAllBackups();
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setError(err.message || 'Gagal menyinkronkan backup lingkungan');
+    } finally {
+      setSyncingEnv(false);
+    }
+  };
+
+  // Selecting Warm/Cold or engine applies the Auto-Backup policy for the selected VM immediately (Admin Only).
+  const applyAutoPolicy = async (mode, provider, repo = selectedStorageRepo) => {
+    if (!isAdmin) return;
+    setSelectedMode(mode);
+    setSelectedProvider(provider);
+    if (repo !== undefined) setSelectedStorageRepo(repo);
+    if (!selectedVM) return;
+    setError('');
+    setCreatingBackup(true);
+    try {
+      const isVMware = selectedVM.hypervisor_type === 'VMWARE';
+      const prov = isVMware ? provider : 'PBS';
+      const res = await api.triggerVMBackup(selectedVM.id, {
+        backup_mode: mode,
+        backup_provider: prov,
+        backup_schedule: mode === 'COLD' ? 'WEEKLY' : 'DAILY',
+        storage_repo: repo || ''
+      });
+      if (showToast) {
+        showToast(res.message || `Auto-Backup ${mode} (${prov}) aktif & berjalan otomatis untuk '${selectedVM.name}'`);
+      }
+      await loadAllBackups();
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setError(err.message || 'Gagal mengaktifkan Auto-Backup');
+    } finally {
+      setCreatingBackup(false);
+    }
+  };
+
   const handleCreateBackup = async (e) => {
     if (e) e.preventDefault();
+    if (!isAdmin) return;
     if (!selectedVM) {
       setError('Pilih Virtual Machine terlebih dahulu');
       return;
@@ -127,6 +186,7 @@ export default function BackupCenter({
       const res = await api.triggerVMBackup(selectedVM.id, {
         backup_mode: selectedMode,
         backup_provider: provider,
+        storage_repo: selectedStorageRepo || '',
         notes: notes.trim()
       });
       setNotes('');
@@ -261,21 +321,35 @@ export default function BackupCenter({
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
             {isAdmin
-              ? 'Pusat Kendali Backup & Disaster Recovery Multi-Hypervisor: Proxmox Backup Server (PBS), NetApp ONTAP SnapCenter & Veeam B&R'
-              : 'Self-Service Portal Operator: Lihat daftar backup VM Anda, jalankan Warm/Cold Backup, dan lakukan Restore VM secara mandiri'}
+              ? 'Pusat Kendali Backup & Disaster Recovery Multi-Hypervisor: Tentukan lokasi repository penyimpanan (PBS / NetApp / Veeam), baca backup lingkungan, dan kelola kebijakan Warm & Cold'
+              : 'Self-Service Portal Operator: Lokasi penyimpanan & jadwal backup ditentukan oleh Administrator. Anda dapat melihat dan melakukan Restore (Warm maupun Cold) secara mandiri'}
           </p>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={loadAllBackups}
-          disabled={loading}
-          style={{ padding: '8px 16px', fontSize: '0.84rem' }}
-        >
-          <RefreshCw size={14} className={loading ? 'spin' : ''} />
-          <span>Segarkan Data Backup</span>
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {isAdmin && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleSyncEnvironment}
+              disabled={syncingEnv}
+              style={{ padding: '8px 16px', fontSize: '0.84rem' }}
+            >
+              <Database size={14} className={syncingEnv ? 'spin' : ''} />
+              <span>{syncingEnv ? 'Membaca Lingkungan...' : 'Baca Backup Lingkungan'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={loadAllBackups}
+            disabled={loading}
+            style={{ padding: '8px 16px', fontSize: '0.84rem' }}
+          >
+            <RefreshCw size={14} className={loading ? 'spin' : ''} />
+            <span>Segarkan Data Backup</span>
+          </button>
+        </div>
       </div>
 
       {/* 4 Summary Cards */}
@@ -339,235 +413,6 @@ export default function BackupCenter({
         <div className="error-banner" style={{ marginBottom: '20px' }}>
           <AlertCircle size={16} />
           <span>{error}</span>
-        </div>
-      )}
-
-      {/* Quick Create Warm / Cold Backup Card */}
-      {vms.length > 0 && (
-        <div className="glass-panel" style={{ padding: '22px 24px', marginBottom: '24px' }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '16px',
-              flexWrap: 'wrap',
-              gap: '10px'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div
-                style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '8px',
-                  background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)',
-                  color: '#fff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <Plus size={18} />
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>
-                  Buat Backup Baru (Warm / Cold Snapshot)
-                </h2>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-                  Pilih VM Anda, tentukan mode Warm (Live) atau Cold (Offline Archive), lalu jalankan ke repository PBS / NetApp / Veeam.
-                </p>
-              </div>
-            </div>
-
-            {selectedVM && (
-              <span className={isSelectedVMware ? 'badge-vmware' : 'badge-proxmox'}>
-                {selectedVM.hypervisor_type} •{' '}
-                {isSelectedVMware
-                  ? selectedProvider === 'VEEAM'
-                    ? 'Veeam Backup & Replication'
-                    : 'NetApp ONTAP SnapCenter'
-                  : 'Proxmox Backup Server (PBS)'}
-              </span>
-            )}
-          </div>
-
-          <form onSubmit={handleCreateBackup}>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-                gap: '16px',
-                alignItems: 'end'
-              }}
-            >
-              {/* 1. Target VM */}
-              <div>
-                <label className="form-label" style={{ fontSize: '0.76rem', marginBottom: '6px' }}>
-                  1. Pilih Virtual Machine
-                </label>
-                <select
-                  className="form-select"
-                  value={selectedVMId}
-                  onChange={(e) => handleSelectVMChange(e.target.value)}
-                  style={{ padding: '9px 12px', fontSize: '0.86rem', fontWeight: 700 }}
-                >
-                  {vms.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} ({v.hypervisor_type} • {v.disk_gb} GB • {v.backup_count || 0} Backup)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* 2. Mode Backup: WARM vs COLD */}
-              <div>
-                <label className="form-label" style={{ fontSize: '0.76rem', marginBottom: '6px' }}>
-                  2. Mode Backup (Warm / Cold)
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMode('WARM')}
-                    style={{
-                      padding: '8px 10px',
-                      borderRadius: '8px',
-                      border: selectedMode === 'WARM' ? '2px solid #d97706' : '1px solid #cbd5e1',
-                      background: selectedMode === 'WARM' ? '#fffbeb' : '#ffffff',
-                      color: selectedMode === 'WARM' ? '#b45309' : 'var(--text-main)',
-                      fontWeight: 800,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '5px'
-                    }}
-                  >
-                    <Flame size={14} color="#d97706" />
-                    <span>WARM (Live)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMode('COLD')}
-                    style={{
-                      padding: '8px 10px',
-                      borderRadius: '8px',
-                      border: selectedMode === 'COLD' ? '2px solid #0284c7' : '1px solid #cbd5e1',
-                      background: selectedMode === 'COLD' ? '#f0f9ff' : '#ffffff',
-                      color: selectedMode === 'COLD' ? '#0369a1' : 'var(--text-main)',
-                      fontWeight: 800,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '5px'
-                    }}
-                  >
-                    <Snowflake size={14} color="#0284c7" />
-                    <span>COLD (Archive)</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 3. Engine / Provider */}
-              <div>
-                <label className="form-label" style={{ fontSize: '0.76rem', marginBottom: '6px' }}>
-                  3. Engine Backup ({selectedVM?.hypervisor_type || 'PROXMOX'})
-                </label>
-                {!isSelectedVMware ? (
-                  <div
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      border: '2px solid #059669',
-                      background: '#ecfdf5',
-                      color: '#065f46',
-                      fontWeight: 800,
-                      fontSize: '0.8rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between'
-                    }}
-                  >
-                    <span>Proxmox Backup Server (PBS)</span>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#047857' }}>ZSTD</span>
-                  </div>
-                ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProvider('NETAPP')}
-                      style={{
-                        padding: '8px 10px',
-                        borderRadius: '8px',
-                        border: selectedProvider === 'NETAPP' ? '2px solid #0284c7' : '1px solid #cbd5e1',
-                        background: selectedProvider === 'NETAPP' ? '#f0f9ff' : '#ffffff',
-                        color: selectedProvider === 'NETAPP' ? '#0284c7' : 'var(--text-main)',
-                        fontWeight: 800,
-                        fontSize: '0.78rem',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      NetApp ONTAP
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProvider('VEEAM')}
-                      style={{
-                        padding: '8px 10px',
-                        borderRadius: '8px',
-                        border: selectedProvider === 'VEEAM' ? '2px solid #059669' : '1px solid #cbd5e1',
-                        background: selectedProvider === 'VEEAM' ? '#ecfdf5' : '#ffffff',
-                        color: selectedProvider === 'VEEAM' ? '#059669' : 'var(--text-main)',
-                        fontWeight: 800,
-                        fontSize: '0.78rem',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Veeam B&amp;R
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* 4. Notes & Execute */}
-              <div>
-                <label className="form-label" style={{ fontSize: '0.76rem', marginBottom: '6px' }}>
-                  4. Catatan &amp; Eksekusi
-                </label>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Catatan snapshot..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    style={{ padding: '8px 11px', fontSize: '0.84rem', flex: 1 }}
-                  />
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={creatingBackup || !selectedVM}
-                    style={{ padding: '8px 16px', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
-                  >
-                    {creatingBackup ? (
-                      <>
-                        <RefreshCw size={14} className="spin" />
-                        <span>Proses...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Database size={14} />
-                        <span>Backup Sekarang</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </form>
         </div>
       )}
 
@@ -910,7 +755,7 @@ export default function BackupCenter({
                           className="btn btn-secondary btn-sm"
                           onClick={() => setConfirmRestoreBackup(b)}
                           disabled={restoringId !== null}
-                          title="Restore VM ke titik backup ini"
+                          title={`Restore VM menggunakan ${b.backup_mode} Backup ini`}
                           style={{
                             background: '#ecfdf5',
                             color: '#059669',
@@ -919,18 +764,20 @@ export default function BackupCenter({
                           }}
                         >
                           <RotateCcw size={13} />
-                          <span>Restore VM</span>
+                          <span>Restore {isWarm ? 'Warm' : 'Cold'}</span>
                         </button>
 
-                        <button
-                          type="button"
-                          className="btn btn-danger btn-sm"
-                          onClick={() => handleDeleteBackup(b)}
-                          disabled={deletingId === b.id}
-                          title="Hapus Snapshot Backup"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleDeleteBackup(b)}
+                            disabled={deletingId === b.id}
+                            title="Hapus Snapshot Backup (Khusus Admin)"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

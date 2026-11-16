@@ -163,6 +163,12 @@ func (h *VMHandler) ExecutePowerAction(c *gin.Context) {
 }
 
 func (h *VMHandler) ExecuteBackup(c *gin.Context) {
+	role := middleware.GetUserRole(c)
+	if role != models.RoleAdmin {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Akses ditolak: hanya Administrator yang dapat menentukan lokasi penyimpanan atau mengatur kebijakan backup. Operator hanya dapat melakukan Restore (Warm / Cold)."})
+		return
+	}
+
 	idStr := c.Param("id")
 	vmID, err := uuid.Parse(idStr)
 	if err != nil {
@@ -175,7 +181,6 @@ func (h *VMHandler) ExecuteBackup(c *gin.Context) {
 
 	userID := middleware.GetUserID(c)
 	tenantID := middleware.GetTenantID(c)
-	role := middleware.GetUserRole(c)
 
 	vm, backup, msg, err := h.vmService.ExecuteBackup(c.Request.Context(), vmID, userID, tenantID, role, req)
 	if err != nil {
@@ -188,6 +193,28 @@ func (h *VMHandler) ExecuteBackup(c *gin.Context) {
 		"vm":      vm,
 		"backup":  backup,
 	})
+}
+
+func (h *VMHandler) SyncEnvironmentBackups(c *gin.Context) {
+	count, err := h.vmService.SyncEnvironmentBackups(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"message":      "Sinkronisasi backup lingkungan berhasil: seluruh arsip Warm & Cold dari PBS / NetApp / Veeam telah dibaca.",
+		"synced_count": count,
+	})
+}
+
+func (h *VMHandler) GetBackupStorages(c *gin.Context) {
+	clusterID := c.Query("cluster_id")
+	storages, err := h.vmService.ListBackupStorages(c.Request.Context(), clusterID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, storages)
 }
 
 func (h *VMHandler) ListVMBackups(c *gin.Context) {

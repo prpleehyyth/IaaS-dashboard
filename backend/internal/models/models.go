@@ -189,9 +189,31 @@ type VMBackup struct {
 }
 
 type TriggerBackupRequest struct {
-	BackupMode     string `json:"backup_mode"`     // "WARM" or "COLD"
+	BackupMode     string `json:"backup_mode"`     // "NONE", "WARM", or "COLD"
 	BackupProvider string `json:"backup_provider"` // "PBS", "NETAPP", "VEEAM"
+	BackupSchedule string `json:"backup_schedule"` // "HOURLY", "DAILY", "WEEKLY"
+	StorageRepo    string `json:"storage_repo"`    // Admin-selected storage/repository target
 	Notes          string `json:"notes"`
+}
+
+type BackupStorageInfo struct {
+	ID             string  `json:"id"`
+	Name           string  `json:"name"`
+	ClusterID      string  `json:"cluster_id"`
+	HypervisorType string  `json:"hypervisor_type"`
+	Provider       string  `json:"provider"` // "PBS", "NETAPP", "VEEAM"
+	Tier           string  `json:"tier"`     // "WARM", "COLD", "BOTH"
+	TotalGB        float64 `json:"total_gb"`
+	UsedGB         float64 `json:"used_gb"`
+	AvailableGB    float64 `json:"available_gb"`
+	Active         bool    `json:"active"`
+}
+
+type DiscoveredVMBackupPolicy struct {
+	BackupMode     string
+	BackupProvider string
+	BackupSchedule string
+	StorageRepo    string
 }
 
 type RestoreBackupRequest struct {

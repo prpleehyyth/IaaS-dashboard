@@ -62,7 +62,7 @@ export default function VMDetail({
   const [confirmRestoreBackup, setConfirmRestoreBackup] = useState(null);
   const [startAfterRestore, setStartAfterRestore] = useState(true);
 
-  const isAdmin = user?.role === 'ADMIN' || api.isAdmin();
+  const isAdmin = user?.role ? user.role.toUpperCase() === 'ADMIN' : api.isAdmin();
 
   const fetchVMBackups = async () => {
     if (!vmId) return;
@@ -136,6 +136,30 @@ export default function VMDetail({
       if (showToast) showToast(`Gagal mengeksekusi ${action}: ` + err.message, 'error');
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  // Selecting Warm/Cold (or switching engine) applies the Auto-Backup policy immediately:
+  // backend saves the policy, runs the first backup automatically, and the scheduler continues it.
+  const applyAutoPolicy = async (mode, provider) => {
+    if (!vm) return;
+    setBackupModeInput(mode);
+    setBackupProviderInput(provider);
+    setCreatingBackup(true);
+    try {
+      const prov = vm.hypervisor_type === 'VMWARE' ? provider : 'PBS';
+      const res = await api.triggerVMBackup(vm.id, {
+        backup_mode: mode,
+        backup_provider: prov,
+        backup_schedule: mode === 'COLD' ? 'WEEKLY' : 'DAILY',
+      });
+      if (showToast) showToast(res.message || `Auto-Backup ${mode} (${prov}) aktif & berjalan otomatis`);
+      await loadVMData();
+      if (onRefresh) onRefresh();
+    } catch (err) {
+      if (showToast) showToast('Gagal mengaktifkan Auto-Backup: ' + err.message, 'error');
+    } finally {
+      setCreatingBackup(false);
     }
   };
 
@@ -581,165 +605,6 @@ export default function VMDetail({
       {activeTab === 'backups' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div className="glass-panel" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', marginBottom: '20px' }}>
-              <div>
-                <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Database size={20} style={{ color: '#0369a1' }} />
-                  <span>Buat Backup Baru (Warm / Cold Snapshot)</span>
-                </h2>
-                <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '4px', marginBottom: 0 }}>
-                  {vm.hypervisor_type === 'PROXMOX'
-                    ? 'Proxmox VE menggunakan Proxmox Backup Server (PBS) untuk deduplikasi dan enkripsi snapshot.'
-                    : 'VMware vCenter menggunakan NetApp ONTAP SnapMirror/SnapVault atau Veeam Backup & Replication.'}
-                </p>
-              </div>
-              {onOpenBackupModal && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => onOpenBackupModal(vm)}
-                  style={{ color: '#0369a1', borderColor: '#bae6fd', background: '#f0f9ff' }}
-                >
-                  <Database size={14} />
-                  <span>Buka Backup Center Penuh</span>
-                </button>
-              )}
-            </div>
-
-            <form onSubmit={handleCreateBackupInline}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '16px' }}>
-                <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                    1. Pilih Mode Backup
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setBackupModeInput('WARM')}
-                      style={{
-                        padding: '10px',
-                        borderRadius: '10px',
-                        border: backupModeInput === 'WARM' ? '2px solid #d97706' : '1px solid var(--border-subtle)',
-                        background: backupModeInput === 'WARM' ? '#fffbeb' : '#ffffff',
-                        cursor: 'pointer',
-                        textAlign: 'left'
-                      }}
-                    >
-                      <div style={{ fontWeight: 800, fontSize: '0.84rem', color: backupModeInput === 'WARM' ? '#b45309' : 'var(--text-main)' }}>
-                        🔥 WARM Backup
-                      </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                        Live Snapshot (Tanpa Downtime)
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBackupModeInput('COLD')}
-                      style={{
-                        padding: '10px',
-                        borderRadius: '10px',
-                        border: backupModeInput === 'COLD' ? '2px solid #0284c7' : '1px solid var(--border-subtle)',
-                        background: backupModeInput === 'COLD' ? '#f0f9ff' : '#ffffff',
-                        cursor: 'pointer',
-                        textAlign: 'left'
-                      }}
-                    >
-                      <div style={{ fontWeight: 800, fontSize: '0.84rem', color: backupModeInput === 'COLD' ? '#0369a1' : 'var(--text-main)' }}>
-                        ❄️ COLD Backup
-                      </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                        Stop / Full Archive Konsisten
-                      </div>
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                    2. Pilih Engine / Provider Backup
-                  </label>
-                  {vm.hypervisor_type === 'PROXMOX' ? (
-                    <div style={{ padding: '10px 12px', borderRadius: '10px', border: '2px solid #059669', background: '#ecfdf5' }}>
-                      <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#065f46' }}>
-                        Proxmox Backup Server (PBS)
-                      </div>
-                      <div style={{ fontSize: '0.73rem', color: '#047857', marginTop: '2px' }}>
-                        Storage: pbs-enterprise-ds01 • ZSTD Deduplication
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                      <button
-                        type="button"
-                        onClick={() => setBackupProviderInput('NETAPP')}
-                        style={{
-                          padding: '10px',
-                          borderRadius: '10px',
-                          border: backupProviderInput === 'NETAPP' ? '2px solid #1d4ed8' : '1px solid var(--border-subtle)',
-                          background: backupProviderInput === 'NETAPP' ? '#eff6ff' : '#ffffff',
-                          cursor: 'pointer',
-                          textAlign: 'left'
-                        }}
-                      >
-                        <div style={{ fontWeight: 800, fontSize: '0.84rem', color: backupProviderInput === 'NETAPP' ? '#1e40af' : 'var(--text-main)' }}>
-                          NetApp ONTAP
-                        </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                          SnapMirror / SnapVault SAN
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBackupProviderInput('VEEAM')}
-                        style={{
-                          padding: '10px',
-                          borderRadius: '10px',
-                          border: backupProviderInput === 'VEEAM' ? '2px solid #059669' : '1px solid var(--border-subtle)',
-                          background: backupProviderInput === 'VEEAM' ? '#ecfdf5' : '#ffffff',
-                          cursor: 'pointer',
-                          textAlign: 'left'
-                        }}
-                      >
-                        <div style={{ fontWeight: 800, fontSize: '0.84rem', color: backupProviderInput === 'VEEAM' ? '#065f46' : 'var(--text-main)' }}>
-                          Veeam B&R
-                        </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                          CBT + Instant VM Recovery
-                        </div>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                    3. Catatan Backup & Eksekusi
-                  </label>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Contoh: Pre-upgrade patch v2.1"
-                      value={backupNotes}
-                      onChange={(e) => setBackupNotes(e.target.value)}
-                      style={{ flex: 1 }}
-                    />
-                    <button
-                      type="submit"
-                      className="btn btn-primary"
-                      disabled={creatingBackup}
-                      style={{ whiteSpace: 'nowrap' }}
-                    >
-                      <Database size={14} />
-                      <span>{creatingBackup ? 'Memproses...' : `Jalankan ${backupModeInput}`}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </form>
-          </div>
-
-          <div className="glass-panel" style={{ padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
               <div>
                 <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
@@ -817,7 +682,7 @@ export default function VMDetail({
                   Belum Ada Arsip Backup untuk VM Ini
                 </div>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Klik tombol <strong>Jalankan {backupModeInput}</strong> di atas untuk membuat titik pemulihan pertama.
+                  Pilih <strong>WARM</strong> atau <strong>COLD</strong> di atas — restore point pertama dibuat otomatis.
                 </div>
               </div>
             ) : (
@@ -891,17 +756,19 @@ export default function VMDetail({
                               style={{ color: '#059669', borderColor: '#a7f3d0', background: '#ecfdf5', fontWeight: 700 }}
                             >
                               <RotateCw size={12} className={restoringBackupId === b.id ? 'spin' : ''} />
-                              <span>{restoringBackupId === b.id ? 'Restoring...' : 'Restore VM'}</span>
+                              <span>{restoringBackupId === b.id ? 'Restoring...' : `Restore ${b.backup_mode === 'WARM' ? 'Warm' : 'Cold'}`}</span>
                             </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => handleDeleteBackupInline(b)}
-                              style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fef2f2' }}
-                              title="Hapus Snapshot"
-                            >
-                              <Trash2 size={12} />
-                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => handleDeleteBackupInline(b)}
+                                style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fef2f2' }}
+                                title="Hapus Snapshot (Khusus Admin)"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

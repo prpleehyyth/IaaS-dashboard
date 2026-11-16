@@ -65,6 +65,10 @@ func (s *VMService) EnsureBackupSchema(ctx context.Context) {
 		);`,
 		`CREATE INDEX IF NOT EXISTS idx_vm_backups_vm ON vm_backups(vm_id);`,
 		`CREATE INDEX IF NOT EXISTS idx_vm_backups_tenant ON vm_backups(tenant_id);`,
+		`DELETE FROM vm_backups a USING vm_backups b WHERE a.ctid < b.ctid AND a.vm_id = b.vm_id AND a.snapshot_name = b.snapshot_name;`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_vm_backups_unique_snap ON vm_backups(vm_id, snapshot_name);`,
+		`UPDATE virtual_machines SET backup_schedule = 'DAILY' WHERE backup_mode = 'WARM' AND (backup_schedule IS NULL OR backup_schedule IN ('', 'NONE', 'MANUAL'));`,
+		`UPDATE virtual_machines SET backup_schedule = 'WEEKLY' WHERE backup_mode = 'COLD' AND (backup_schedule IS NULL OR backup_schedule IN ('', 'NONE', 'MANUAL'));`,
 	}
 	for _, m := range migrations {
 		_, _ = s.db.ExecContext(ctx, m)
@@ -191,7 +195,7 @@ func resolveBackupConfig(hypervisorType models.HypervisorType, mode string, requ
 	}
 
 	cleanSched := strings.ToUpper(strings.TrimSpace(schedule))
-	if cleanSched != "DAILY" && cleanSched != "WEEKLY" && cleanSched != "MANUAL" {
+	if cleanSched != "HOURLY" && cleanSched != "DAILY" && cleanSched != "WEEKLY" {
 		if cleanMode == "WARM" {
 			cleanSched = "DAILY"
 		} else {
@@ -204,6 +208,11 @@ func resolveBackupConfig(hypervisorType models.HypervisorType, mode string, requ
 
 func (s *VMService) ListVMs(ctx context.Context, tenantID, userID uuid.UUID, role models.UserRole) ([]models.VirtualMachine, error) {
 	s.EnsureBackupSchema(ctx)
+	var unindexedCount int
+	_ = s.db.GetContext(ctx, &unindexedCount, `SELECT COUNT(*) FROM virtual_machines v WHERE NOT EXISTS (SELECT 1 FROM vm_backups b WHERE b.vm_id = v.id)`)
+	if unindexedCount > 0 {
+		_, _ = s.SyncEnvironmentBackups(ctx)
+	}
 	var vms []models.VirtualMachine
 	var query string
 	var err error
@@ -464,12 +473,8 @@ func (s *VMService) CreateVM(ctx context.Context, tenantID, userID uuid.UUID, re
 		return nil, fmt.Errorf("failed to save VM record: %w", err)
 	}
 
-	// 6. If Backup Add-On is enabled, automatically create initial baseline backup snapshot (unless explicitly disabled)
-	createInitBackup := true
-	if req.CreateInitialBackup != nil {
-		createInitBackup = *req.CreateInitialBackup
-	}
-	if bMode != "NONE" && createInitBackup {
+	// 6. If Warm or Cold Backup is selected, automatically run initial baseline backup immediately (no manual snapshot needed)
+	if bMode != "NONE" {
 		var username string
 		_ = s.db.GetContext(ctx, &username, `SELECT username FROM users WHERE id = $1`, userID)
 		driverMode := bMode
@@ -478,7 +483,8 @@ func (s *VMService) CreateVM(ctx context.Context, tenantID, userID uuid.UUID, re
 		}
 		_, _ = driver.TriggerBackup(ctx, cluster, &node, vm.VMID, vm.Name, driverMode)
 
-		initBackup := buildBackupSnapshotRecord(&vm, bProvider, bMode, fmt.Sprintf("Initial Add-On %s Backup saat Provisioning VM", bMode), username, userID)
+		autoNote := fmt.Sprintf("Auto-Backup Baseline (%s %s • Schedule: %s)", bProvider, bMode, bSched)
+		initBackup := buildBackupSnapshotRecord(&vm, bProvider, bMode, autoNote, "Auto-Backup Engine ("+username+")", userID)
 		_, _ = s.insertBackupRecord(ctx, initBackup)
 		now := time.Now()
 		vm.LastBackupAt = &now
@@ -540,6 +546,9 @@ func (s *VMService) UpdateVMSpecs(ctx context.Context, vmID, userID uuid.UUID, r
 		vm.DiskGB = req.DiskGB
 	}
 
+	prevBackupMode := vm.BackupMode
+	prevBackupProvider := vm.BackupProvider
+
 	if req.BackupMode != "" {
 		reqProv := req.BackupProvider
 		if reqProv == "" {
@@ -560,27 +569,56 @@ func (s *VMService) UpdateVMSpecs(ctx context.Context, vmID, userID uuid.UUID, r
 		return nil, err
 	}
 
+	// If Warm or Cold backup is enabled and either policy changed or VM has no backups yet, automatically run backup without manual snapshot
+	if (vm.BackupMode == "WARM" || vm.BackupMode == "COLD") && (vm.BackupCount == 0 || vm.BackupMode != prevBackupMode || vm.BackupProvider != prevBackupProvider) {
+		var username string
+		_ = s.db.GetContext(ctx, &username, `SELECT username FROM users WHERE id = $1`, userID)
+		driverMode := vm.BackupMode
+		if vm.HypervisorType == models.HypervisorVMware {
+			driverMode = vm.BackupProvider + ":" + vm.BackupMode
+		}
+		_, _ = driver.TriggerBackup(ctx, cluster, &node, vm.VMID, vm.Name, driverMode)
+		autoNote := fmt.Sprintf("Auto-Backup Policy Activated (%s %s • Schedule: %s)", vm.BackupProvider, vm.BackupMode, vm.BackupSchedule)
+		autoBackup := buildBackupSnapshotRecord(vm, vm.BackupProvider, vm.BackupMode, autoNote, "Auto-Backup Engine ("+username+")", userID)
+		_, _ = s.insertBackupRecord(ctx, autoBackup)
+		now := time.Now()
+		vm.LastBackupAt = &now
+		vm.BackupCount++
+		_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET last_backup_at = $1 WHERE id = $2`, now, vm.ID)
+	}
+
 	s.LogActivity(ctx, vm.TenantID, &vm.ID, userID, "EDIT_VM", "SUCCESS", fmt.Sprintf("Updated specs: %d vCPU, %d MB RAM, %d GB Disk, Backup: %s (%s)", vm.CPUCores, vm.RAMMB, vm.DiskGB, vm.BackupMode, vm.BackupProvider))
 
 	return vm, nil
 }
 
 func (s *VMService) ExecuteBackup(ctx context.Context, vmID, userID, tenantID uuid.UUID, role models.UserRole, req models.TriggerBackupRequest) (*models.VirtualMachine, *models.VMBackup, string, error) {
+	if role != models.RoleAdmin {
+		return nil, nil, "", errors.New("akses ditolak: hanya Administrator yang dapat menentukan lokasi penyimpanan atau mengubah kebijakan backup. Operator hanya dapat melakukan Restore (Warm / Cold)")
+	}
+
 	vm, err := s.GetVMByID(ctx, vmID)
 	if err != nil {
 		return nil, nil, "", err
 	}
 
-	if role == models.RoleOperator {
-		hasAccess, err := s.CheckOperatorVMAccess(ctx, userID, vmID)
-		if err != nil || !hasAccess {
-			return nil, nil, "", errors.New("access denied: this virtual machine is not assigned to your operator account")
-		}
+	reqModeClean := strings.ToUpper(strings.TrimSpace(req.BackupMode))
+	if reqModeClean == "NONE" {
+		now := time.Now()
+		vm.BackupMode = "NONE"
+		vm.BackupProvider = "NONE"
+		vm.BackupQuotaGB = 0
+		vm.BackupSchedule = "NONE"
+		vm.UpdatedAt = now
+		_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET backup_mode = 'NONE', backup_provider = 'NONE', backup_quota_gb = 0, backup_schedule = 'NONE', updated_at = $1 WHERE id = $2`, now, vm.ID)
+		msg := fmt.Sprintf("Auto-Backup policy disabled for VM '%s'", vm.Name)
+		s.LogActivity(ctx, vm.TenantID, &vm.ID, userID, "BACKUP_POLICY_VM", "SUCCESS", msg)
+		return vm, nil, msg, nil
 	}
 
 	backupMode := vm.BackupMode
-	if strings.TrimSpace(req.BackupMode) != "" {
-		backupMode = strings.ToUpper(strings.TrimSpace(req.BackupMode))
+	if reqModeClean != "" {
+		backupMode = reqModeClean
 	}
 	if backupMode != "WARM" && backupMode != "COLD" {
 		backupMode = "WARM"
@@ -591,7 +629,12 @@ func (s *VMService) ExecuteBackup(ctx context.Context, vmID, userID, tenantID uu
 		requestedProvider = strings.ToUpper(strings.TrimSpace(req.BackupProvider))
 	}
 
-	bMode, bProvider, bQuota, bSched := resolveBackupConfig(vm.HypervisorType, backupMode, requestedProvider, vm.BackupQuotaGB, vm.DiskGB, vm.BackupSchedule)
+	requestedSched := vm.BackupSchedule
+	if strings.TrimSpace(req.BackupSchedule) != "" {
+		requestedSched = strings.ToUpper(strings.TrimSpace(req.BackupSchedule))
+	}
+
+	bMode, bProvider, bQuota, bSched := resolveBackupConfig(vm.HypervisorType, backupMode, requestedProvider, vm.BackupQuotaGB, vm.DiskGB, requestedSched)
 
 	cluster, err := s.getClusterSafely(ctx, vm.ClusterID)
 	if err != nil {
@@ -619,7 +662,15 @@ func (s *VMService) ExecuteBackup(ctx context.Context, vmID, userID, tenantID uu
 	var username string
 	_ = s.db.GetContext(ctx, &username, `SELECT username FROM users WHERE id = $1`, userID)
 
-	backupRec := buildBackupSnapshotRecord(vm, bProvider, bMode, req.Notes, username, userID)
+	notes := strings.TrimSpace(req.Notes)
+	if notes == "" {
+		notes = fmt.Sprintf("Automated %s Backup Policy (%s • Schedule: %s)", bMode, bProvider, bSched)
+	}
+
+	backupRec := buildBackupSnapshotRecord(vm, bProvider, bMode, notes, "Auto-Backup Engine ("+username+")", userID)
+	if strings.TrimSpace(req.StorageRepo) != "" {
+		backupRec.StorageRepo = strings.TrimSpace(req.StorageRepo)
+	}
 	savedBackup, _ := s.insertBackupRecord(ctx, backupRec)
 
 	now := time.Now()
@@ -634,8 +685,222 @@ func (s *VMService) ExecuteBackup(ctx context.Context, vmID, userID, tenantID uu
 	_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET backup_mode = $1, backup_provider = $2, backup_quota_gb = $3, backup_schedule = $4, last_backup_at = $5, updated_at = $6 WHERE id = $7`,
 		vm.BackupMode, vm.BackupProvider, vm.BackupQuotaGB, vm.BackupSchedule, vm.LastBackupAt, vm.UpdatedAt, vm.ID)
 
-	s.LogActivity(ctx, vm.TenantID, &vm.ID, userID, "BACKUP_VM", "SUCCESS", fmt.Sprintf("%s [Snapshot: %s]", msg, backupRec.SnapshotName))
+	s.LogActivity(ctx, vm.TenantID, &vm.ID, userID, "BACKUP_VM", "SUCCESS", fmt.Sprintf("%s [Storage: %s • Snapshot: %s]", msg, backupRec.StorageRepo, backupRec.SnapshotName))
 	return vm, savedBackup, msg, nil
+}
+
+// SyncEnvironmentBackups discovers and reads existing running Warm & Cold backups from Proxmox PBS and VMware NetApp/Veeam
+// in the current environment so both Operators and Admins can immediately see and restore existing backups.
+func (s *VMService) SyncEnvironmentBackups(ctx context.Context) (int, error) {
+	s.EnsureBackupSchema(ctx)
+
+	var clusters []models.Cluster
+	if err := s.db.SelectContext(ctx, &clusters, `SELECT id, name, type, datacenter, endpoint, COALESCE(auth_user, '') as auth_user, COALESCE(auth_secret, '') as auth_secret, insecure_ssl, COALESCE(version, '') as version, status, total_cpu_cores, total_ram_gb, total_storage_tb, COALESCE(description, '') as description, created_at FROM clusters`); err != nil {
+		return 0, err
+	}
+
+	var adminID uuid.UUID
+	_ = s.db.GetContext(ctx, &adminID, `SELECT id FROM users WHERE role = 'admin' LIMIT 1`)
+
+	addedCount := 0
+	for _, cluster := range clusters {
+		var clusterVMs []models.VirtualMachine
+		vmQuery := `SELECT v.id, v.tenant_id, v.cluster_id, v.node_id, v.hypervisor_type, v.name, v.status,
+		                   v.cpu_cores, v.ram_mb, v.disk_gb,
+		                   COALESCE(v.ip_address, '') as ip_address,
+		                   COALESCE(v.mac_address, '') as mac_address,
+		                   COALESCE(v.os_type, 'Ubuntu') as os_type,
+		                   COALESCE(v.console_port, 0) as console_port,
+		                   COALESCE(v.vmid, 0) as vmid,
+		                   COALESCE(v.backup_mode, 'NONE') as backup_mode,
+		                   COALESCE(v.backup_provider, 'NONE') as backup_provider,
+		                   COALESCE(v.backup_quota_gb, 0) as backup_quota_gb,
+		                   COALESCE(v.backup_schedule, 'NONE') as backup_schedule,
+		                   v.last_backup_at,
+		                   v.created_by, v.created_at, v.updated_at,
+		                   (SELECT COUNT(*) FROM vm_backups b WHERE b.vm_id = v.id) as backup_count
+		            FROM virtual_machines v
+		            WHERE v.cluster_id = $1`
+		if err := s.db.SelectContext(ctx, &clusterVMs, vmQuery, cluster.ID); err != nil || len(clusterVMs) == 0 {
+			continue
+		}
+
+		driver := s.driverFactory.GetDriverForCluster(&cluster)
+		discoveredBackups, discoveredPolicies, err := driver.DiscoverBackups(ctx, &cluster, clusterVMs)
+		if err != nil {
+			continue
+		}
+
+		// Index existing backup counts & snapshot names per VM
+		existingCountByVM := make(map[uuid.UUID]int)
+		existingModesByVM := make(map[uuid.UUID]map[string]bool)
+		for _, vm := range clusterVMs {
+			existingCountByVM[vm.ID] = vm.BackupCount
+			existingModesByVM[vm.ID] = make(map[string]bool)
+			var modes []string
+			_ = s.db.SelectContext(ctx, &modes, `SELECT DISTINCT backup_mode FROM vm_backups WHERE vm_id = $1`, vm.ID)
+			for _, m := range modes {
+				existingModesByVM[vm.ID][strings.ToUpper(m)] = true
+			}
+		}
+
+		for _, b := range discoveredBackups {
+			modeUpper := strings.ToUpper(b.BackupMode)
+			// Insert if the VM doesn't yet have a backup for this mode (WARM / COLD) or if this exact snapshot doesn't exist
+			var exists int
+			_ = s.db.GetContext(ctx, &exists, `SELECT COUNT(*) FROM vm_backups WHERE vm_id = $1 AND (snapshot_name = $2 OR backup_mode = $3)`, b.VMIDRef, b.SnapshotName, modeUpper)
+			if exists > 0 && existingModesByVM[b.VMIDRef][modeUpper] {
+				continue
+			}
+			if adminID != uuid.Nil && b.CreatedBy == nil {
+				b.CreatedBy = &adminID
+			}
+			if _, err := s.insertBackupRecord(ctx, b); err == nil {
+				addedCount++
+				existingModesByVM[b.VMIDRef][modeUpper] = true
+			}
+		}
+
+		// Update VM backup policy metadata for VMs that had NONE so UI shows the active running policy in the environment
+		for _, vm := range clusterVMs {
+			pol, hasPol := discoveredPolicies[vm.VMID]
+			if !hasPol {
+				continue
+			}
+			if vm.BackupMode == "NONE" || vm.BackupProvider == "NONE" || vm.LastBackupAt == nil {
+				bMode, bProv, bQuota, bSched := resolveBackupConfig(vm.HypervisorType, pol.BackupMode, pol.BackupProvider, vm.BackupQuotaGB, vm.DiskGB, pol.BackupSchedule)
+				var latestAt time.Time
+				if err := s.db.GetContext(ctx, &latestAt, `SELECT COALESCE(MAX(created_at), CURRENT_TIMESTAMP) FROM vm_backups WHERE vm_id = $1`, vm.ID); err != nil {
+					latestAt = time.Now()
+				}
+				_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET backup_mode = $1, backup_provider = $2, backup_quota_gb = $3, backup_schedule = $4, last_backup_at = $5 WHERE id = $6`,
+					bMode, bProv, bQuota, bSched, latestAt, vm.ID)
+			}
+		}
+	}
+
+	return addedCount, nil
+}
+
+func (s *VMService) ListBackupStorages(ctx context.Context, clusterID string) ([]models.BackupStorageInfo, error) {
+	var clusters []models.Cluster
+	if strings.TrimSpace(clusterID) != "" {
+		c, err := s.getClusterSafely(ctx, clusterID)
+		if err != nil {
+			return nil, err
+		}
+		clusters = append(clusters, *c)
+	} else {
+		_ = s.db.SelectContext(ctx, &clusters, `SELECT id, name, type, datacenter, endpoint, COALESCE(auth_user, '') as auth_user, COALESCE(auth_secret, '') as auth_secret, insecure_ssl, COALESCE(version, '') as version, status, total_cpu_cores, total_ram_gb, total_storage_tb, COALESCE(description, '') as description, created_at FROM clusters`)
+	}
+
+	var result []models.BackupStorageInfo
+	for _, cl := range clusters {
+		var node models.Node
+		_ = s.db.GetContext(ctx, &node, `SELECT * FROM nodes WHERE cluster_id = $1 LIMIT 1`, cl.ID)
+		driver := s.driverFactory.GetDriverForCluster(&cl)
+		stList, err := driver.ListBackupStorages(ctx, &cl, &node)
+		if err == nil {
+			result = append(result, stList...)
+		}
+	}
+	if result == nil {
+		result = []models.BackupStorageInfo{}
+	}
+	return result, nil
+}
+
+// RunAutoBackupCycle runs in the background and automatically executes Warm/Cold backups
+// for any VM that has Warm or Cold storage enabled without requiring manual snapshot actions.
+func (s *VMService) RunAutoBackupCycle(ctx context.Context) {
+	s.EnsureBackupSchema(ctx)
+	_, _ = s.SyncEnvironmentBackups(ctx)
+	var vms []models.VirtualMachine
+	query := `SELECT v.id, v.tenant_id, v.cluster_id, v.node_id, v.hypervisor_type, v.name, v.status,
+	                 v.cpu_cores, v.ram_mb, v.disk_gb,
+	                 COALESCE(v.ip_address, '') as ip_address,
+	                 COALESCE(v.mac_address, '') as mac_address,
+	                 COALESCE(v.os_type, 'Ubuntu') as os_type,
+	                 COALESCE(v.console_port, 0) as console_port,
+	                 COALESCE(v.vmid, 0) as vmid,
+	                 COALESCE(v.backup_mode, 'NONE') as backup_mode,
+	                 COALESCE(v.backup_provider, 'NONE') as backup_provider,
+	                 COALESCE(v.backup_quota_gb, 0) as backup_quota_gb,
+	                 COALESCE(v.backup_schedule, 'DAILY') as backup_schedule,
+	                 v.last_backup_at,
+	                 v.created_by, v.created_at, v.updated_at,
+	                 (SELECT COUNT(*) FROM vm_backups b WHERE b.vm_id = v.id) as backup_count
+	          FROM virtual_machines v
+	          WHERE v.backup_mode IN ('WARM', 'COLD')`
+
+	if err := s.db.SelectContext(ctx, &vms, query); err != nil {
+		return
+	}
+
+	var adminID uuid.UUID
+	_ = s.db.GetContext(ctx, &adminID, `SELECT id FROM users WHERE role = 'admin' LIMIT 1`)
+
+	for _, vm := range vms {
+		bMode, bProvider, bQuota, bSched := resolveBackupConfig(vm.HypervisorType, vm.BackupMode, vm.BackupProvider, vm.BackupQuotaGB, vm.DiskGB, vm.BackupSchedule)
+
+		due := false
+		if vm.BackupCount == 0 || vm.LastBackupAt == nil {
+			due = true
+		} else {
+			elapsed := time.Since(*vm.LastBackupAt)
+			switch bSched {
+			case "HOURLY":
+				due = elapsed >= 1*time.Hour
+			case "WEEKLY":
+				due = elapsed >= 7*24*time.Hour
+			default: // DAILY
+				due = elapsed >= 24*time.Hour
+			}
+		}
+
+		if !due {
+			continue
+		}
+
+		cluster, err := s.getClusterSafely(ctx, vm.ClusterID)
+		if err != nil {
+			continue
+		}
+		var node models.Node
+		if vm.NodeID != "" {
+			_ = s.db.GetContext(ctx, &node, `SELECT * FROM nodes WHERE id = $1 OR cluster_id = $2 LIMIT 1`, vm.NodeID, cluster.ID)
+		}
+		if node.ID == "" {
+			node.ID = vm.NodeID
+		}
+
+		driver := s.driverFactory.GetDriverForCluster(cluster)
+		driverMode := bMode
+		if vm.HypervisorType == models.HypervisorVMware {
+			driverMode = bProvider + ":" + bMode
+		}
+		msg, err := driver.TriggerBackup(ctx, cluster, &node, vm.VMID, vm.Name, driverMode)
+		if err != nil {
+			continue
+		}
+
+		actorID := adminID
+		if vm.CreatedBy != nil {
+			actorID = *vm.CreatedBy
+		}
+
+		autoNotes := fmt.Sprintf("Scheduled Auto-Backup (%s %s • %s)", bProvider, bMode, bSched)
+		backupRec := buildBackupSnapshotRecord(&vm, bProvider, bMode, autoNotes, "Auto-Backup Scheduler", actorID)
+		_, _ = s.insertBackupRecord(ctx, backupRec)
+
+		now := time.Now()
+		_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET backup_mode = $1, backup_provider = $2, backup_quota_gb = $3, backup_schedule = $4, last_backup_at = $5, updated_at = $6 WHERE id = $7`,
+			bMode, bProvider, bQuota, bSched, now, now, vm.ID)
+
+		if actorID != uuid.Nil {
+			s.LogActivity(ctx, vm.TenantID, &vm.ID, actorID, "AUTO_BACKUP_VM", "SUCCESS", fmt.Sprintf("[Auto-Scheduler] %s [Snapshot: %s]", msg, backupRec.SnapshotName))
+		}
+	}
 }
 
 func (s *VMService) ListVMBackups(ctx context.Context, vmID, userID, tenantID uuid.UUID, role models.UserRole) ([]models.VMBackup, error) {
@@ -653,6 +918,10 @@ func (s *VMService) ListVMBackups(ctx context.Context, vmID, userID, tenantID uu
 		if err != nil || !hasAccess {
 			return nil, errors.New("access denied: this virtual machine is not assigned to your operator account")
 		}
+	}
+
+	if vm.BackupCount == 0 {
+		_, _ = s.SyncEnvironmentBackups(ctx)
 	}
 
 	var backups []models.VMBackup
@@ -676,6 +945,11 @@ func (s *VMService) ListVMBackups(ctx context.Context, vmID, userID, tenantID uu
 
 func (s *VMService) ListAllAccessibleBackups(ctx context.Context, userID, tenantID uuid.UUID, role models.UserRole) ([]models.VMBackup, error) {
 	s.EnsureBackupSchema(ctx)
+	var unindexedCount int
+	_ = s.db.GetContext(ctx, &unindexedCount, `SELECT COUNT(*) FROM virtual_machines v WHERE NOT EXISTS (SELECT 1 FROM vm_backups b WHERE b.vm_id = v.id)`)
+	if unindexedCount > 0 {
+		_, _ = s.SyncEnvironmentBackups(ctx)
+	}
 	var backups []models.VMBackup
 	var err error
 
@@ -781,20 +1055,13 @@ func (s *VMService) RestoreVMBackup(ctx context.Context, vmID, backupID, userID,
 }
 
 func (s *VMService) DeleteVMBackup(ctx context.Context, vmID, backupID, userID, tenantID uuid.UUID, role models.UserRole) error {
+	if role != models.RoleAdmin {
+		return errors.New("akses ditolak: hanya Administrator yang dapat menghapus arsip backup. Operator hanya dapat melakukan Restore (Warm / Cold)")
+	}
 	s.EnsureBackupSchema(ctx)
 	vm, err := s.GetVMByID(ctx, vmID)
 	if err != nil {
 		return err
-	}
-
-	if role == models.RoleOperator {
-		if vm.TenantID != tenantID {
-			return errors.New("access denied: cannot delete backup of another tenant")
-		}
-		hasAccess, err := s.CheckOperatorVMAccess(ctx, userID, vmID)
-		if err != nil || !hasAccess {
-			return errors.New("access denied: this virtual machine is not assigned to your operator account")
-		}
 	}
 
 	var snapName string

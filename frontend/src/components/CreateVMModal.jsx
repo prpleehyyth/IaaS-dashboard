@@ -1857,31 +1857,39 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       />
                     </div>
                     <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" style={{ fontSize: '0.78rem', fontWeight: 600 }}>Jadwal Retensi Otomatis</label>
+                      <label className="form-label" style={{ fontSize: '0.78rem', fontWeight: 600 }}>Jadwal Auto-Backup Otomatis</label>
                       <select
                         className="form-select"
                         value={backupSchedule}
                         onChange={(e) => setBackupSchedule(e.target.value)}
                         style={{ padding: '7px 10px', fontSize: '0.84rem' }}
                       >
-                        <option value="DAILY">Harian (Daily Snapshot)</option>
-                        <option value="WEEKLY">Mingguan (Weekly Archive)</option>
+                        <option value="HOURLY">Setiap Jam (Hourly Auto-Backup)</option>
+                        <option value="DAILY">Harian (Daily Auto-Backup)</option>
+                        <option value="WEEKLY">Mingguan (Weekly Auto-Archive)</option>
                       </select>
                     </div>
-                    <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', paddingTop: '6px' }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 700, color: '#1e3a8a' }}>
-                        <input
-                          type="checkbox"
-                          checked={createInitialBackup}
-                          onChange={(e) => setCreateInitialBackup(e.target.checked)}
-                          style={{ accentColor: '#1e3a8a', width: '15px', height: '15px', cursor: 'pointer' }}
-                        />
-                        <span>Buat Snapshot Backup Awal Otomatis saat VM Selesai Dibuat (Siap di-Restore oleh Operator)</span>
-                      </label>
+                    <div style={{
+                      gridColumn: '1 / -1',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      padding: '9px 12px',
+                      borderRadius: '8px',
+                      fontSize: '0.79rem',
+                      color: '#1e3a8a',
+                      fontWeight: 700
+                    }}>
+                      <CheckCircle2 size={16} style={{ color: '#0284c7', flexShrink: 0 }} />
+                      <span>
+                        Otomatis Berjalan Tanpa Take Snapshot Manual: Sistem langsung mengeksekusi {backupMode} Backup di latar belakang saat VM dibuat dan sesuai jadwal ({backupSchedule}).
+                      </span>
                     </div>
                     <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '8px 12px', borderRadius: '8px', fontSize: '0.78rem', color: '#065f46', fontWeight: 700 }}>
                       <span>
-                        Engine Aktif: {estimatedCost.backupProviderLabel} • Mode {backupMode} ({backupSchedule})
+                        Engine Auto-Backup Aktif: {estimatedCost.backupProviderLabel} • Mode {backupMode} ({backupSchedule})
                       </span>
                       <span>
                         +{formatCurrencyIDR(estimatedCost.backupCost)} / bulan

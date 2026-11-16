@@ -49,5 +49,7 @@ type HypervisorDriver interface {
 	// Backup & Disaster Recovery (Proxmox PBS / VMware NetApp & Veeam)
 	TriggerBackup(ctx context.Context, cluster *models.Cluster, node *models.Node, vmid int, vmName string, backupMode string) (string, error)
 	RestoreBackup(ctx context.Context, cluster *models.Cluster, node *models.Node, vmid int, vmName string, backup *models.VMBackup, startAfter bool) (string, error)
+	ListBackupStorages(ctx context.Context, cluster *models.Cluster, node *models.Node) ([]models.BackupStorageInfo, error)
+	DiscoverBackups(ctx context.Context, cluster *models.Cluster, vms []models.VirtualMachine) ([]models.VMBackup, map[int]models.DiscoveredVMBackupPolicy, error)
 }
 

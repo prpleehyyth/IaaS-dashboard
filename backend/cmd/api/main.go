@@ -61,8 +61,9 @@ func main() {
 	// Rate limiter for authentication (max 10 login attempts per minute per IP)
 	loginLimiter := middleware.NewLoginRateLimiter(10, 1*time.Minute)
 
-	// 5. Background Metering Worker (records periodic usage snapshots for billing readiness)
+	// 5. Background Workers (Metering & Automated Warm/Cold Backup Scheduler)
 	go startMeteringWorker(db)
+	go startAutoBackupWorker(vmService)
 
 	// 6. Router Setup
 	r := gin.Default()
@@ -109,13 +110,15 @@ func main() {
 		api.GET("/vms", vmHandler.ListVMs)
 		api.GET("/vms/telemetry", vmHandler.GetFleetTelemetry)
 		api.GET("/backups", vmHandler.ListAllBackups)
+		api.POST("/backups/sync", vmHandler.SyncEnvironmentBackups)
+		api.GET("/backups/storages", vmHandler.GetBackupStorages)
 		api.GET("/vms/:id", vmHandler.GetVM)
 		api.GET("/vms/:id/telemetry", vmHandler.GetVMTelemetry)
-		api.POST("/vms/:id/action", vmHandler.ExecutePowerAction)                   // Start, Stop, Restart
-		api.GET("/vms/:id/backups", vmHandler.ListVMBackups)                        // List VM Backups (PBS / NetApp / Veeam)
-		api.POST("/vms/:id/backup", vmHandler.ExecuteBackup)                        // Trigger Proxmox PBS / VMware NetApp or Veeam Backup (Warm/Cold)
-		api.POST("/vms/:id/backups/:backupId/restore", vmHandler.RestoreVMBackup)   // Restore VM from Backup Snapshot
-		api.DELETE("/vms/:id/backups/:backupId", vmHandler.DeleteVMBackup)          // Delete Backup Snapshot
+		api.POST("/vms/:id/action", vmHandler.ExecutePowerAction)                 // Start, Stop, Restart
+		api.GET("/vms/:id/backups", vmHandler.ListVMBackups)                      // List VM Backups (PBS / NetApp / Veeam)
+		api.POST("/vms/:id/backup", vmHandler.ExecuteBackup)                      // Admin-Only: Configure Backup Policy / Storage & Trigger
+		api.POST("/vms/:id/backups/:backupId/restore", vmHandler.RestoreVMBackup) // Admin & Operator: Restore VM from Warm/Cold Backup
+		api.DELETE("/vms/:id/backups/:backupId", vmHandler.DeleteVMBackup)        // Admin-Only: Delete Backup Snapshot
 		api.POST("/vms/:id/rebuild", vmHandler.RebuildVM)                           // OS Reinstallation (Rebuild)
 		api.POST("/vms/:id/console", consoleHandler.RequestConsoleSession)
 		api.GET("/audit-logs", vmHandler.GetAuditLogs)
@@ -205,6 +208,24 @@ func startMeteringWorker(db database.DBOrTx) {
 		if err != nil {
 			log.Printf("Metering worker note: %v", err)
 		}
+		cancel()
+	}
+}
+
+func startAutoBackupWorker(vmService *services.VMService) {
+	// Run initial auto-backup check shortly after startup so any VM with Warm/Cold storage
+	// is backed up automatically without requiring manual snapshot actions.
+	time.Sleep(2 * time.Second)
+	initCtx, initCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	vmService.RunAutoBackupCycle(initCtx)
+	initCancel()
+
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		vmService.RunAutoBackupCycle(ctx)
 		cancel()
 	}
 }

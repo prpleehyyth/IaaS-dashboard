@@ -208,6 +208,17 @@ class ApiClient {
     return this.request('/backups');
   }
 
+  async syncEnvironmentBackups() {
+    return this.request('/backups/sync', {
+      method: 'POST',
+    });
+  }
+
+  async getBackupStorages(clusterId = '') {
+    const qs = clusterId ? `?cluster_id=${encodeURIComponent(clusterId)}` : '';
+    return this.request(`/backups/storages${qs}`);
+  }
+
   async restoreVMBackup(id, backupId, payload = { start_after: true }) {
     return this.request(`/vms/${id}/backups/${backupId}/restore`, {
       method: 'POST',
