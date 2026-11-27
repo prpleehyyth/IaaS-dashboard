@@ -251,7 +251,7 @@ const processTerminalStream = (prev, data) => {
               <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#ffffff' }}>
                 {vm.name}
               </span>
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+              <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
                 ({vm.hypervisor_type} • {session?.protocol ? session.protocol.toUpperCase() : 'VNC/WebMKS'})
               </span>
             </div>
@@ -265,9 +265,9 @@ const processTerminalStream = (prev, data) => {
                 style={{
                   fontSize: '0.74rem',
                   padding: '3px 10px',
-                  background: activeTab === 'terminal' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
-                  borderColor: activeTab === 'terminal' ? '#38bdf8' : 'rgba(255,255,255,0.1)',
-                  color: activeTab === 'terminal' ? '#38bdf8' : 'var(--text-dim)',
+                  background: activeTab === 'terminal' ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.05)',
+                  borderColor: activeTab === 'terminal' ? '#38bdf8' : 'rgba(148, 163, 184, 0.25)',
+                  color: activeTab === 'terminal' ? '#38bdf8' : '#cbd5e1',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px'
@@ -285,9 +285,9 @@ const processTerminalStream = (prev, data) => {
                   style={{
                     fontSize: '0.74rem',
                     padding: '3px 10px',
-                    background: activeTab === 'novnc' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
-                    borderColor: activeTab === 'novnc' ? '#38bdf8' : 'rgba(255,255,255,0.1)',
-                    color: activeTab === 'novnc' ? '#38bdf8' : 'var(--text-dim)',
+                    background: activeTab === 'novnc' ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.05)',
+                    borderColor: activeTab === 'novnc' ? '#38bdf8' : 'rgba(148, 163, 184, 0.25)',
+                    color: activeTab === 'novnc' ? '#38bdf8' : '#cbd5e1',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '5px'
@@ -300,7 +300,7 @@ const processTerminalStream = (prev, data) => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             {/* Status Dot */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span className={`status-dot ${connectionStatus === 'CONNECTED' ? 'online' : connectionStatus === 'CONNECTING' ? 'stopping' : 'error'}`}></span>
@@ -312,30 +312,52 @@ const processTerminalStream = (prev, data) => {
             {/* Quick Copy IP */}
             {vm.ip_address && (
               <button 
+                type="button"
                 className="btn btn-secondary btn-sm" 
                 onClick={copyIP} 
-                style={{ fontSize: '0.75rem', padding: '4px 10px', color: '#ffffff' }}
+                style={{
+                  fontSize: '0.75rem',
+                  padding: '4px 10px',
+                  background: 'rgba(148, 163, 184, 0.14)',
+                  borderColor: 'rgba(148, 163, 184, 0.3)',
+                  color: '#e2e8f0',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
                 title="Salin IP Virtual Machine"
               >
-                {copied ? <Check size={12} color="#34d399" /> : <Copy size={12} />}
-                <span>{vm.ip_address}</span>
+                {copied ? <Check size={12} color="#34d399" /> : <Copy size={12} color="#94a3b8" />}
+                <span style={{ fontFamily: 'var(--font-mono)' }}>{vm.ip_address}</span>
               </button>
             )}
 
             {/* Fullscreen Toggle */}
             <button 
+              type="button"
               className="btn btn-secondary btn-sm" 
               onClick={() => setIsFullscreen(!isFullscreen)}
-              style={{ padding: '4px 8px' }}
+              style={{
+                padding: '5px 8px',
+                background: 'rgba(148, 163, 184, 0.12)',
+                borderColor: 'rgba(148, 163, 184, 0.25)',
+                color: '#e2e8f0'
+              }}
               title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
             >
               {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
             </button>
 
             <button 
+              type="button"
               className="btn btn-secondary btn-sm" 
               onClick={onClose}
-              style={{ padding: '4px 8px' }}
+              style={{
+                padding: '5px 8px',
+                background: 'rgba(244, 63, 94, 0.14)',
+                borderColor: 'rgba(244, 63, 94, 0.32)',
+                color: '#fda4af'
+              }}
               title="Tutup Konsol"
             >
               <X size={14} />
@@ -346,21 +368,23 @@ const processTerminalStream = (prev, data) => {
         {/* Quick Commands Ribbon */}
         {activeTab === 'terminal' && (
           <div style={{ background: '#051122', padding: '7px 16px', display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid rgba(255,255,255,0.08)', overflowX: 'auto' }}>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontWeight: 600, letterSpacing: '0.04em' }}>QUICK COMMANDS:</span>
+            <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, letterSpacing: '0.04em' }}>QUICK COMMANDS:</span>
             {['uname -a', 'uptime', 'free -h', 'ip a', 'df -h', 'top', 'clear'].map((cmd) => (
               <button
                 key={cmd}
+                type="button"
                 onClick={() => sendQuickCommand(cmd)}
                 className="btn btn-secondary btn-sm"
-                style={{ fontSize: '0.72rem', padding: '3px 9px', background: 'rgba(2, 132, 199, 0.15)', borderColor: 'rgba(56, 189, 248, 0.25)', color: '#e0f2fe' }}
+                style={{ fontSize: '0.72rem', padding: '3px 9px', background: 'rgba(2, 132, 199, 0.18)', borderColor: 'rgba(56, 189, 248, 0.3)', color: '#e0f2fe' }}
               >
                 {cmd}
               </button>
             ))}
             <button
+              type="button"
               onClick={() => sendQuickCommand('reboot')}
               className="btn btn-secondary btn-sm"
-              style={{ fontSize: '0.72rem', padding: '3px 9px', color: '#fb7185', borderColor: 'rgba(244, 63, 94, 0.35)', marginLeft: 'auto' }}
+              style={{ fontSize: '0.72rem', padding: '3px 9px', background: 'rgba(244, 63, 94, 0.16)', color: '#fda4af', borderColor: 'rgba(244, 63, 94, 0.38)', marginLeft: 'auto' }}
               title="Kirim sinyal reboot ke sistem operasi"
             >
               Reboot VM
@@ -585,9 +609,19 @@ const processTerminalStream = (prev, data) => {
                       type="button"
                       onClick={() => setActiveTab('terminal')}
                       className="btn btn-secondary"
-                      style={{ padding: '9px 18px', fontSize: '0.86rem', color: '#ffffff' }}
+                      style={{
+                        padding: '9px 18px',
+                        fontSize: '0.86rem',
+                        background: 'rgba(30, 41, 59, 0.92)',
+                        borderColor: 'rgba(148, 163, 184, 0.35)',
+                        color: '#f1f5f9',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
                     >
-                      Gunakan Terminal Interaktif
+                      <Terminal size={15} color="#38bdf8" />
+                      <span>Gunakan Terminal Interaktif</span>
                     </button>
                   </div>
                 </div>
