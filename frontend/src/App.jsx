@@ -65,14 +65,15 @@ export default function App() {
       ]);
 
       setSummary(sumData);
-      setClusters(isAdmin ? (clusterData || []) : []);
+      setClusters(isAdmin && Array.isArray(clusterData) ? clusterData : []);
       if (!isAdmin && (['clusters', 'users', 'billing-rates', 'billing'].includes(activeTab) || selectedClusterId)) {
         setActiveTab('overview');
         setSelectedClusterId(null);
       }
       
       const seenVMs = new Set();
-      const uniqueVMs = (vmData || []).filter((vm) => {
+      const safeVMList = Array.isArray(vmData) ? vmData : [];
+      const uniqueVMs = safeVMList.filter((vm) => {
         const key = vm.id || `${vm.cluster_id}-${vm.vmid || vm.name}`;
         if (seenVMs.has(key)) return false;
         seenVMs.add(key);
@@ -89,8 +90,8 @@ export default function App() {
           api.getTenants(),
           api.getUsers(),
         ]);
-        setTenants(tenantData || []);
-        setUsers(userData || []);
+        setTenants(Array.isArray(tenantData) ? tenantData : []);
+        setUsers(Array.isArray(userData) ? userData : []);
       }
 
       // Fetch live telemetry for VMs

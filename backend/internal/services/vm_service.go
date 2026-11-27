@@ -263,9 +263,9 @@ func (s *VMService) ListVMs(ctx context.Context, tenantID, userID uuid.UUID, rol
                  WHERE a.user_id = $1
                  ORDER BY v.created_at DESC`
 		err = s.db.SelectContext(ctx, &vms, query, userID)
-		if vms == nil {
-			vms = []models.VirtualMachine{}
-		}
+	}
+	if vms == nil {
+		vms = []models.VirtualMachine{}
 	}
 
 	return vms, err
