@@ -1128,12 +1128,20 @@ func (s *VMService) DeleteVM(ctx context.Context, vmID, userID uuid.UUID) error 
 		return err
 	}
 
-	cluster, _ := s.getClusterSafely(ctx, vm.ClusterID)
-	var node models.Node
-	_ = s.db.GetContext(ctx, &node, `SELECT * FROM nodes WHERE id = $1`, vm.NodeID)
+	cluster, err := s.getClusterSafely(ctx, vm.ClusterID)
+	if err == nil && cluster != nil {
+		var node models.Node
+		_ = s.db.GetContext(ctx, &node, `SELECT * FROM nodes WHERE id = $1`, vm.NodeID)
+		if node.ID == "" {
+			node.ID = vm.NodeID
+		}
 
-	driver := s.driverFactory.GetDriverForCluster(cluster)
-	_ = driver.DeleteVM(ctx, cluster, &node, vm.VMID)
+		driver := s.driverFactory.GetDriverForCluster(cluster)
+		if err := driver.DeleteVM(ctx, cluster, &node, vm.VMID); err != nil {
+			s.LogActivity(ctx, vm.TenantID, &vm.ID, userID, "DELETE_VM", "FAILED", fmt.Sprintf("Failed to destroy VM '%s' (VMID %d) on hypervisor: %v", vm.Name, vm.VMID, err))
+			return err
+		}
+	}
 
 	_, err = s.db.ExecContext(ctx, `DELETE FROM virtual_machines WHERE id = $1`, vmID)
 	if err != nil {

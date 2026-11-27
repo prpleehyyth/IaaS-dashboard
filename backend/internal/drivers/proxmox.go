@@ -567,27 +567,116 @@ func (p *ProxmoxDriver) DeleteVM(ctx context.Context, cluster *models.Cluster, n
 	if node != nil && node.ID != "" {
 		nodeName = node.ID
 	}
+	targetType := "qemu"
+	vmStatus := ""
+
+	// 1. Discover actual node, guest type (qemu/lxc), and power state from Proxmox
+	if respRes, errRes := p.doRequest(ctx, http.MethodGet, "/cluster/resources?type=vm", nil); errRes == nil {
+		var pveVMs struct {
+			Data []struct {
+				VMID   int    `json:"vmid"`
+				Node   string `json:"node"`
+				Type   string `json:"type"`
+				Status string `json:"status"`
+			} `json:"data"`
+		}
+		if json.NewDecoder(respRes.Body).Decode(&pveVMs) == nil {
+			for _, item := range pveVMs.Data {
+				if item.VMID == vmid {
+					if item.Node != "" {
+						nodeName = item.Node
+					}
+					if item.Type != "" {
+						targetType = item.Type
+					}
+					vmStatus = strings.ToLower(item.Status)
+					break
+				}
+			}
+		}
+		respRes.Body.Close()
+	}
+
 	if nodeName == "" {
 		nodeName = "pve"
 	}
 	nodeName = sanitizePVEIdentifier(nodeName, "pve")
 
-	// Try QEMU delete with purge flag
-	resp, err := p.doRequest(ctx, http.MethodDelete, fmt.Sprintf("/nodes/%s/qemu/%d?purge=1&destroy-unreferenced-disks=1", nodeName, vmid), nil)
-	if err == nil {
-		defer resp.Body.Close()
-		// If 200/202 or 404 (already deleted or configuration file doesn't exist), consider successful
-		if (resp.StatusCode >= 200 && resp.StatusCode < 300) || resp.StatusCode == http.StatusNotFound {
-			return nil
+	// 2. If VM is running (or status unknown), force-stop it before destroy because Proxmox refuses to destroy a running VM
+	if vmStatus == "running" || vmStatus == "" {
+		stopPath := fmt.Sprintf("/nodes/%s/%s/%d/status/stop", nodeName, targetType, vmid)
+		if stopResp, stopErr := p.doRequest(ctx, http.MethodPost, stopPath, nil); stopErr == nil {
+			stopResp.Body.Close()
+			// Wait up to 8s for VM to reach stopped state
+			statusPath := fmt.Sprintf("/nodes/%s/%s/%d/status/current", nodeName, targetType, vmid)
+			for i := 0; i < 20; i++ {
+				time.Sleep(400 * time.Millisecond)
+				stResp, stErr := p.doRequest(ctx, http.MethodGet, statusPath, nil)
+				if stErr != nil {
+					break
+				}
+				var cur struct {
+					Data struct {
+						Status string `json:"status"`
+					} `json:"data"`
+				}
+				_ = json.NewDecoder(stResp.Body).Decode(&cur)
+				stResp.Body.Close()
+				if strings.EqualFold(cur.Data.Status, "stopped") {
+					break
+				}
+			}
 		}
 	}
 
-	// Try LXC delete with purge flag
-	respLXC, errLXC := p.doRequest(ctx, http.MethodDelete, fmt.Sprintf("/nodes/%s/lxc/%d?purge=1", nodeName, vmid), nil)
-	if errLXC == nil {
-		defer respLXC.Body.Close()
-		if (respLXC.StatusCode >= 200 && respLXC.StatusCode < 300) || respLXC.StatusCode == http.StatusNotFound {
-			return nil
+	// 3. Send Destroy request to Proxmox
+	delPath := fmt.Sprintf("/nodes/%s/qemu/%d?purge=1&destroy-unreferenced-disks=1", nodeName, vmid)
+	if targetType == "lxc" {
+		delPath = fmt.Sprintf("/nodes/%s/lxc/%d?purge=1", nodeName, vmid)
+	}
+
+	resp, err := p.doRequest(ctx, http.MethodDelete, delPath, nil)
+	if err != nil {
+		return fmt.Errorf("gagal menghubungi Proxmox untuk menghapus VM %d: %w", vmid, err)
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	bodyLower := strings.ToLower(string(bodyBytes))
+
+	if resp.StatusCode == http.StatusNotFound || strings.Contains(bodyLower, "does not exist") || strings.Contains(bodyLower, "no such") {
+		return nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("Proxmox gagal menghapus VM %d (HTTP %d): %s", vmid, resp.StatusCode, strings.TrimSpace(string(bodyBytes)))
+	}
+
+	// 4. Wait for Proxmox Destroy task UPID to finish and verify exitstatus == OK
+	var upidResp struct {
+		Data string `json:"data"`
+	}
+	if json.Unmarshal(bodyBytes, &upidResp) == nil && strings.HasPrefix(upidResp.Data, "UPID:") {
+		taskPath := fmt.Sprintf("/nodes/%s/tasks/%s/status", nodeName, url.PathEscape(upidResp.Data))
+		for i := 0; i < 25; i++ {
+			time.Sleep(300 * time.Millisecond)
+			tResp, tErr := p.doRequest(ctx, http.MethodGet, taskPath, nil)
+			if tErr != nil {
+				break
+			}
+			var taskSt struct {
+				Data struct {
+					Status     string `json:"status"`
+					ExitStatus string `json:"exitstatus"`
+				} `json:"data"`
+			}
+			_ = json.NewDecoder(tResp.Body).Decode(&taskSt)
+			tResp.Body.Close()
+			if strings.EqualFold(taskSt.Data.Status, "stopped") {
+				if taskSt.Data.ExitStatus != "" && !strings.EqualFold(taskSt.Data.ExitStatus, "OK") {
+					return fmt.Errorf("Proxmox task destroy VM %d gagal: %s", vmid, taskSt.Data.ExitStatus)
+				}
+				break
+			}
 		}
 	}
 
