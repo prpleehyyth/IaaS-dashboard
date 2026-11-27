@@ -279,7 +279,7 @@ export default function ClusterDetail({
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                <h1 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
                   {cluster.name}
                 </h1>
                 <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>

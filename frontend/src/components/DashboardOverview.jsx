@@ -1,35 +1,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  Server, 
-  Cpu, 
-  Database, 
-  Layers, 
-  HardDrive, 
-  Activity, 
-  CheckCircle2, 
-  AlertCircle,
-  Clock,
+import {
   ArrowUpRight,
   Play,
   Square,
   RotateCw,
-  Disc,
   Search,
-  Filter,
-  Download,
   RefreshCw,
   ChevronLeft,
   ChevronRight,
-  FileSpreadsheet,
-  FileCode,
-  ShieldCheck,
-  UserCheck,
-  ExternalLink
+  Download
 } from 'lucide-react';
 import { api } from '../api/client';
 
-export default function DashboardOverview({ 
-  summary, 
+export default function DashboardOverview({
+  summary,
   vms = [],
   fleetTelemetry = {},
   user,
@@ -40,12 +24,11 @@ export default function DashboardOverview({
   onOpenRebuildModal,
   onOpenBackupModal,
   onNavigateVM,
-  onNavigateTab 
+  onNavigateTab
 }) {
-  const isAdmin = user?.role === 'ADMIN';
+  const isAdmin = (user?.role || '').toUpperCase() === 'ADMIN';
   const [actionLoadingId, setActionLoadingId] = useState(null);
 
-  // Audit Logs State for Pagination, Filtering, and Export
   const [auditLogs, setAuditLogs] = useState([]);
   const [auditTotal, setAuditTotal] = useState(0);
   const [auditPage, setAuditPage] = useState(1);
@@ -56,7 +39,6 @@ export default function DashboardOverview({
   const [auditLoading, setAuditLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
-  // Fetch Audit Logs
   const fetchAuditLogs = useCallback(async () => {
     setAuditLoading(true);
     try {
@@ -70,7 +52,7 @@ export default function DashboardOverview({
       setAuditLogs(resp.logs || []);
       setAuditTotal(resp.total || 0);
     } catch (err) {
-      console.warn("Failed to fetch audit logs:", err);
+      console.warn('Failed to fetch audit logs:', err);
     } finally {
       setAuditLoading(false);
     }
@@ -80,7 +62,6 @@ export default function DashboardOverview({
     fetchAuditLogs();
   }, [fetchAuditLogs]);
 
-  // Export to CSV
   const handleExportCSV = async () => {
     setIsExporting(true);
     try {
@@ -90,40 +71,36 @@ export default function DashboardOverview({
         action: auditAction,
         status: auditStatus,
       });
-
       const logsToExport = resp.logs || [];
       if (logsToExport.length === 0) {
-        alert("Tidak ada data log aktivitas untuk diekspor.");
+        alert('Tidak ada data log aktivitas untuk diekspor.');
         return;
       }
-
-      const headers = ['Timestamp', 'Operation Action', 'Target VM Instance', 'Operator User', 'Execution Status', 'Details'];
-      const rows = logsToExport.map(l => [
+      const headers = ['Timestamp', 'Action', 'VM', 'User', 'Status', 'Details'];
+      const rows = logsToExport.map((l) => [
         `"${new Date(l.created_at).toLocaleString('id-ID')}"`,
         `"${l.action || ''}"`,
-        `"${l.vm_name || 'N/A'}"`,
+        `"${l.vm_name || '-'}"`,
         `"${l.username || 'System'}"`,
         `"${l.status || ''}"`,
         `"${(l.details || '').replace(/"/g, '""')}"`
       ]);
-
-      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.setAttribute('href', url);
-      link.setAttribute('download', `audit_trail_${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute('download', `audit_logs_${new Date().toISOString().slice(0, 10)}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
     } catch (err) {
-      alert("Gagal mengekspor CSV: " + err.message);
+      alert('Gagal mengekspor CSV: ' + err.message);
     } finally {
       setIsExporting(false);
     }
   };
 
-  // Export to JSON
   const handleExportJSON = async () => {
     setIsExporting(true);
     try {
@@ -133,22 +110,20 @@ export default function DashboardOverview({
         action: auditAction,
         status: auditStatus,
       });
-
       const logsToExport = resp.logs || [];
       if (logsToExport.length === 0) {
-        alert("Tidak ada data log aktivitas untuk diekspor.");
+        alert('Tidak ada data log aktivitas untuk diekspor.');
         return;
       }
-
       const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(logsToExport, null, 2))}`;
       const link = document.createElement('a');
       link.setAttribute('href', jsonString);
-      link.setAttribute('download', `audit_trail_${new Date().toISOString().slice(0, 10)}.json`);
+      link.setAttribute('download', `audit_logs_${new Date().toISOString().slice(0, 10)}.json`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
     } catch (err) {
-      alert("Gagal mengekspor JSON: " + err.message);
+      alert('Gagal mengekspor JSON: ' + err.message);
     } finally {
       setIsExporting(false);
     }
@@ -166,7 +141,7 @@ export default function DashboardOverview({
   };
 
   if (!summary) {
-    return <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Memuat metrik infrastruktur cloud...</div>;
+    return <div style={{ padding: '32px 0', color: 'var(--text-muted)' }}>Memuat data infrastruktur...</div>;
   }
 
   const {
@@ -184,531 +159,378 @@ export default function DashboardOverview({
     clusters = []
   } = summary;
 
-  const vmwareCount = clusters.filter(c => c.type === 'VMWARE').length;
-  const proxmoxCount = clusters.filter(c => c.type === 'PROXMOX').length;
+  const vmwareCount = clusters.filter((c) => c.type === 'VMWARE').length;
+  const proxmoxCount = clusters.filter((c) => c.type === 'PROXMOX').length;
 
   const cpuPct = total_cpu_cores > 0 ? Math.round((allocated_cpu / total_cpu_cores) * 100) : 0;
   const ramPct = total_ram_gb > 0 ? Math.round((allocated_ram_gb / total_ram_gb) * 100) : 0;
   const storageTotalGB = total_storage_tb * 1000;
   const diskPct = storageTotalGB > 0 ? Math.round((allocated_disk_gb / storageTotalGB) * 100) : 0;
 
-  // Pagination calculation
   const totalPages = Math.ceil(auditTotal / auditLimit) || 1;
   const fromRecord = auditTotal > 0 ? (auditPage - 1) * auditLimit + 1 : 0;
   const toRecord = Math.min(auditPage * auditLimit, auditTotal);
 
   return (
     <div>
-      {/* Page Title & Status Banner */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '26px', flexWrap: 'wrap', gap: '16px' }}>
+      {/* Clean Page Header */}
+      <div className="page-header">
         <div>
-          <h1 style={{ fontSize: '1.85rem', fontWeight: 800 }}>
-            {isAdmin ? 'Infrastructure Command Dashboard' : 'Virtual Machine Operator Dashboard'}
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
-            {isAdmin 
-              ? `Hybrid Cloud Infrastructure Manager — ${clusters.length} Cluster${clusters.length !== 1 ? 's' : ''} (${vmwareCount} VMware + ${proxmoxCount} Proxmox)`
-              : `Panel Operasional VM Delegasi — ${vms.length} Virtual Machine Ditugaskan (${running_vms} Aktif)`}
+          <h1 className="page-title">Ringkasan Infrastruktur</h1>
+          <p className="page-subtitle">
+            {isAdmin
+              ? `Kapasitas teragregasi ${clusters.length} cluster (${vmwareCount} VMware vSphere, ${proxmoxCount} Proxmox VE) dan ${total_nodes} host fisik.`
+              : `Status operasional ${vms.length} instance virtual machine yang ditugaskan (${running_vms} berjalan).`}
           </p>
         </div>
-
-        <div style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '8px', 
-          background: (isAdmin ? total_nodes > 0 : vms.length > 0) ? 'rgba(16, 185, 129, 0.08)' : 'rgba(100, 116, 139, 0.08)', 
-          border: (isAdmin ? total_nodes > 0 : vms.length > 0) ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid rgba(100, 116, 139, 0.25)', 
-          padding: '8px 18px', 
-          borderRadius: '9999px',
-          boxShadow: '0 1px 6px rgba(0, 0, 0, 0.05)'
-        }}>
-          <span className={`status-dot ${(isAdmin ? total_nodes > 0 : vms.length > 0) ? 'online' : 'stopped'}`}></span>
-          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: (isAdmin ? total_nodes > 0 : vms.length > 0) ? '#059669' : 'var(--text-muted)' }}>
-            {isAdmin ? `${total_nodes} Compute Node Terdaftar` : `${vms.length} Virtual Machine Ditugaskan`}
-          </span>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => onNavigateTab('vms')}
+          >
+            <span>Daftar VM</span>
+            <ArrowUpRight size={13} />
+          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => onNavigateTab('clusters')}
+            >
+              <span>Kelola Cluster</span>
+              <ArrowUpRight size={13} />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* 6 Metric Stat Cards (Role Aware) */}
+      {/* Utilitarian KPI Strip */}
       <div className="stat-grid">
         {isAdmin ? (
           <>
-            {/* Total Clusters */}
-            <div className="glass-panel stat-card">
-              <div className="stat-icon">
-                <Layers size={25} />
-              </div>
-              <div>
-                <div className="stat-val">{total_clusters}</div>
-                <div className="stat-lbl">Managed Clusters</div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                  {vmwareCount} VMware + {proxmoxCount} Proxmox
-                </div>
+            <div className="stat-card">
+              <div className="stat-lbl">Cluster Terhubung</div>
+              <div className="stat-val">{total_clusters}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+                {vmwareCount} vSphere • {proxmoxCount} Proxmox
               </div>
             </div>
-
-            {/* Physical Nodes */}
-            <div className="glass-panel stat-card">
-              <div className="stat-icon">
-                <Server size={25} />
-              </div>
-              <div>
-                <div className="stat-val">{total_nodes}</div>
-                <div className="stat-lbl">Physical Compute Nodes</div>
-                <div style={{ fontSize: '0.74rem', color: total_nodes > 0 ? '#059669' : 'var(--text-dim)', fontWeight: 600, marginTop: '2px' }}>
-                  {total_clusters > 0 ? (total_nodes / total_clusters).toFixed(1) : 0} Nodes / Cluster avg
-                </div>
+            <div className="stat-card">
+              <div className="stat-lbl">Host Fisik</div>
+              <div className="stat-val">{total_nodes}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+                Node aktif dalam pool
               </div>
             </div>
           </>
         ) : (
           <>
-            {/* Assigned VMs for Operator */}
-            <div className="glass-panel stat-card">
-              <div className="stat-icon">
-                <HardDrive size={25} />
-              </div>
-              <div>
-                <div className="stat-val">{vms.length}</div>
-                <div className="stat-lbl">VM Ditugaskan</div>
-                <div style={{ fontSize: '0.74rem', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
-                  Delegasi Akses Mandiri
-                </div>
+            <div className="stat-card">
+              <div className="stat-lbl">VM Ditugaskan</div>
+              <div className="stat-val">{vms.length}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+                Akses operator aktif
               </div>
             </div>
-
-            {/* Running VMs for Operator */}
-            <div className="glass-panel stat-card">
-              <div className="stat-icon" style={{ color: '#059669', background: '#ecfdf5' }}>
-                <Play size={23} />
-              </div>
-              <div>
-                <div className="stat-val" style={{ color: '#059669' }}>{running_vms}</div>
-                <div className="stat-lbl">VM Berjalan (Online)</div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                  {stopped_vms} VM dalam status stopped
-                </div>
+            <div className="stat-card">
+              <div className="stat-lbl">Instance Aktif</div>
+              <div className="stat-val" style={{ color: '#15803d' }}>{running_vms}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+                {stopped_vms} dalam status mati
               </div>
             </div>
           </>
         )}
 
-        {/* Total VMs */}
-        <div className="glass-panel stat-card">
-          <div className="stat-icon">
-            <HardDrive size={25} />
-          </div>
-          <div>
-            <div className="stat-val">{isAdmin ? total_vms : vms.length}</div>
-            <div className="stat-lbl">{isAdmin ? 'Total Virtual Machines' : 'Status Instansi VM'}</div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-              <span style={{ color: '#059669', fontWeight: 700 }}>{running_vms} running</span> • {stopped_vms} stopped
-            </div>
+        <div className="stat-card">
+          <div className="stat-lbl">Total Instance VM</div>
+          <div className="stat-val">{isAdmin ? total_vms : vms.length}</div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            <span style={{ color: '#15803d', fontWeight: 600 }}>{running_vms} running</span> / {stopped_vms} stopped
           </div>
         </div>
 
-        {/* CPU Allocation */}
-        <div className="glass-panel stat-card">
-          <div className="stat-icon">
-            <Cpu size={25} />
+        <div className="stat-card">
+          <div className="stat-lbl">Alokasi vCPU</div>
+          <div className="stat-val">
+            {allocated_cpu}
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 400 }}>
+              {isAdmin ? ` / ${total_cpu_cores}` : ' core'}
+            </span>
           </div>
-          <div style={{ flex: 1 }}>
-            <div className="stat-val">
-              {allocated_cpu} <span style={{ fontSize: '0.9rem', color: 'var(--text-dim)', fontWeight: 500 }}>{isAdmin ? `/ ${total_cpu_cores} vCPU` : 'vCPU'}</span>
-            </div>
-            <div className="stat-lbl">{isAdmin ? `vCPU Provisioned (${cpuPct}%)` : 'vCPU Dialokasikan'}</div>
-            <div style={{ width: '100%', height: '5px', background: '#e2e8f0', borderRadius: '3px', marginTop: '7px' }}>
-              <div style={{ width: `${Math.min(cpuPct || 100, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #0f172a, #1e3a8a)', borderRadius: '3px' }}></div>
-            </div>
-          </div>
-        </div>
-
-        {/* Memory Allocation */}
-        <div className="glass-panel stat-card">
-          <div className="stat-icon">
-            <Database size={25} />
-          </div>
-          <div style={{ flex: 1 }}>
-            <div className="stat-val">
-              {allocated_ram_gb} <span style={{ fontSize: '0.9rem', color: 'var(--text-dim)', fontWeight: 500 }}>{isAdmin ? `/ ${total_ram_gb} GB` : 'GB'}</span>
-            </div>
-            <div className="stat-lbl">{isAdmin ? `RAM Allocated (${ramPct}%)` : 'RAM Dialokasikan'}</div>
-            <div style={{ width: '100%', height: '5px', background: '#e2e8f0', borderRadius: '3px', marginTop: '7px' }}>
-              <div style={{ width: `${Math.min(ramPct || 100, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #1e3a8a, #2563eb)', borderRadius: '3px' }}></div>
-            </div>
-          </div>
-        </div>
-
-        {/* Storage Capacity */}
-        <div className="glass-panel stat-card">
-          <div className="stat-icon">
-            <HardDrive size={25} />
-          </div>
-          <div style={{ flex: 1 }}>
-            <div className="stat-val">
-              {allocated_disk_gb} <span style={{ fontSize: '0.9rem', color: 'var(--text-dim)', fontWeight: 500 }}>{isAdmin ? `/ ${Math.round(storageTotalGB)} GB` : 'GB Disk'}</span>
-            </div>
-            <div className="stat-lbl">{isAdmin ? `Storage Pool (${diskPct}%)` : 'Storage Dialokasikan'}</div>
-            <div style={{ width: '100%', height: '5px', background: '#e2e8f0', borderRadius: '3px', marginTop: '7px' }}>
-              <div style={{ width: `${Math.min(diskPct || 100, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #0f172a, #1e3a8a)', borderRadius: '3px' }}></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Cluster Quick Cards (ONLY VISIBLE FOR ADMIN) */}
-      {isAdmin && (
-        <div style={{ marginBottom: '34px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
-            <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>Infrastruktur Cluster</h2>
-            <button 
-              className="btn btn-secondary btn-sm"
-              onClick={() => onNavigateTab('clusters')}
-            >
-              <span>Periksa Semua Node ({total_nodes})</span>
-              <ArrowUpRight size={14} />
-            </button>
-          </div>
-
-          {clusters.length === 0 ? (
-            <div className="glass-panel" style={{ padding: '40px', textAlign: 'center' }}>
-              <Layers size={40} color="var(--text-dim)" style={{ margin: '0 auto 14px auto' }} />
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
-                Belum Ada Hypervisor Cluster yang Terhubung
-              </h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', maxWidth: '520px', margin: '0 auto 20px auto' }}>
-                Hubungkan cluster bare-metal Proxmox VE atau VMware vSphere pada tab Clusters untuk mulai memonitor hardware dan memprovision VM.
-              </p>
-              <button 
-                className="btn btn-primary btn-sm"
-                onClick={() => onNavigateTab('clusters')}
-              >
-                <Layers size={15} />
-                <span>Hubungkan Cluster Pertama</span>
-              </button>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
-              {clusters.map((cluster) => {
-                const isVMware = cluster.type === 'VMWARE';
-                return (
-                  <div 
-                    key={cluster.id} 
-                    className="glass-panel" 
-                    style={{ 
-                      padding: '22px', 
-                      borderTop: `3px solid ${isVMware ? 'var(--ocean-blue)' : '#ea580c'}` 
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                      <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
-                        {cluster.type}
-                      </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span className="status-dot online"></span>
-                        <span style={{ fontSize: '0.78rem', color: '#059669', fontWeight: 600 }}>{cluster.status}</span>
-                      </div>
-                    </div>
-
-                    <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>
-                      {cluster.name}
-                    </div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
-                      Datacenter: <span style={{ color: 'var(--text-main)', fontWeight: 500 }}>{cluster.datacenter}</span> • Endpoint: <span style={{ color: '#1e3a8a', fontFamily: 'var(--font-mono)' }}>{cluster.endpoint}</span>
-                    </div>
-
-                    <div style={{ 
-                      display: 'grid', 
-                      gridTemplateColumns: '1fr 1fr 1fr', 
-                      gap: '10px', 
-                      background: '#f8fafc', 
-                      padding: '12px 14px', 
-                      borderRadius: '10px', 
-                      border: '1px solid var(--border-subtle)' 
-                    }}>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontWeight: 600 }}>NODES</div>
-                        <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)' }}>{cluster.nodes?.length || 0} Online</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontWeight: 600 }}>CPU CORES</div>
-                        <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#1e3a8a' }}>{cluster.total_cpu_cores} Cores</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontWeight: 600 }}>RAM (GB)</div>
-                        <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>{cluster.total_ram_gb} GB</div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+          {isAdmin && (
+            <div style={{ width: '100%', height: '4px', background: '#e5e7eb', borderRadius: '2px', marginTop: '4px' }}>
+              <div style={{ width: `${Math.min(cpuPct, 100)}%`, height: '100%', background: '#1e3a8a', borderRadius: '2px' }} />
             </div>
           )}
         </div>
+
+        <div className="stat-card">
+          <div className="stat-lbl">Alokasi Memori</div>
+          <div className="stat-val">
+            {allocated_ram_gb}
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 400 }}>
+              {isAdmin ? ` / ${total_ram_gb} GB` : ' GB'}
+            </span>
+          </div>
+          {isAdmin && (
+            <div style={{ width: '100%', height: '4px', background: '#e5e7eb', borderRadius: '2px', marginTop: '4px' }}>
+              <div style={{ width: `${Math.min(ramPct, 100)}%`, height: '100%', background: '#0369a1', borderRadius: '2px' }} />
+            </div>
+          )}
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-lbl">Alokasi Disk</div>
+          <div className="stat-val">
+            {allocated_disk_gb}
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 400 }}>
+              {isAdmin ? ` / ${Math.round(storageTotalGB)} GB` : ' GB'}
+            </span>
+          </div>
+          {isAdmin && (
+            <div style={{ width: '100%', height: '4px', background: '#e5e7eb', borderRadius: '2px', marginTop: '4px' }}>
+              <div style={{ width: `${Math.min(diskPct, 100)}%`, height: '100%', background: '#334155', borderRadius: '2px' }} />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Admin Cluster Summary Table/Grid */}
+      {isAdmin && clusters.length > 0 && (
+        <div style={{ marginBottom: '24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+            <h2 style={{ fontSize: '0.95rem', fontWeight: 600 }}>Daftar Cluster Hypervisor</h2>
+          </div>
+
+          <div className="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama Cluster</th>
+                  <th>Platform</th>
+                  <th>Datacenter</th>
+                  <th>Endpoint API</th>
+                  <th>Node</th>
+                  <th>Kapasitas Host</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {clusters.map((cluster) => {
+                  const isVMware = cluster.type === 'VMWARE';
+                  return (
+                    <tr key={cluster.id}>
+                      <td style={{ fontWeight: 600 }}>{cluster.name}</td>
+                      <td>
+                        <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
+                          {cluster.type}
+                        </span>
+                      </td>
+                      <td>{cluster.datacenter}</td>
+                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {cluster.endpoint}
+                      </td>
+                      <td style={{ fontFamily: 'var(--font-mono)' }}>{cluster.nodes?.length || 0}</td>
+                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
+                        {cluster.total_cpu_cores} Core / {cluster.total_ram_gb} GB RAM
+                      </td>
+                      <td>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 600, color: '#15803d' }}>
+                          <span className="status-dot online" />
+                          {cluster.status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
-      {/* Live VM Resource Monitoring & Quick Controls */}
-      <div style={{ marginBottom: '34px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>
-                {isAdmin ? 'Direct Resource Monitoring & Quick Controls' : 'Virtual Machine yang Ditugaskan'}
-              </h2>
-              <span style={{ 
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                color: '#059669',
-                background: '#ecfdf5',
-                border: '1px solid #a7f3d0',
-                padding: '3px 10px',
-                borderRadius: '9999px'
-              }}>
-                <span className="status-dot online" style={{ width: '7px', height: '7px' }}></span>
-                Live VM Telemetry
-              </span>
-            </div>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', marginTop: '3px' }}>
-              Pantau penggunaan CPU, RAM, Disk secara langsung dan kontrol virtual machine (Start, Stop, Restart, Rebuild OS)
-            </p>
-          </div>
-          <button 
-            className="btn btn-secondary btn-sm"
-            onClick={() => onNavigateTab('vms')}
-          >
-            <span>Buka Manajemen VM</span>
-            <ArrowUpRight size={14} />
-          </button>
+      {/* VM Telemetry & Quick Power Table */}
+      <div style={{ marginBottom: '26px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+          <h2 style={{ fontSize: '0.95rem', fontWeight: 600 }}>
+            {isAdmin ? 'Telemetri & Kontrol Cepat VM' : 'Instance Virtual Machine Anda'}
+          </h2>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
+            Pembaruan otomatis 15d
+          </span>
         </div>
 
         <div className="table-container">
           <table>
             <thead>
               <tr>
-                <th>Virtual Machine</th>
+                <th>Instance</th>
+                <th>Platform</th>
+                <th>IP Address</th>
                 <th>Status</th>
-                <th>Live CPU Usage</th>
-                <th>Live Memory (RAM)</th>
-                <th>Uptime / Storage</th>
-                <th style={{ textAlign: 'right' }}>Quick Actions</th>
+                <th>Utilisasi CPU</th>
+                <th>Utilisasi Memori</th>
+                <th>Uptime / Disk</th>
+                <th style={{ textAlign: 'right' }}>Tindakan</th>
               </tr>
             </thead>
             <tbody>
               {vms.length === 0 ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '38px 20px' }}>
-                    <HardDrive size={36} color="var(--text-dim)" style={{ margin: '0 auto 12px auto' }} />
-                    <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '1rem', marginBottom: '4px' }}>
-                      {isAdmin ? 'Belum ada virtual machine yang dideploy.' : 'Belum ada virtual machine yang ditugaskan kepada Anda.'}
-                    </div>
-                    <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                      {isAdmin ? 'Deploy VM baru melalui menu Virtual Machines.' : 'Hubungi Administrator untuk memberikan akses tugas VM.'}
-                    </div>
+                  <td colSpan="8" style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '28px' }}>
+                    {isAdmin ? 'Belum ada virtual machine terdaftar.' : 'Belum ada virtual machine yang ditugaskan ke akun ini.'}
                   </td>
                 </tr>
               ) : (
                 vms.map((vm) => {
                   const telem = fleetTelemetry[vm.id];
                   const isRunning = vm.status === 'RUNNING';
-                  const cpuPct = isRunning ? (telem?.cpu_usage_pct ?? 0) : 0;
-                  const ramPct = isRunning ? (telem?.ram_usage_pct ?? 0) : 0;
+                  const cpuVal = isRunning ? (telem?.cpu_usage_pct ?? 0) : 0;
+                  const ramVal = isRunning ? (telem?.ram_usage_pct ?? 0) : 0;
                   const ramMB = isRunning ? (telem?.ram_usage_mb ?? 0) : 0;
-                  const diskPct = isRunning ? (telem?.disk_usage_pct ?? 0) : 0;
                   const isLoading = actionLoadingId === vm.id;
 
                   const formatUptimeShort = (secs) => {
-                    if (!secs || secs <= 0) return '0s';
+                    if (!secs || secs <= 0) return '-';
                     const hrs = Math.floor(secs / 3600);
                     const mins = Math.floor((secs % 3600) / 60);
-                    if (hrs > 0) return `${hrs}j ${mins}m`;
-                    return `${mins}m`;
+                    return hrs > 0 ? `${hrs}j ${mins}m` : `${mins}m`;
                   };
 
                   return (
                     <tr key={vm.id}>
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <div style={{ 
-                            width: '32px', 
-                            height: '32px', 
-                            borderRadius: '8px', 
-                            background: '#eff6ff', 
-                            border: '1px solid #bfdbfe',
+                        <div
+                          onClick={() => onNavigateVM && onNavigateVM(vm.id)}
+                          style={{
+                            fontWeight: 600,
                             color: '#1e3a8a',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 800,
-                            fontSize: '0.8rem'
-                          }}>
-                            <Server size={16} />
-                          </div>
-                          <div>
-                            <div 
-                              onClick={() => onNavigateVM && onNavigateVM(vm.id)}
-                              style={{ 
-                                fontWeight: 700, 
-                                color: 'var(--text-main)', 
-                                fontSize: '0.92rem',
-                                cursor: onNavigateVM ? 'pointer' : 'default',
-                                textDecoration: onNavigateVM ? 'underline dotted' : 'none'
-                              }}
-                              title="Buka Halaman Detail Virtual Machine"
-                            >
-                              {vm.name}
-                            </div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                              {vm.os_type || 'Linux'} • {vm.ip_address || 'DHCP'} • {vm.hypervisor_type}
-                            </div>
-                          </div>
+                            cursor: onNavigateVM ? 'pointer' : 'default'
+                          }}
+                        >
+                          {vm.name}
+                        </div>
+                        <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)' }}>
+                          {vm.os_type || 'Linux'} {vm.vmid > 0 ? `• #${vm.vmid}` : ''}
                         </div>
                       </td>
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`}></span>
-                          <span style={{ 
-                            fontSize: '0.8rem', 
-                            fontWeight: 700, 
-                            color: isRunning ? '#059669' : '#dc2626' 
-                          }}>
-                            {vm.status}
-                          </span>
-                        </div>
+                        <span className={vm.hypervisor_type === 'VMWARE' ? 'badge-vmware' : 'badge-proxmox'}>
+                          {vm.hypervisor_type}
+                        </span>
                       </td>
-                      <td style={{ minWidth: '150px' }}>
-                        {isRunning ? (
-                          <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
-                              <span style={{ color: 'var(--text-dim)', fontWeight: 600 }}>CPU</span>
-                              <span style={{ fontWeight: 800, color: cpuPct > 80 ? '#dc2626' : '#1e3a8a' }}>{cpuPct}%</span>
-                            </div>
-                            <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                              <div style={{ 
-                                width: `${Math.min(cpuPct, 100)}%`, 
-                                height: '100%', 
-                                background: cpuPct > 80 ? '#dc2626' : 'linear-gradient(90deg, #1e3a8a, #3b82f6)', 
-                                borderRadius: '3px',
-                                transition: 'width 0.4s ease'
-                              }}></div>
-                            </div>
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>Offline (0%)</span>
-                        )}
-                      </td>
-                      <td style={{ minWidth: '150px' }}>
-                        {isRunning ? (
-                          <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
-                              <span style={{ color: 'var(--text-dim)', fontWeight: 600 }}>RAM</span>
-                              <span style={{ fontWeight: 800, color: ramPct > 85 ? '#dc2626' : '#0f172a' }}>
-                                {ramMB > 0 ? `${ramMB} MB` : `${ramPct}%`} ({ramPct}%)
-                              </span>
-                            </div>
-                            <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                              <div style={{ 
-                                width: `${Math.min(ramPct, 100)}%`, 
-                                height: '100%', 
-                                background: ramPct > 85 ? '#dc2626' : 'linear-gradient(90deg, #059669, #10b981)', 
-                                borderRadius: '3px',
-                                transition: 'width 0.4s ease'
-                              }}></div>
-                            </div>
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>Offline (0 MB)</span>
-                        )}
+                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
+                        {vm.ip_address || '-'}
                       </td>
                       <td>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-main)', fontWeight: 600 }}>
-                          {isRunning ? `Uptime: ${formatUptimeShort(telem?.uptime_seconds)}` : 'Stopped'}
-                        </div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                          Disk: {vm.disk_gb} GB {diskPct > 0 ? `(${diskPct}% used)` : ''}
-                        </div>
+                        <span style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          fontFamily: 'var(--font-mono)',
+                          color: isRunning ? '#15803d' : '#6b7280'
+                        }}>
+                          <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} />
+                          {vm.status}
+                        </span>
+                      </td>
+                      <td style={{ minWidth: '130px' }}>
+                        {isRunning ? (
+                          <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', fontFamily: 'var(--font-mono)', marginBottom: '3px' }}>
+                              <span>{vm.cpu_cores}c</span>
+                              <span style={{ color: cpuVal > 80 ? '#b91c1c' : 'var(--text-main)', fontWeight: 600 }}>{cpuVal}%</span>
+                            </div>
+                            <div style={{ width: '100%', height: '4px', background: '#e5e7eb', borderRadius: '2px' }}>
+                              <div style={{
+                                width: `${Math.min(cpuVal, 100)}%`,
+                                height: '100%',
+                                background: cpuVal > 80 ? '#dc2626' : '#1e3a8a',
+                                borderRadius: '2px'
+                              }} />
+                            </div>
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>-</span>
+                        )}
+                      </td>
+                      <td style={{ minWidth: '140px' }}>
+                        {isRunning ? (
+                          <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', fontFamily: 'var(--font-mono)', marginBottom: '3px' }}>
+                              <span>{ramMB > 0 ? `${ramMB}M` : `${Math.round(vm.ram_mb / 1024)}G`}</span>
+                              <span style={{ color: ramVal > 85 ? '#b91c1c' : 'var(--text-main)', fontWeight: 600 }}>{ramVal}%</span>
+                            </div>
+                            <div style={{ width: '100%', height: '4px', background: '#e5e7eb', borderRadius: '2px' }}>
+                              <div style={{
+                                width: `${Math.min(ramVal, 100)}%`,
+                                height: '100%',
+                                background: ramVal > 85 ? '#dc2626' : '#0f766e',
+                                borderRadius: '2px'
+                              }} />
+                            </div>
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>-</span>
+                        )}
+                      </td>
+                      <td style={{ fontSize: '0.76rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                        <div>{isRunning ? formatUptimeShort(telem?.uptime_seconds) : 'Off'}</div>
+                        <div style={{ color: 'var(--text-dim)', fontSize: '0.72rem' }}>{vm.disk_gb} GB</div>
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <div className="action-btn-group">
                           {isRunning ? (
                             <>
-                              <button 
+                              <button
+                                type="button"
                                 className="btn btn-secondary btn-sm"
-                                title="Matikan VM (Power Off)"
+                                title="Matikan VM"
                                 onClick={() => handleAction(onStopVM, vm)}
                                 disabled={isLoading}
-                                style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fef2f2' }}
                               >
-                                {isLoading ? <RotateCw size={12} className="spin" /> : <Square size={12} fill="#dc2626" />}
+                                <Square size={11} color="#b91c1c" />
                                 <span>Stop</span>
                               </button>
-                              <button 
+                              <button
+                                type="button"
                                 className="btn btn-secondary btn-sm"
-                                title="Reboot OS VM"
+                                title="Reboot VM"
                                 onClick={() => handleAction(onRestartVM, vm)}
                                 disabled={isLoading}
                               >
-                                <RotateCw size={12} className={isLoading ? 'spin' : ''} />
-                                <span>Reboot</span>
+                                <RotateCw size={11} className={isLoading ? 'spin' : ''} />
                               </button>
                             </>
                           ) : (
-                            <button 
+                            <button
+                              type="button"
                               className="btn btn-secondary btn-sm"
-                              title="Nyalakan VM (Power On)"
+                              title="Nyalakan VM"
                               onClick={() => handleAction(onStartVM, vm)}
                               disabled={isLoading}
-                              style={{ color: '#059669', borderColor: '#a7f3d0', background: '#ecfdf5' }}
                             >
-                              {isLoading ? <RotateCw size={12} className="spin" /> : <Play size={12} fill="#059669" />}
+                              <Play size={11} color="#15803d" />
                               <span>Start</span>
                             </button>
                           )}
-
                           <button
+                            type="button"
                             className="btn btn-secondary btn-sm"
-                            title="Buka Backup & Restore Center (Warm/Cold - PBS / NetApp / Veeam)"
                             onClick={() => onOpenBackupModal && onOpenBackupModal(vm)}
-                            style={{ color: '#0369a1', borderColor: '#bae6fd', background: '#f0f9ff' }}
                           >
-                            <Database size={12} />
                             <span>Backup ({vm.backup_count || 0})</span>
                           </button>
-
                           <button
+                            type="button"
                             className="btn btn-secondary btn-sm"
-                            title="Instalasi Ulang OS (Rebuild)"
-                            onClick={() => onOpenRebuildModal && onOpenRebuildModal(vm)}
-                            style={{ color: '#1e3a8a', borderColor: '#bfdbfe', background: '#eff6ff' }}
-                          >
-                            <Disc size={12} />
-                            <span>Rebuild</span>
-                          </button>
-
-                          <button
-                            className="btn btn-secondary btn-sm"
-                            title="Pantau Resource Langsung (Grafik & Detail)"
-                            onClick={() => onOpenResourceModal && onOpenResourceModal(vm)}
-                            style={{
-                              color: isRunning ? '#059669' : '#475569',
-                              borderColor: isRunning ? '#a7f3d0' : 'var(--border-subtle)',
-                              background: isRunning ? '#ecfdf5' : '#f8fafc'
-                            }}
-                          >
-                            <Activity size={12} />
-                            <span>Monitor</span>
-                          </button>
-
-                          <button
-                            className="btn btn-secondary btn-sm"
-                            title="Buka Halaman Detail Virtual Machine"
                             onClick={() => onNavigateVM && onNavigateVM(vm.id)}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem' }}
                           >
                             <span>Detail</span>
-                            <ExternalLink size={11} />
                           </button>
                         </div>
                       </td>
@@ -721,65 +543,51 @@ export default function DashboardOverview({
         </div>
       </div>
 
-      {/* Control Plane Real-time Audit Trail (PAGINASI, FILTER & EKSPOR) */}
-      <div style={{ marginBottom: '30px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '14px' }}>
-          <div>
-            <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>Control Plane Real-time Audit Trail</h2>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>
-              Catatan audit operasional telemetri dengan pagination, filter, dan fitur ekspor CSV/JSON
-            </span>
-          </div>
+      {/* Audit Log Section */}
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
+          <h2 style={{ fontSize: '0.95rem', fontWeight: 600 }}>Log Audit Operasional</h2>
 
-          {/* Action Buttons: Export CSV & JSON + Refresh */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={handleExportCSV}
               disabled={isExporting || auditTotal === 0}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem' }}
-              title="Ekspor seluruh log audit yang sesuai filter ke file CSV"
             >
-              <FileSpreadsheet size={14} color="#059669" />
-              <span>{isExporting ? 'Mengekspor...' : 'Ekspor CSV'}</span>
+              <Download size={12} />
+              <span>CSV</span>
             </button>
-
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={handleExportJSON}
               disabled={isExporting || auditTotal === 0}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem' }}
-              title="Ekspor seluruh log audit ke file JSON"
             >
-              <FileCode size={14} color="#1e3a8a" />
-              <span>Ekspor JSON</span>
+              <Download size={12} />
+              <span>JSON</span>
             </button>
-
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={fetchAuditLogs}
               disabled={auditLoading}
-              style={{ padding: '6px 10px' }}
-              title="Muat ulang log aktivitas audit"
+              title="Muat ulang"
             >
-              <RefreshCw size={13} className={auditLoading ? 'spin' : ''} />
+              <RefreshCw size={12} className={auditLoading ? 'spin' : ''} />
             </button>
           </div>
         </div>
 
-        {/* Filter Toolbar */}
-        <div className="glass-panel" style={{ padding: '14px 18px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          {/* Search box */}
-          <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
-            <Search size={15} color="#1e3a8a" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
-            <input 
-              type="text" 
-              placeholder="Cari berdasarkan instance VM, operator, atau detail..."
+        {/* Compact Filter Bar */}
+        <div className="glass-panel" style={{ padding: '10px 12px', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: '220px', maxWidth: '340px' }}>
+            <Search size={14} color="#6b7280" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
+            <input
+              type="text"
+              placeholder="Filter VM, pengguna, atau keterangan..."
               className="form-input"
-              style={{ paddingLeft: '34px', fontSize: '0.84rem' }}
+              style={{ paddingLeft: '30px', height: '30px', fontSize: '0.8rem' }}
               value={auditSearch}
               onChange={(e) => {
                 setAuditSearch(e.target.value);
@@ -788,208 +596,154 @@ export default function DashboardOverview({
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            {/* Filter Action */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>Operasi:</span>
-              <select
-                className="form-select"
-                style={{ width: 'auto', padding: '6px 12px', fontSize: '0.82rem' }}
-                value={auditAction}
-                onChange={(e) => {
-                  setAuditAction(e.target.value);
-                  setAuditPage(1);
-                }}
-              >
-                <option value="ALL">Semua Operasi</option>
-                <option value="START_VM">START_VM</option>
-                <option value="STOP_VM">STOP_VM</option>
-                <option value="RESTART_VM">RESTART_VM</option>
-                <option value="BACKUP_VM">BACKUP_VM</option>
-                <option value="RESTORE_VM">RESTORE_VM</option>
-                <option value="DELETE_BACKUP">DELETE_BACKUP</option>
-                <option value="REBUILD_VM">REBUILD_VM</option>
-                <option value="CREATE_VM">CREATE_VM</option>
-                <option value="EDIT_VM">EDIT_VM</option>
-                <option value="DELETE_VM">DELETE_VM</option>
-                <option value="OPEN_CONSOLE">OPEN_CONSOLE</option>
-              </select>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <select
+              className="form-select"
+              style={{ width: 'auto', height: '30px', padding: '0 10px', fontSize: '0.78rem' }}
+              value={auditAction}
+              onChange={(e) => {
+                setAuditAction(e.target.value);
+                setAuditPage(1);
+              }}
+            >
+              <option value="ALL">Semua Aksi</option>
+              <option value="START_VM">START_VM</option>
+              <option value="STOP_VM">STOP_VM</option>
+              <option value="RESTART_VM">RESTART_VM</option>
+              <option value="BACKUP_VM">BACKUP_VM</option>
+              <option value="AUTO_BACKUP_VM">AUTO_BACKUP_VM</option>
+              <option value="RESTORE_VM">RESTORE_VM</option>
+              <option value="REBUILD_VM">REBUILD_VM</option>
+              <option value="CREATE_VM">CREATE_VM</option>
+              <option value="EDIT_VM">EDIT_VM</option>
+              <option value="DELETE_VM">DELETE_VM</option>
+            </select>
 
-            {/* Filter Status */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>Status:</span>
-              <select
-                className="form-select"
-                style={{ width: 'auto', padding: '6px 12px', fontSize: '0.82rem' }}
-                value={auditStatus}
-                onChange={(e) => {
-                  setAuditStatus(e.target.value);
-                  setAuditPage(1);
-                }}
-              >
-                <option value="ALL">Semua Status</option>
-                <option value="SUCCESS">SUCCESS</option>
-                <option value="FAILED">FAILED</option>
-              </select>
-            </div>
+            <select
+              className="form-select"
+              style={{ width: 'auto', height: '30px', padding: '0 10px', fontSize: '0.78rem' }}
+              value={auditStatus}
+              onChange={(e) => {
+                setAuditStatus(e.target.value);
+                setAuditPage(1);
+              }}
+            >
+              <option value="ALL">Semua Status</option>
+              <option value="SUCCESS">SUCCESS</option>
+              <option value="FAILED">FAILED</option>
+            </select>
 
-            {/* Items Per Page */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>Per Halaman:</span>
-              <select
-                className="form-select"
-                style={{ width: 'auto', padding: '6px 10px', fontSize: '0.82rem' }}
-                value={auditLimit}
-                onChange={(e) => {
-                  setAuditLimit(parseInt(e.target.value, 10));
-                  setAuditPage(1);
-                }}
-              >
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-              </select>
-            </div>
+            <select
+              className="form-select"
+              style={{ width: 'auto', height: '30px', padding: '0 8px', fontSize: '0.78rem' }}
+              value={auditLimit}
+              onChange={(e) => {
+                setAuditLimit(parseInt(e.target.value, 10));
+                setAuditPage(1);
+              }}
+            >
+              <option value={10}>10 baris</option>
+              <option value={20}>20 baris</option>
+              <option value={50}>50 baris</option>
+            </select>
           </div>
         </div>
 
-        {/* Audit Log Table */}
         <div className="table-container">
           <table>
             <thead>
               <tr>
-                <th>Operasi</th>
-                <th>Target Instance</th>
-                <th>Operator</th>
-                <th>Status Eksekusi</th>
-                <th>Detail Aktivitas</th>
-                <th>Waktu (Timestamp)</th>
+                <th>Waktu</th>
+                <th>Aksi</th>
+                <th>Target VM</th>
+                <th>Pengguna</th>
+                <th>Status</th>
+                <th>Keterangan</th>
               </tr>
             </thead>
             <tbody>
               {auditLoading ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
-                    <RefreshCw size={20} className="spin" style={{ margin: '0 auto 8px auto', color: '#1e3a8a' }} />
-                    <div style={{ fontSize: '0.85rem' }}>Memuat data log audit...</div>
+                  <td colSpan="6" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>
+                    Memuat log...
                   </td>
                 </tr>
               ) : auditLogs.length === 0 ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '32px' }}>
-                    Tidak ada catatan aktivitas audit yang sesuai kriteria pencarian.
+                  <td colSpan="6" style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '24px' }}>
+                    Tidak ada catatan audit.
                   </td>
                 </tr>
               ) : (
-                auditLogs.map((log) => {
-                  const isStart = (log.action || '').includes('START');
-                  const isStop = (log.action || '').includes('STOP');
-                  const isCreate = (log.action || '').includes('CREATE');
-                  const isRebuild = (log.action || '').includes('REBUILD');
-                  const isConsole = (log.action || '').includes('CONSOLE');
-
-                  return (
-                    <tr key={log.id}>
-                      <td>
-                        <span style={{ 
-                          fontSize: '0.74rem', 
-                          fontWeight: 700, 
-                          padding: '3px 9px', 
-                          borderRadius: '5px',
-                          background: isStart ? '#ecfdf5' :
-                                      isStop ? '#fef2f2' :
-                                      isCreate ? '#eff6ff' :
-                                      isRebuild ? '#fef3c7' :
-                                      isConsole ? '#f0fdf4' : '#f8fafc',
-                          color: isStart ? '#059669' :
-                                 isStop ? '#dc2626' :
-                                 isCreate ? '#1e3a8a' :
-                                 isRebuild ? '#d97706' :
-                                 isConsole ? '#047857' : '#475569',
-                          border: isStart ? '1px solid #a7f3d0' :
-                                  isStop ? '1px solid #fecaca' :
-                                  isCreate ? '1px solid #bfdbfe' :
-                                  isRebuild ? '1px solid #fde68a' : '1px solid var(--border-subtle)'
-                        }}>
-                          {log.action}
-                        </span>
-                      </td>
-                      <td style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.88rem' }}>{log.vm_name || 'N/A'}</td>
-                      <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{log.username || 'System'}</td>
-                      <td>
-                        <span style={{ 
-                          fontSize: '0.78rem', 
-                          fontWeight: 700, 
-                          color: log.status === 'SUCCESS' ? '#059669' : '#dc2626',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px'
-                        }}>
-                          <span>●</span> {log.status}
-                        </span>
-                      </td>
-                      <td style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>{log.details}</td>
-                      <td style={{ color: 'var(--text-dim)', fontSize: '0.8rem', fontFamily: 'var(--font-mono)' }}>
-                        {new Date(log.created_at).toLocaleString('id-ID', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          second: '2-digit'
-                        })}
-                      </td>
-                    </tr>
-                  );
-                })
+                auditLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td style={{ color: 'var(--text-dim)', fontSize: '0.75rem', fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' }}>
+                      {new Date(log.created_at).toLocaleString('id-ID', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                      })}
+                    </td>
+                    <td>
+                      <span className="tag-neutral">{log.action}</span>
+                    </td>
+                    <td style={{ fontWeight: 600 }}>{log.vm_name || '-'}</td>
+                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {log.username || 'system'}
+                    </td>
+                    <td>
+                      <span style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.73rem',
+                        fontWeight: 600,
+                        color: log.status === 'SUCCESS' ? '#15803d' : '#b91c1c'
+                      }}>
+                        {log.status}
+                      </span>
+                    </td>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.79rem' }}>{log.details}</td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
 
-        {/* Pagination Bar */}
-        <div style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'space-between', 
-          marginTop: '14px', 
-          padding: '10px 14px',
-          background: '#ffffff',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: '10px',
-          flexWrap: 'wrap',
-          gap: '12px'
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginTop: '10px',
+          fontSize: '0.78rem',
+          color: 'var(--text-muted)'
         }}>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-            Menampilkan <strong style={{ color: 'var(--text-main)' }}>{fromRecord} - {toRecord}</strong> dari <strong style={{ color: '#1e3a8a' }}>{auditTotal}</strong> aktivitas
+          <div>
+            Baris <strong>{fromRecord}–{toRecord}</strong> dari <strong>{auditTotal}</strong>
           </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => setAuditPage(p => Math.max(p - 1, 1))}
+              onClick={() => setAuditPage((p) => Math.max(p - 1, 1))}
               disabled={auditPage <= 1 || auditLoading}
-              style={{ padding: '5px 10px', fontSize: '0.8rem' }}
             >
-              <ChevronLeft size={14} />
-              <span>Sebelumnya</span>
+              <ChevronLeft size={13} />
+              <span>Prev</span>
             </button>
-
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-main)', fontWeight: 700, padding: '0 8px' }}>
-              Halaman {auditPage} dari {totalPages}
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', padding: '0 6px' }}>
+              {auditPage} / {totalPages}
             </span>
-
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => setAuditPage(p => Math.min(p + 1, totalPages))}
+              onClick={() => setAuditPage((p) => Math.min(p + 1, totalPages))}
               disabled={auditPage >= totalPages || auditLoading}
-              style={{ padding: '5px 10px', fontSize: '0.8rem' }}
             >
-              <span>Berikutnya</span>
-              <ChevronRight size={14} />
+              <span>Next</span>
+              <ChevronRight size={13} />
             </button>
           </div>
         </div>

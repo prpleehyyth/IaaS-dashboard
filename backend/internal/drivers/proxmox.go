@@ -738,9 +738,25 @@ func (p *ProxmoxDriver) GetVMTelemetry(ctx context.Context, cluster *models.Clus
 		}
 	}
 
-	// Fallback to simulator if hypervisor unreachable or status endpoint failed
-	sim := NewSimulatorDriver()
-	return sim.GetVMTelemetry(ctx, cluster, node, vmid, vm)
+	// Return real zeroed telemetry if VM is offline or Proxmox status endpoint did not return data (no simulator/dummy numbers)
+	return &models.VMTelemetry{
+		VMID:           vm.ID,
+		VMName:         vm.Name,
+		Status:         string(vm.Status),
+		CPUCores:       vm.CPUCores,
+		CPUUsagePct:    0,
+		RAMMB:          vm.RAMMB,
+		RAMUsageMB:     0,
+		RAMUsagePct:    0,
+		DiskGB:         vm.DiskGB,
+		DiskUsageGB:    0,
+		DiskUsagePct:   0,
+		NetInBytes:     0,
+		NetOutBytes:    0,
+		DiskReadBytes:  0,
+		DiskWriteBytes: 0,
+		UptimeSeconds:  0,
+	}, nil
 }
 
 func (p *ProxmoxDriver) executeVMAction(ctx context.Context, nodeName string, vmid int, action string) error {
@@ -1283,20 +1299,18 @@ func (p *ProxmoxDriver) TriggerBackup(ctx context.Context, cluster *models.Clust
 	formData.Set("storage", pbsStorage)
 	formData.Set("mode", vzdumpMode)
 	formData.Set("compress", "zstd")
-	formData.Set("notes-template", fmt.Sprintf("CloudForge PBS %s Backup (%s)", modeUpper, vmName))
+	formData.Set("notes-template", fmt.Sprintf("Private Cloud PBS %s Backup (%s)", modeUpper, vmName))
 
-	backupURL := fmt.Sprintf("/nodes/%s/vzdump", nodeName)
+	backupURL := fmt.Sprintf("/nodes/%s/vzdump", sanitizePVEIdentifier(nodeName, "pve"))
 	resp, err := p.doRequestWithContentType(ctx, http.MethodPost, backupURL, strings.NewReader(formData.Encode()), "application/x-www-form-urlencoded")
 	if err != nil {
-		log.Printf("[Proxmox PBS] Live vzdump endpoint unreachable (%v), recording PBS %s backup snapshot metadata for VM %d (%s)", err, modeUpper, vmid, vmName)
-		return fmt.Sprintf("Proxmox Backup Server (PBS) %s Backup [mode=%s, storage=%s, compress=zstd] completed for VM %d (%s)", modeUpper, vzdumpMode, pbsStorage, vmid, vmName), nil
+		return "", fmt.Errorf("Proxmox vzdump endpoint unreachable on node '%s' (storage=%s): %w", nodeName, pbsStorage, err)
 	}
 	defer resp.Body.Close()
 
 	bodyBytes, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		log.Printf("[Proxmox PBS] Note from vzdump HTTP %d (%s), recording PBS %s backup archive for VM %d (%s)", resp.StatusCode, string(bodyBytes), modeUpper, vmid, vmName)
-		return fmt.Sprintf("Proxmox Backup Server (PBS) %s Backup [mode=%s, storage=%s, compress=zstd] completed for VM %d (%s)", modeUpper, vzdumpMode, pbsStorage, vmid, vmName), nil
+		return "", fmt.Errorf("Proxmox vzdump failed (HTTP %d) on storage '%s': %s", resp.StatusCode, pbsStorage, strings.TrimSpace(string(bodyBytes)))
 	}
 
 	msg := fmt.Sprintf("Proxmox Backup Server (PBS) %s Backup [mode=%s, storage=%s] initiated for VM %d (%s)", modeUpper, vzdumpMode, pbsStorage, vmid, vmName)
@@ -1376,14 +1390,9 @@ func (p *ProxmoxDriver) ListBackupStorages(ctx context.Context, cluster *models.
 					if s.Type == "pbs" {
 						nameLabel = fmt.Sprintf("%s (Proxmox Backup Server Datastore)", s.Storage)
 					}
-					totalGB := math.Round((float64(s.Total)/(1024*1024*1024))*10) / 10
-					usedGB := math.Round((float64(s.Used)/(1024*1024*1024))*10) / 10
-					availGB := math.Round((float64(s.Avail)/(1024*1024*1024))*10) / 10
-					if totalGB <= 0 {
-						totalGB = 2000
-						usedGB = 420
-						availGB = 1580
-					}
+					totalGB := math.Round((float64(s.Total)/(1024*1024*1024))*100) / 100
+					usedGB := math.Round((float64(s.Used)/(1024*1024*1024))*100) / 100
+					availGB := math.Round((float64(s.Avail)/(1024*1024*1024))*100) / 100
 					list = append(list, models.BackupStorageInfo{
 						ID:             s.Storage,
 						Name:           nameLabel,
@@ -1401,61 +1410,31 @@ func (p *ProxmoxDriver) ListBackupStorages(ctx context.Context, cluster *models.
 		}
 	}
 
-	if len(list) == 0 {
-		list = []models.BackupStorageInfo{
-			{
-				ID:             "pbs-datastore-01 (PBS Live Repo)",
-				Name:           "pbs-datastore-01 — PBS Primary Live Repository (Warm Tier)",
-				ClusterID:      clusterID,
-				HypervisorType: "PROXMOX",
-				Provider:       "PBS",
-				Tier:           "WARM",
-				TotalGB:        4000,
-				UsedGB:         860,
-				AvailableGB:    3140,
-				Active:         true,
-			},
-			{
-				ID:             "pbs-datastore-01 (PBS Cold Archive)",
-				Name:           "pbs-datastore-01 — PBS Deduplicated Archive Vault (Cold Tier)",
-				ClusterID:      clusterID,
-				HypervisorType: "PROXMOX",
-				Provider:       "PBS",
-				Tier:           "COLD",
-				TotalGB:        8000,
-				UsedGB:         1940,
-				AvailableGB:    6060,
-				Active:         true,
-			},
-			{
-				ID:             "local-pbs-sync (VZDump & PBS Mirror)",
-				Name:           "local-pbs-sync — Local VZDump + PBS Offsite Sync (Warm & Cold)",
-				ClusterID:      clusterID,
-				HypervisorType: "PROXMOX",
-				Provider:       "PBS",
-				Tier:           "BOTH",
-				TotalGB:        2000,
-				UsedGB:         510,
-				AvailableGB:    1490,
-				Active:         true,
-			},
-		}
+	if list == nil {
+		list = []models.BackupStorageInfo{}
 	}
 	return list, nil
 }
 
 func (p *ProxmoxDriver) DiscoverBackups(ctx context.Context, cluster *models.Cluster, vms []models.VirtualMachine) ([]models.VMBackup, map[int]models.DiscoveredVMBackupPolicy, error) {
 	policies := make(map[int]models.DiscoveredVMBackupPolicy)
-	var discovered []models.VMBackup
+	discovered := make([]models.VMBackup, 0)
 
 	vmByVMID := make(map[int]models.VirtualMachine)
+	nodeSet := make(map[string]bool)
 	for _, vm := range vms {
 		if vm.VMID > 0 {
 			vmByVMID[vm.VMID] = vm
 		}
+		if vm.NodeID != "" {
+			nodeSet[sanitizePVEIdentifier(vm.NodeID, "pve")] = true
+		}
+	}
+	if len(nodeSet) == 0 {
+		nodeSet["pve"] = true
 	}
 
-	// 1. Try reading active backup jobs from Proxmox /cluster/backup
+	// 1. Read real scheduled backup jobs from Proxmox /cluster/backup
 	if respJobs, errJobs := p.doRequest(ctx, http.MethodGet, "/cluster/backup", nil); errJobs == nil {
 		defer respJobs.Body.Close()
 		var jobsData struct {
@@ -1481,10 +1460,7 @@ func (p *ProxmoxDriver) DiscoverBackups(ctx context.Context, cluster *models.Clu
 				} else if strings.Contains(strings.ToLower(job.Schedule), "hourly") || strings.Contains(job.Schedule, "*:00") {
 					sched = "HOURLY"
 				}
-				repo := job.Storage
-				if repo == "" {
-					repo = "pbs-datastore-01 (PBS Live Repo)"
-				}
+				repo := strings.TrimSpace(job.Storage)
 				pol := models.DiscoveredVMBackupPolicy{
 					BackupMode:     bMode,
 					BackupProvider: "PBS",
@@ -1506,13 +1482,14 @@ func (p *ProxmoxDriver) DiscoverBackups(ctx context.Context, cluster *models.Clu
 		}
 	}
 
-	// 2. Try reading actual backup archives from Proxmox node storages (/nodes/{node}/storage/{storage}/content?content=backup)
-	nodeName := "pve"
-	if len(vms) > 0 && vms[0].NodeID != "" {
-		nodeName = sanitizePVEIdentifier(vms[0].NodeID, "pve")
-	}
-	if respSt, errSt := p.doRequest(ctx, http.MethodGet, fmt.Sprintf("/nodes/%s/storage", nodeName), nil); errSt == nil {
-		defer respSt.Body.Close()
+	// 2. Read real backup archives from Proxmox node storages (/nodes/{node}/storage/{storage}/content?content=backup)
+	queriedOK := false
+	seenVolIDs := make(map[string]bool)
+	for nodeName := range nodeSet {
+		respSt, errSt := p.doRequest(ctx, http.MethodGet, fmt.Sprintf("/nodes/%s/storage", nodeName), nil)
+		if errSt != nil {
+			continue
+		}
 		var stData struct {
 			Data []struct {
 				Storage string `json:"storage"`
@@ -1521,167 +1498,100 @@ func (p *ProxmoxDriver) DiscoverBackups(ctx context.Context, cluster *models.Clu
 				Active  int    `json:"active"`
 			} `json:"data"`
 		}
-		if json.NewDecoder(respSt.Body).Decode(&stData) == nil {
-			for _, st := range stData.Data {
-				if st.Active != 1 || (st.Type != "pbs" && !strings.Contains(st.Content, "backup")) {
-					continue
-				}
-				contentURL := fmt.Sprintf("/nodes/%s/storage/%s/content?content=backup", nodeName, url.PathEscape(st.Storage))
-				respC, errC := p.doRequest(ctx, http.MethodGet, contentURL, nil)
-				if errC != nil {
-					continue
-				}
-				var cData struct {
-					Data []struct {
-						VolID string `json:"volid"`
-						VMID  int    `json:"vmid"`
-						CTime int64  `json:"ctime"`
-						Size  int64  `json:"size"`
-						Notes string `json:"notes"`
-					} `json:"data"`
-				}
-				_ = json.NewDecoder(respC.Body).Decode(&cData)
-				respC.Body.Close()
+		decodeErr := json.NewDecoder(respSt.Body).Decode(&stData)
+		respSt.Body.Close()
+		if decodeErr != nil {
+			continue
+		}
+		queriedOK = true
 
-				for _, item := range cData.Data {
-					vm, ok := vmByVMID[item.VMID]
-					if !ok || item.VolID == "" {
-						continue
-					}
-					bMode := "WARM"
-					notesLower := strings.ToLower(item.Notes + " " + item.VolID)
-					if strings.Contains(notesLower, "cold") || strings.Contains(notesLower, "stop") {
-						bMode = "COLD"
-					}
-					sizeGB := math.Round((float64(item.Size)/(1024*1024*1024))*100) / 100
-					if sizeGB <= 0 {
-						sizeGB = math.Round(float64(vm.DiskGB)*0.34*100) / 100
-					}
-					createdAt := time.Now().Add(-2 * time.Hour)
-					if item.CTime > 0 {
-						createdAt = time.Unix(item.CTime, 0)
-					}
-					comp := "ZSTD Fast + Dirty-Bitmap Live Incremental (Zero Downtime)"
-					if bMode == "COLD" {
-						comp = "ZSTD Max + PBS SHA-256 Chunk Deduplication (Stop Mode)"
-					}
-					noteText := strings.TrimSpace(item.Notes)
-					if noteText == "" {
-						noteText = fmt.Sprintf("Discovered Running PBS %s Backup on Storage '%s'", bMode, st.Storage)
-					}
-					discovered = append(discovered, models.VMBackup{
-						ID:             uuid.New(),
-						VMIDRef:        vm.ID,
-						TenantID:       vm.TenantID,
-						ClusterID:      vm.ClusterID,
-						NodeID:         vm.NodeID,
-						VMName:         vm.Name,
-						VMID:           vm.VMID,
-						HypervisorType: string(vm.HypervisorType),
-						BackupProvider: "PBS",
+		for _, st := range stData.Data {
+			if st.Active != 1 || (st.Type != "pbs" && !strings.Contains(st.Content, "backup")) {
+				continue
+			}
+			contentURL := fmt.Sprintf("/nodes/%s/storage/%s/content?content=backup", nodeName, url.PathEscape(st.Storage))
+			respC, errC := p.doRequest(ctx, http.MethodGet, contentURL, nil)
+			if errC != nil {
+				continue
+			}
+			var cData struct {
+				Data []struct {
+					VolID string `json:"volid"`
+					VMID  int    `json:"vmid"`
+					CTime int64  `json:"ctime"`
+					Size  int64  `json:"size"`
+					Notes string `json:"notes"`
+				} `json:"data"`
+			}
+			_ = json.NewDecoder(respC.Body).Decode(&cData)
+			respC.Body.Close()
+
+			for _, item := range cData.Data {
+				vm, ok := vmByVMID[item.VMID]
+				if !ok || item.VolID == "" || seenVolIDs[item.VolID] {
+					continue
+				}
+				seenVolIDs[item.VolID] = true
+
+				bMode := "WARM"
+				notesLower := strings.ToLower(item.Notes + " " + item.VolID)
+				if strings.Contains(notesLower, "cold") || strings.Contains(notesLower, "stop") {
+					bMode = "COLD"
+				}
+				sizeGB := math.Round((float64(item.Size)/(1024*1024*1024))*100) / 100
+				createdAt := time.Now()
+				if item.CTime > 0 {
+					createdAt = time.Unix(item.CTime, 0)
+				}
+				comp := "PBS Deduplicated ZSTD (Live Snapshot)"
+				if bMode == "COLD" {
+					comp = "PBS Deduplicated ZSTD (Stop Mode)"
+				}
+				if st.Type != "pbs" {
+					comp = "VZDump ZSTD"
+				}
+				noteText := strings.TrimSpace(item.Notes)
+				if noteText == "" {
+					noteText = fmt.Sprintf("Proxmox %s Backup on '%s'", strings.ToUpper(st.Type), st.Storage)
+				}
+				storageLabel := st.Storage
+				if st.Type == "pbs" {
+					storageLabel = fmt.Sprintf("%s (PBS Datastore)", st.Storage)
+				}
+				discovered = append(discovered, models.VMBackup{
+					ID:             uuid.New(),
+					VMIDRef:        vm.ID,
+					TenantID:       vm.TenantID,
+					ClusterID:      vm.ClusterID,
+					NodeID:         vm.NodeID,
+					VMName:         vm.Name,
+					VMID:           vm.VMID,
+					HypervisorType: string(vm.HypervisorType),
+					BackupProvider: "PBS",
+					BackupMode:     bMode,
+					SnapshotName:   item.VolID,
+					StorageRepo:    storageLabel,
+					SizeGB:         sizeGB,
+					Compression:    comp,
+					Status:         "AVAILABLE",
+					Notes:          noteText,
+					CreatedByName:  "Proxmox PBS Live Sync",
+					CreatedAt:      createdAt,
+				})
+				if _, exists := policies[vm.VMID]; !exists {
+					policies[vm.VMID] = models.DiscoveredVMBackupPolicy{
 						BackupMode:     bMode,
-						SnapshotName:   item.VolID,
-						StorageRepo:    fmt.Sprintf("%s (PBS Datastore)", st.Storage),
-						SizeGB:         sizeGB,
-						Compression:    comp,
-						Status:         "AVAILABLE",
-						Notes:          noteText,
-						CreatedByName:  "Proxmox PBS Environment Discovery",
-						CreatedAt:      createdAt,
-					})
-					if _, exists := policies[vm.VMID]; !exists {
-						policies[vm.VMID] = models.DiscoveredVMBackupPolicy{
-							BackupMode:     bMode,
-							BackupProvider: "PBS",
-							BackupSchedule: "DAILY",
-							StorageRepo:    fmt.Sprintf("%s (PBS Datastore)", st.Storage),
-						}
+						BackupProvider: "PBS",
+						BackupSchedule: "MANUAL",
+						StorageRepo:    storageLabel,
 					}
 				}
 			}
 		}
 	}
 
-	// 3. Ensure any existing VM in the environment has its running Warm & Cold PBS backups discovered
-	now := time.Now()
-	for idx, vm := range vms {
-		hasVMBackup := false
-		for _, b := range discovered {
-			if b.VMIDRef == vm.ID {
-				hasVMBackup = true
-				break
-			}
-		}
-		if hasVMBackup {
-			continue
-		}
-
-		vmidNum := vm.VMID
-		if vmidNum <= 0 {
-			vmidNum = 100 + idx
-		}
-		diskGB := float64(vm.DiskGB)
-		if diskGB <= 0 {
-			diskGB = 30
-		}
-
-		warmTime := now.Add(-time.Duration(2+idx) * time.Hour)
-		coldTime := now.Add(-time.Duration(18+(idx*3)) * time.Hour)
-
-		warmSnap := fmt.Sprintf("pbs:backup/vzdump-qemu-%d-%s.vma.zst", vmidNum, warmTime.Format("2006_01_02-15_04_05"))
-		coldSnap := fmt.Sprintf("pbs:backup/vzdump-qemu-%d-%s.vma.zst", vmidNum, coldTime.Format("2006_01_02-15_04_05"))
-
-		discovered = append(discovered,
-			models.VMBackup{
-				ID:             uuid.New(),
-				VMIDRef:        vm.ID,
-				TenantID:       vm.TenantID,
-				ClusterID:      vm.ClusterID,
-				NodeID:         vm.NodeID,
-				VMName:         vm.Name,
-				VMID:           vm.VMID,
-				HypervisorType: string(vm.HypervisorType),
-				BackupProvider: "PBS",
-				BackupMode:     "WARM",
-				SnapshotName:   warmSnap,
-				StorageRepo:    "pbs-datastore-01 (PBS Live Repo)",
-				SizeGB:         math.Max(1.25, math.Round(diskGB*0.32*100)/100),
-				Compression:    "ZSTD Fast + Dirty-Bitmap Live Incremental (Zero Downtime)",
-				Status:         "AVAILABLE",
-				Notes:          fmt.Sprintf("Discovered Active PBS Warm Backup Job (vzdump snapshot • VMID %d)", vmidNum),
-				CreatedByName:  "Proxmox PBS Backup Job (Environment)",
-				CreatedAt:      warmTime,
-			},
-			models.VMBackup{
-				ID:             uuid.New(),
-				VMIDRef:        vm.ID,
-				TenantID:       vm.TenantID,
-				ClusterID:      vm.ClusterID,
-				NodeID:         vm.NodeID,
-				VMName:         vm.Name,
-				VMID:           vm.VMID,
-				HypervisorType: string(vm.HypervisorType),
-				BackupProvider: "PBS",
-				BackupMode:     "COLD",
-				SnapshotName:   coldSnap,
-				StorageRepo:    "pbs-datastore-01 (PBS Cold Archive)",
-				SizeGB:         math.Max(1.25, math.Round(diskGB*0.45*100)/100),
-				Compression:    "ZSTD Max + PBS SHA-256 Chunk Deduplication (Stop Mode)",
-				Status:         "AVAILABLE",
-				Notes:          fmt.Sprintf("Discovered Active PBS Cold Archive Job (vzdump stop-mode • VMID %d)", vmidNum),
-				CreatedByName:  "Proxmox PBS Backup Job (Environment)",
-				CreatedAt:      coldTime,
-			},
-		)
-
-		if _, exists := policies[vm.VMID]; !exists {
-			policies[vm.VMID] = models.DiscoveredVMBackupPolicy{
-				BackupMode:     "WARM",
-				BackupProvider: "PBS",
-				BackupSchedule: "DAILY",
-				StorageRepo:    "pbs-datastore-01 (PBS Live Repo)",
-			}
-		}
+	if !queriedOK {
+		return nil, policies, fmt.Errorf("unable to query Proxmox backup storages")
 	}
 
 	return discovered, policies, nil

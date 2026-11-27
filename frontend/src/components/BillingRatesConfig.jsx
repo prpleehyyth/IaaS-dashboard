@@ -9,7 +9,6 @@ import {
   RefreshCw, 
   CheckCircle2, 
   AlertCircle, 
-  Sparkles,
   Info,
   Shield,
   Layers,
@@ -162,7 +161,7 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
       <div style={{ marginBottom: '26px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text-main)' }}>Katalog Tarif & Biaya IaaS</h1>
+            <h1 style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-main)' }}>Katalog Tarif & Biaya IaaS</h1>
             <span style={{ 
               fontSize: '0.8rem', 
               background: '#eff6ff', 
@@ -509,7 +508,7 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
         <div className="glass-panel" style={{ padding: '20px 24px', background: '#f8fafc', marginBottom: '24px', borderLeft: '4px solid var(--ocean-blue)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Sparkles size={16} style={{ color: 'var(--ocean-blue)' }} />
+              
               <span style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-main)' }}>
                 Simulasi Benchmark VM Standar (4 vCPU, 8 GB RAM, 50 GB {storageType})
               </span>

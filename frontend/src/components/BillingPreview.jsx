@@ -16,7 +16,6 @@ import {
   Calculator,
   Download,
   Layers,
-  Sparkles,
   Shield,
   HelpCircle
 } from 'lucide-react';
@@ -167,7 +166,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
       <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text-main)' }}>
+            <h1 style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-main)' }}>
               {isAdmin ? 'Laporan Billing & Sewa Server IaaS' : 'Billing & Biaya VM Saya'}
             </h1>
             <span style={{ 
@@ -312,7 +311,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
               <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
                 TOTAL BIAYA BULANAN ({hoursBaseline} JAM)
               </div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--ocean-blue)' }}>
+              <div style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--ocean-blue)' }}>
                 {formatCurrencyIDR(report?.total_monthly || 0)}
               </div>
               <div style={{ fontSize: '0.75rem', color: '#059669', marginTop: '4px', fontWeight: 600 }}>
@@ -324,7 +323,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
               <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
                 TOTAL ALOKASI COMPUTE
               </div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#1e3a8a' }}>
+              <div style={{ fontSize: '1.25rem', fontWeight: 600, color: '#1e3a8a' }}>
                 {report?.total_cpu_cores || 0} vCPU
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -336,7 +335,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
               <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
                 TOTAL STORAGE VOLUME
               </div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#b45309' }}>
+              <div style={{ fontSize: '1.25rem', fontWeight: 600, color: '#b45309' }}>
                 {report?.total_disk_gb || 0} GB
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -348,7 +347,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
               <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
                 SETUP & HARDENING (OTC)
               </div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#475569' }}>
+              <div style={{ fontSize: '1.25rem', fontWeight: 600, color: '#475569' }}>
                 {formatCurrencyIDR(report?.total_setup_otc || 0)}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>

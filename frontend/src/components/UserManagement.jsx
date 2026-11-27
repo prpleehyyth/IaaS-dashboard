@@ -122,7 +122,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '26px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <h1 style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text-main)' }}>Manajemen Pengguna & Akses VM</h1>
+            <h1 style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-main)' }}>Manajemen Pengguna & Akses VM</h1>
             <span style={{ 
               fontSize: '0.82rem', 
               background: '#eff6ff', 

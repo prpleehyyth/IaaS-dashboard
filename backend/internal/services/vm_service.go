@@ -120,21 +120,21 @@ func buildBackupSnapshotRecord(vm *models.VirtualMachine, bProvider, bMode, note
 	default:
 		bProvider = "PBS"
 		if bMode == "COLD" {
-			snapName = fmt.Sprintf("pbs:backup/vzdump-qemu-%d-%s.vma.zst", vmidNum, pveTS)
-			storageRepo = "pbs-datastore-01 (PBS Cold Archive)"
-			compression = "ZSTD Max + PBS SHA-256 Chunk Deduplication (Stop Mode)"
-			ratio = 0.45
+			snapName = fmt.Sprintf("pbs-pending-cold-vm%d-%s", vmidNum, pveTS)
+			storageRepo = "pbs-datastore-01 (PBS Datastore)"
+			compression = "PBS Deduplicated ZSTD (Stop Mode)"
+			ratio = 0.0
 		} else {
-			snapName = fmt.Sprintf("pbs:backup/vzdump-qemu-%d-%s.vma.zst", vmidNum, pveTS)
-			storageRepo = "pbs-datastore-01 (PBS Live Repo)"
-			compression = "ZSTD Fast + Dirty-Bitmap Live Incremental (Zero Downtime)"
-			ratio = 0.32
+			snapName = fmt.Sprintf("pbs-pending-warm-vm%d-%s", vmidNum, pveTS)
+			storageRepo = "pbs-datastore-01 (PBS Datastore)"
+			compression = "PBS Deduplicated ZSTD (Live Snapshot)"
+			ratio = 0.0
 		}
 	}
 
-	sizeGB := math.Round(diskGB*ratio*100) / 100
-	if sizeGB < 1.25 {
-		sizeGB = 1.25
+	sizeGB := 0.0
+	if ratio > 0 {
+		sizeGB = math.Round(diskGB*ratio*100) / 100
 	}
 
 	cleanNotes := strings.TrimSpace(notes)
@@ -671,7 +671,18 @@ func (s *VMService) ExecuteBackup(ctx context.Context, vmID, userID, tenantID uu
 	if strings.TrimSpace(req.StorageRepo) != "" {
 		backupRec.StorageRepo = strings.TrimSpace(req.StorageRepo)
 	}
+	if vm.HypervisorType == models.HypervisorProxmox {
+		backupRec.Status = "IN_PROGRESS"
+	}
 	savedBackup, _ := s.insertBackupRecord(ctx, backupRec)
+
+	// Schedule background sync to replace IN_PROGRESS placeholder with real PBS volid once vzdump completes
+	go func() {
+		time.Sleep(15 * time.Second)
+		syncCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_, _ = s.SyncEnvironmentBackups(syncCtx)
+	}()
 
 	now := time.Now()
 	vm.BackupMode = bMode
@@ -731,25 +742,16 @@ func (s *VMService) SyncEnvironmentBackups(ctx context.Context) (int, error) {
 			continue
 		}
 
-		// Index existing backup counts & snapshot names per VM
-		existingCountByVM := make(map[uuid.UUID]int)
-		existingModesByVM := make(map[uuid.UUID]map[string]bool)
-		for _, vm := range clusterVMs {
-			existingCountByVM[vm.ID] = vm.BackupCount
-			existingModesByVM[vm.ID] = make(map[string]bool)
-			var modes []string
-			_ = s.db.SelectContext(ctx, &modes, `SELECT DISTINCT backup_mode FROM vm_backups WHERE vm_id = $1`, vm.ID)
-			for _, m := range modes {
-				existingModesByVM[vm.ID][strings.ToUpper(m)] = true
-			}
-		}
-
+		discoveredByKey := make(map[string]bool)
 		for _, b := range discoveredBackups {
-			modeUpper := strings.ToUpper(b.BackupMode)
-			// Insert if the VM doesn't yet have a backup for this mode (WARM / COLD) or if this exact snapshot doesn't exist
+			key := b.VMIDRef.String() + "|" + b.SnapshotName
+			discoveredByKey[key] = true
+
 			var exists int
-			_ = s.db.GetContext(ctx, &exists, `SELECT COUNT(*) FROM vm_backups WHERE vm_id = $1 AND (snapshot_name = $2 OR backup_mode = $3)`, b.VMIDRef, b.SnapshotName, modeUpper)
-			if exists > 0 && existingModesByVM[b.VMIDRef][modeUpper] {
+			_ = s.db.GetContext(ctx, &exists, `SELECT COUNT(*) FROM vm_backups WHERE vm_id = $1 AND snapshot_name = $2`, b.VMIDRef, b.SnapshotName)
+			if exists > 0 {
+				_, _ = s.db.ExecContext(ctx, `UPDATE vm_backups SET size_gb = $1, storage_repo = $2, status = 'AVAILABLE', notes = $3 WHERE vm_id = $4 AND snapshot_name = $5`,
+					b.SizeGB, b.StorageRepo, b.Notes, b.VMIDRef, b.SnapshotName)
 				continue
 			}
 			if adminID != uuid.Nil && b.CreatedBy == nil {
@@ -757,11 +759,30 @@ func (s *VMService) SyncEnvironmentBackups(ctx context.Context) (int, error) {
 			}
 			if _, err := s.insertBackupRecord(ctx, b); err == nil {
 				addedCount++
-				existingModesByVM[b.VMIDRef][modeUpper] = true
 			}
 		}
 
-		// Update VM backup policy metadata for VMs that had NONE so UI shows the active running policy in the environment
+		// Remove stale/non-existent backup rows for this cluster (keep very recent <3m IN_PROGRESS records until vzdump completes)
+		var existingRows []struct {
+			ID           uuid.UUID `db:"id"`
+			VMIDRef      uuid.UUID `db:"vm_id"`
+			SnapshotName string    `db:"snapshot_name"`
+			Status       string    `db:"status"`
+			CreatedAt    time.Time `db:"created_at"`
+		}
+		if err := s.db.SelectContext(ctx, &existingRows, `SELECT id, vm_id, snapshot_name, COALESCE(status, 'AVAILABLE') as status, created_at FROM vm_backups WHERE cluster_id = $1`, cluster.ID); err == nil {
+			for _, row := range existingRows {
+				key := row.VMIDRef.String() + "|" + row.SnapshotName
+				if !discoveredByKey[key] {
+					if row.Status == "IN_PROGRESS" && time.Since(row.CreatedAt) <= 3*time.Minute {
+						continue
+					}
+					_, _ = s.db.ExecContext(ctx, `DELETE FROM vm_backups WHERE id = $1`, row.ID)
+				}
+			}
+		}
+
+		// Update VM backup policy metadata ONLY when real policies or real backups were discovered
 		for _, vm := range clusterVMs {
 			pol, hasPol := discoveredPolicies[vm.VMID]
 			if !hasPol {

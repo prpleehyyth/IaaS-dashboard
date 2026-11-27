@@ -1,28 +1,16 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Database,
-  Shield,
   RotateCcw,
-  Plus,
   Trash2,
-  CheckCircle2,
   AlertCircle,
-  Clock,
-  HardDrive,
   RefreshCw,
-  Flame,
-  Snowflake,
-  Server,
-  Search,
-  ExternalLink,
-  Layers
+  Search
 } from 'lucide-react';
 import { api } from '../api/client';
 
 export default function BackupCenter({
   vms = [],
   user,
-  onOpenBackupModal,
   onNavigateVM,
   onRefresh,
   showToast
@@ -30,95 +18,32 @@ export default function BackupCenter({
   const isAdmin = user?.role ? user.role.toUpperCase() === 'ADMIN' : api.isAdmin();
 
   const [backups, setBackups] = useState([]);
-  const [storages, setStorages] = useState([]);
-  const [selectedStorageRepo, setSelectedStorageRepo] = useState('');
   const [loading, setLoading] = useState(true);
   const [syncingEnv, setSyncingEnv] = useState(false);
   const [error, setError] = useState('');
 
-  // Quick Create Backup Form State (Admin Only)
-  const [selectedVMId, setSelectedVMId] = useState('');
-  const [selectedMode, setSelectedMode] = useState('WARM');
-  const [selectedProvider, setSelectedProvider] = useState('PBS');
-  const [notes, setNotes] = useState('');
-  const [creatingBackup, setCreatingBackup] = useState(false);
-
-  // Filter & Search State
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMode, setFilterMode] = useState('ALL');
   const [filterProvider, setFilterProvider] = useState('ALL');
   const [filterVMId, setFilterVMId] = useState('ALL');
 
-  // Restore Confirmation State
   const [confirmRestoreBackup, setConfirmRestoreBackup] = useState(null);
   const [startAfterRestore, setStartAfterRestore] = useState(true);
   const [restoringId, setRestoringId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
-  const selectedVM = useMemo(
-    () => vms.find((v) => v.id === selectedVMId) || vms[0] || null,
-    [vms, selectedVMId]
-  );
-
-  // Sync default selected VM & provider when VMs load or selection changes
-  useEffect(() => {
-    if (vms.length > 0 && (!selectedVMId || !vms.some((v) => v.id === selectedVMId))) {
-      const first = vms[0];
-      setSelectedVMId(first.id);
-      if (first.backup_mode && first.backup_mode !== 'NONE') {
-        setSelectedMode(first.backup_mode);
-      }
-      if (first.hypervisor_type === 'VMWARE') {
-        setSelectedProvider(
-          first.backup_provider === 'VEEAM' || first.backup_provider === 'NETAPP'
-            ? first.backup_provider
-            : 'NETAPP'
-        );
-      } else {
-        setSelectedProvider('PBS');
-      }
-    }
-  }, [vms, selectedVMId]);
-
-  const handleSelectVMChange = (vmId) => {
-    setSelectedVMId(vmId);
-    const target = vms.find((v) => v.id === vmId);
-    if (target) {
-      if (target.backup_mode && target.backup_mode !== 'NONE') {
-        setSelectedMode(target.backup_mode);
-      }
-      if (target.hypervisor_type === 'VMWARE') {
-        setSelectedProvider(
-          target.backup_provider === 'VEEAM' || target.backup_provider === 'NETAPP'
-            ? target.backup_provider
-            : 'NETAPP'
-        );
-      } else {
-        setSelectedProvider('PBS');
-      }
-    }
-  };
-
   const loadAllBackups = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [list, stList] = await Promise.all([
-        api.getAllBackups(),
-        api.getBackupStorages().catch(() => [])
-      ]);
+      const list = await api.getAllBackups();
       setBackups(Array.isArray(list) ? list : []);
-      const stArr = Array.isArray(stList) ? stList : [];
-      setStorages(stArr);
-      if (!selectedStorageRepo && stArr[0]?.id) {
-        setSelectedStorageRepo(stArr[0].id);
-      }
     } catch (err) {
-      setError(err.message || 'Gagal memuat daftar snapshot backup');
+      setError(err.message || 'Gagal memuat katalog backup');
     } finally {
       setLoading(false);
     }
-  }, [selectedStorageRepo]);
+  }, []);
 
   useEffect(() => {
     loadAllBackups();
@@ -130,79 +55,14 @@ export default function BackupCenter({
     try {
       const res = await api.syncEnvironmentBackups();
       if (showToast) {
-        showToast(res.message || 'Backup yang sedang berjalan di lingkungan berhasil dibaca');
+        showToast(res.message || 'Sinkronisasi arsip lingkungan selesai');
       }
       await loadAllBackups();
       if (onRefresh) await onRefresh();
     } catch (err) {
-      setError(err.message || 'Gagal menyinkronkan backup lingkungan');
+      setError(err.message || 'Gagal menyinkronkan arsip backup lingkungan');
     } finally {
       setSyncingEnv(false);
-    }
-  };
-
-  // Selecting Warm/Cold or engine applies the Auto-Backup policy for the selected VM immediately (Admin Only).
-  const applyAutoPolicy = async (mode, provider, repo = selectedStorageRepo) => {
-    if (!isAdmin) return;
-    setSelectedMode(mode);
-    setSelectedProvider(provider);
-    if (repo !== undefined) setSelectedStorageRepo(repo);
-    if (!selectedVM) return;
-    setError('');
-    setCreatingBackup(true);
-    try {
-      const isVMware = selectedVM.hypervisor_type === 'VMWARE';
-      const prov = isVMware ? provider : 'PBS';
-      const res = await api.triggerVMBackup(selectedVM.id, {
-        backup_mode: mode,
-        backup_provider: prov,
-        backup_schedule: mode === 'COLD' ? 'WEEKLY' : 'DAILY',
-        storage_repo: repo || ''
-      });
-      if (showToast) {
-        showToast(res.message || `Auto-Backup ${mode} (${prov}) aktif & berjalan otomatis untuk '${selectedVM.name}'`);
-      }
-      await loadAllBackups();
-      if (onRefresh) await onRefresh();
-    } catch (err) {
-      setError(err.message || 'Gagal mengaktifkan Auto-Backup');
-    } finally {
-      setCreatingBackup(false);
-    }
-  };
-
-  const handleCreateBackup = async (e) => {
-    if (e) e.preventDefault();
-    if (!isAdmin) return;
-    if (!selectedVM) {
-      setError('Pilih Virtual Machine terlebih dahulu');
-      return;
-    }
-    setError('');
-    setCreatingBackup(true);
-    try {
-      const isVMware = selectedVM.hypervisor_type === 'VMWARE';
-      const provider = isVMware ? selectedProvider : 'PBS';
-      const res = await api.triggerVMBackup(selectedVM.id, {
-        backup_mode: selectedMode,
-        backup_provider: provider,
-        storage_repo: selectedStorageRepo || '',
-        notes: notes.trim()
-      });
-      setNotes('');
-      if (showToast) {
-        showToast(
-          res.message ||
-            `Backup ${selectedMode} (${provider}) berhasil dibuat untuk '${selectedVM.name}'`
-        );
-      }
-      await loadAllBackups();
-      if (onRefresh) await onRefresh();
-    } catch (err) {
-      setError(err.message || 'Gagal membuat snapshot backup baru');
-      if (showToast) showToast(err.message || 'Gagal membuat backup', 'error');
-    } finally {
-      setCreatingBackup(false);
     }
   };
 
@@ -219,7 +79,7 @@ export default function BackupCenter({
       if (showToast) {
         showToast(
           res.message ||
-            `VM '${confirmRestoreBackup.vm_name}' berhasil di-restore dari snapshot '${confirmRestoreBackup.snapshot_name}'`
+            `VM '${confirmRestoreBackup.vm_name}' dipulihkan dari '${confirmRestoreBackup.snapshot_name}'`
         );
       }
       setConfirmRestoreBackup(null);
@@ -234,11 +94,7 @@ export default function BackupCenter({
   };
 
   const handleDeleteBackup = async (backup) => {
-    if (
-      !window.confirm(
-        `Hapus snapshot backup '${backup.snapshot_name}' milik VM '${backup.vm_name}'?`
-      )
-    ) {
+    if (!window.confirm(`Hapus arsip backup '${backup.snapshot_name}' milik VM '${backup.vm_name}'?`)) {
       return;
     }
     setDeletingId(backup.id);
@@ -246,18 +102,17 @@ export default function BackupCenter({
     try {
       await api.deleteVMBackup(backup.vm_id, backup.id);
       if (showToast) {
-        showToast(`Snapshot '${backup.snapshot_name}' berhasil dihapus`);
+        showToast(`Arsip '${backup.snapshot_name}' dihapus`);
       }
       await loadAllBackups();
       if (onRefresh) await onRefresh();
     } catch (err) {
-      setError(err.message || 'Gagal menghapus snapshot backup');
+      setError(err.message || 'Gagal menghapus arsip backup');
     } finally {
       setDeletingId(null);
     }
   };
 
-  // Filtered backups
   const filteredBackups = useMemo(() => {
     return backups.filter((b) => {
       const matchSearch =
@@ -267,14 +122,12 @@ export default function BackupCenter({
         (b.notes || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (b.storage_repo || '').toLowerCase().includes(searchTerm.toLowerCase());
       const matchMode = filterMode === 'ALL' || b.backup_mode === filterMode;
-      const matchProvider =
-        filterProvider === 'ALL' || b.backup_provider === filterProvider;
+      const matchProvider = filterProvider === 'ALL' || b.backup_provider === filterProvider;
       const matchVM = filterVMId === 'ALL' || b.vm_id === filterVMId;
       return matchSearch && matchMode && matchProvider && matchVM;
     });
   }, [backups, searchTerm, filterMode, filterProvider, filterVMId]);
 
-  // Summary metrics
   const stats = useMemo(() => {
     const warmCount = backups.filter((b) => b.backup_mode === 'WARM').length;
     const coldCount = backups.filter((b) => b.backup_mode === 'COLD').length;
@@ -285,58 +138,29 @@ export default function BackupCenter({
     return { warmCount, coldCount, totalSizeGB, protectedVMs };
   }, [backups, vms]);
 
-  const isSelectedVMware = selectedVM?.hypervisor_type === 'VMWARE';
-
   return (
     <div>
-      {/* Header Banner */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '24px',
-          flexWrap: 'wrap',
-          gap: '16px'
-        }}
-      >
+      {/* Clean Page Header */}
+      <div className="page-header">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: '1.85rem', fontWeight: 800, margin: 0 }}>
-              Backup &amp; Restore Center
-            </h1>
-            <span
-              style={{
-                fontSize: '0.82rem',
-                background: '#eff6ff',
-                border: '1px solid #bfdbfe',
-                padding: '4px 12px',
-                borderRadius: '8px',
-                color: '#1e3a8a',
-                fontWeight: 700
-              }}
-            >
-              {backups.length} Restore Points • {vms.length} VM Diakses
-            </span>
-          </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
+          <h1 className="page-title">Backup &amp; Pemulihan</h1>
+          <p className="page-subtitle">
             {isAdmin
-              ? 'Pusat Kendali Backup & Disaster Recovery Multi-Hypervisor: Tentukan lokasi repository penyimpanan (PBS / NetApp / Veeam), baca backup lingkungan, dan kelola kebijakan Warm & Cold'
-              : 'Self-Service Portal Operator: Lokasi penyimpanan & jadwal backup ditentukan oleh Administrator. Anda dapat melihat dan melakukan Restore (Warm maupun Cold) secara mandiri'}
+              ? 'Katalog arsip Proxmox PBS, NetApp ONTAP, dan Veeam B&R pada seluruh cluster.'
+              : 'Daftar restore point Warm dan Cold untuk virtual machine yang ditugaskan.'}
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '8px' }}>
           {isAdmin && (
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={handleSyncEnvironment}
               disabled={syncingEnv}
-              style={{ padding: '8px 16px', fontSize: '0.84rem' }}
             >
-              <Database size={14} className={syncingEnv ? 'spin' : ''} />
-              <span>{syncingEnv ? 'Membaca Lingkungan...' : 'Baca Backup Lingkungan'}</span>
+              <RefreshCw size={12} className={syncingEnv ? 'spin' : ''} />
+              <span>{syncingEnv ? 'Menyinkronkan...' : 'Sinkronkan Storage'}</span>
             </button>
           )}
           <button
@@ -344,295 +168,184 @@ export default function BackupCenter({
             className="btn btn-secondary btn-sm"
             onClick={loadAllBackups}
             disabled={loading}
-            style={{ padding: '8px 16px', fontSize: '0.84rem' }}
           >
-            <RefreshCw size={14} className={loading ? 'spin' : ''} />
-            <span>Segarkan Data Backup</span>
+            <RefreshCw size={12} className={loading ? 'spin' : ''} />
+            <span>Muat Ulang</span>
           </button>
         </div>
       </div>
 
-      {/* 4 Summary Cards */}
-      <div className="stat-grid" style={{ marginBottom: '24px' }}>
-        <div className="glass-panel stat-card">
-          <div className="stat-icon" style={{ background: '#eff6ff', color: '#1e3a8a', borderColor: '#bfdbfe' }}>
-            <Database size={24} />
-          </div>
-          <div>
-            <div className="stat-val">{backups.length}</div>
-            <div className="stat-lbl">Total Snapshot Tersedia</div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-              Siap di-restore kapan saja
-            </div>
+      {/* Utilitarian KPI Strip */}
+      <div className="stat-grid">
+        <div className="stat-card">
+          <div className="stat-lbl">Total Restore Point</div>
+          <div className="stat-val">{backups.length}</div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+            Arsip terindeks
           </div>
         </div>
-
-        <div className="glass-panel stat-card">
-          <div className="stat-icon" style={{ background: '#fffbeb', color: '#d97706', borderColor: '#fde68a' }}>
-            <Flame size={24} />
-          </div>
-          <div>
-            <div className="stat-val" style={{ color: '#b45309' }}>{stats.warmCount}</div>
-            <div className="stat-lbl">Warm Backups (Live)</div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-              Zero-Downtime Online Snapshot
-            </div>
+        <div className="stat-card">
+          <div className="stat-lbl">Warm Backup (Live)</div>
+          <div className="stat-val" style={{ color: '#92400e' }}>{stats.warmCount}</div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+            Snapshot tanpa downtime
           </div>
         </div>
-
-        <div className="glass-panel stat-card">
-          <div className="stat-icon" style={{ background: '#f0f9ff', color: '#0284c7', borderColor: '#bae6fd' }}>
-            <Snowflake size={24} />
-          </div>
-          <div>
-            <div className="stat-val" style={{ color: '#0369a1' }}>{stats.coldCount}</div>
-            <div className="stat-lbl">Cold Backups (Archive)</div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-              Full Consistent Stop/Archive
-            </div>
+        <div className="stat-card">
+          <div className="stat-lbl">Cold Backup (Archive)</div>
+          <div className="stat-val" style={{ color: '#075985' }}>{stats.coldCount}</div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+            Arsip konsisten penuh
           </div>
         </div>
-
-        <div className="glass-panel stat-card">
-          <div className="stat-icon" style={{ background: '#ecfdf5', color: '#059669', borderColor: '#a7f3d0' }}>
-            <Shield size={24} />
+        <div className="stat-card">
+          <div className="stat-lbl">Konsumsi Repository</div>
+          <div className="stat-val">
+            {stats.totalSizeGB.toFixed(1)} <span style={{ fontSize: '0.8rem', fontWeight: 400, color: 'var(--text-dim)' }}>GB</span>
           </div>
-          <div>
-            <div className="stat-val" style={{ color: '#059669' }}>
-              {stats.totalSizeGB.toFixed(1)} <span style={{ fontSize: '0.95rem', fontWeight: 600 }}>GB</span>
-            </div>
-            <div className="stat-lbl">Total Pemakaian Repo</div>
-            <div style={{ fontSize: '0.74rem', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
-              {stats.protectedVMs} dari {vms.length} VM Terlindungi
-            </div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+            {stats.protectedVMs} dari {vms.length} VM terlindungi
           </div>
         </div>
       </div>
 
       {error && (
-        <div className="error-banner" style={{ marginBottom: '20px' }}>
-          <AlertCircle size={16} />
+        <div className="error-banner" style={{ marginBottom: '14px' }}>
+          <AlertCircle size={15} />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Restore Confirmation Banner */}
+      {/* Restore Confirmation Box */}
       {confirmRestoreBackup && (
-        <div
-          style={{
-            background: '#fffbeb',
-            border: '2px solid #f59e0b',
-            borderRadius: '12px',
-            padding: '18px 20px',
-            marginBottom: '22px',
-            boxShadow: '0 8px 24px rgba(245, 158, 11, 0.14)',
-            animation: 'fadeIn 0.2s ease-out'
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              gap: '16px',
-              flexWrap: 'wrap'
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  color: '#b45309',
-                  fontWeight: 800,
-                  fontSize: '1rem'
-                }}
-              >
-                <RotateCcw size={18} />
-                <span>
-                  Konfirmasi Restore Mandiri — VM: {confirmRestoreBackup.vm_name}
-                </span>
-              </div>
-              <p style={{ fontSize: '0.84rem', color: '#78350f', margin: '6px 0 10px 0' }}>
-                Anda akan memulihkan state disk &amp; konfigurasi{' '}
-                <strong>{confirmRestoreBackup.vm_name}</strong> ke snapshot{' '}
-                <code
-                  style={{
-                    background: '#fef3c7',
-                    padding: '2px 6px',
-                    borderRadius: '4px',
-                    fontWeight: 700
-                  }}
-                >
-                  {confirmRestoreBackup.snapshot_name}
-                </code>{' '}
-                ({confirmRestoreBackup.backup_provider} • {confirmRestoreBackup.backup_mode} Backup •{' '}
-                {new Date(confirmRestoreBackup.created_at).toLocaleString('id-ID')}).
-              </p>
-              <label
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  cursor: 'pointer',
-                  fontSize: '0.84rem',
-                  fontWeight: 700,
-                  color: '#92400e'
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={startAfterRestore}
-                  onChange={(e) => setStartAfterRestore(e.target.checked)}
-                  style={{ accentColor: '#d97706', width: '16px', height: '16px' }}
-                />
-                <span>Nyalakan VM otomatis setelah proses Restore selesai (Auto-Start VM)</span>
-              </label>
+        <div style={{
+          background: '#fffbeb',
+          border: '1px solid #f59e0b',
+          borderRadius: '4px',
+          padding: '14px 16px',
+          marginBottom: '14px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '16px',
+          flexWrap: 'wrap'
+        }}>
+          <div>
+            <div style={{ fontWeight: 600, color: '#92400e', fontSize: '0.88rem' }}>
+              Konfirmasi Pemulihan VM: {confirmRestoreBackup.vm_name}
             </div>
+            <div style={{ fontSize: '0.8rem', color: '#78350f', marginTop: '3px' }}>
+              Target arsip: <code style={{ background: '#fef3c7', padding: '1px 5px', borderRadius: '3px' }}>{confirmRestoreBackup.snapshot_name}</code> ({confirmRestoreBackup.backup_provider} / {confirmRestoreBackup.backup_mode})
+            </div>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', cursor: 'pointer', fontSize: '0.79rem', fontWeight: 500, color: '#78350f', marginTop: '8px' }}>
+              <input
+                type="checkbox"
+                checked={startAfterRestore}
+                onChange={(e) => setStartAfterRestore(e.target.checked)}
+              />
+              <span>Nyalakan ulang VM secara otomatis setelah pemulihan selesai</span>
+            </label>
+          </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setConfirmRestoreBackup(null)}
-                disabled={restoringId !== null}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={handleConfirmRestore}
-                disabled={restoringId !== null}
-                style={{ background: '#d97706', borderColor: '#b45309' }}
-              >
-                {restoringId === confirmRestoreBackup.id ? (
-                  <>
-                    <RefreshCw size={14} className="spin" />
-                    <span>Restoring VM...</span>
-                  </>
-                ) : (
-                  <>
-                    <RotateCcw size={14} />
-                    <span>Ya, Eksekusi Restore Sekarang</span>
-                  </>
-                )}
-              </button>
-            </div>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setConfirmRestoreBackup(null)}
+              disabled={restoringId !== null}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={handleConfirmRestore}
+              disabled={restoringId !== null}
+              style={{ background: '#b45309', borderColor: '#b45309' }}
+            >
+              <RotateCcw size={12} className={restoringId === confirmRestoreBackup.id ? 'spin' : ''} />
+              <span>{restoringId === confirmRestoreBackup.id ? 'Memulihkan...' : 'Jalankan Restore'}</span>
+            </button>
           </div>
         </div>
       )}
 
-      {/* Filter & Search Bar */}
-      <div
-        className="glass-panel"
-        style={{
-          padding: '14px 20px',
-          marginBottom: '18px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '14px'
-        }}
-      >
-        <div style={{ position: 'relative', flex: 1, minWidth: '240px', maxWidth: '380px' }}>
-          <Search
-            size={15}
-            color="#1e3a8a"
-            style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }}
-          />
+      {/* Filter Bar */}
+      <div className="glass-panel" style={{ padding: '10px 14px', marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: '240px', maxWidth: '360px' }}>
+          <Search size={14} color="#6b7280" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
           <input
             type="text"
             className="form-input"
-            placeholder="Cari nama snapshot, VM, repository, atau catatan..."
+            placeholder="Cari arsip snapshot, VM, atau repository..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ paddingLeft: '36px', fontSize: '0.84rem', padding: '8px 12px 8px 36px' }}
+            style={{ paddingLeft: '30px', height: '32px', fontSize: '0.82rem' }}
           />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>VM:</span>
-            <select
-              className="form-select"
-              style={{ width: 'auto', padding: '6px 12px', fontSize: '0.82rem' }}
-              value={filterVMId}
-              onChange={(e) => setFilterVMId(e.target.value)}
-            >
-              <option value="ALL">Semua VM ({vms.length})</option>
-              {vms.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <select
+            className="form-select"
+            style={{ width: 'auto', height: '32px', padding: '0 10px', fontSize: '0.8rem' }}
+            value={filterVMId}
+            onChange={(e) => setFilterVMId(e.target.value)}
+          >
+            <option value="ALL">Semua VM ({vms.length})</option>
+            {vms.map((v) => (
+              <option key={v.id} value={v.id}>{v.name}</option>
+            ))}
+          </select>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>Mode:</span>
-            <select
-              className="form-select"
-              style={{ width: 'auto', padding: '6px 12px', fontSize: '0.82rem' }}
-              value={filterMode}
-              onChange={(e) => setFilterMode(e.target.value)}
-            >
-              <option value="ALL">Semua Mode</option>
-              <option value="WARM">WARM (Live Snapshot)</option>
-              <option value="COLD">COLD (Consistent Archive)</option>
-            </select>
-          </div>
+          <select
+            className="form-select"
+            style={{ width: 'auto', height: '32px', padding: '0 10px', fontSize: '0.8rem' }}
+            value={filterMode}
+            onChange={(e) => setFilterMode(e.target.value)}
+          >
+            <option value="ALL">Semua Mode</option>
+            <option value="WARM">WARM (Live)</option>
+            <option value="COLD">COLD (Archive)</option>
+          </select>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>Engine:</span>
-            <select
-              className="form-select"
-              style={{ width: 'auto', padding: '6px 12px', fontSize: '0.82rem' }}
-              value={filterProvider}
-              onChange={(e) => setFilterProvider(e.target.value)}
-            >
-              <option value="ALL">Semua Engine</option>
-              <option value="PBS">Proxmox PBS</option>
-              <option value="NETAPP">VMware NetApp ONTAP</option>
-              <option value="VEEAM">VMware Veeam B&amp;R</option>
-            </select>
-          </div>
+          <select
+            className="form-select"
+            style={{ width: 'auto', height: '32px', padding: '0 10px', fontSize: '0.8rem' }}
+            value={filterProvider}
+            onChange={(e) => setFilterProvider(e.target.value)}
+          >
+            <option value="ALL">Semua Engine</option>
+            <option value="PBS">Proxmox PBS</option>
+            <option value="NETAPP">NetApp ONTAP</option>
+            <option value="VEEAM">Veeam B&amp;R</option>
+          </select>
         </div>
       </div>
 
-      {/* Main Backups Table */}
+      {/* Backups Table */}
       <div className="table-container">
         <table>
           <thead>
             <tr>
-              <th>Virtual Machine</th>
-              <th>Snapshot / Archive Name</th>
-              <th>Mode &amp; Engine</th>
+              <th>Instance VM</th>
+              <th>ID Arsip / Snapshot</th>
+              <th>Tipe &amp; Engine</th>
               <th>Repository &amp; Ukuran</th>
-              <th>Waktu &amp; Pembuat</th>
-              <th style={{ textAlign: 'right' }}>Aksi Restore Mandiri</th>
+              <th>Waktu Dibuat</th>
+              <th style={{ textAlign: 'right' }}>Tindakan</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-                  <RefreshCw size={22} className="spin" style={{ margin: '0 auto 8px auto', color: '#1e3a8a' }} />
-                  <div>Memuat katalog backup &amp; titik restore...</div>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
+                  Memuat katalog arsip backup...
                 </td>
               </tr>
             ) : filteredBackups.length === 0 ? (
               <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '46px 20px', color: 'var(--text-muted)' }}>
-                  <Database size={36} color="var(--text-dim)" style={{ margin: '0 auto 10px auto' }} />
-                  <div style={{ fontSize: '1.02rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '4px' }}>
-                    Belum Ada Snapshot Backup yang Ditemukan
-                  </div>
-                  <div style={{ fontSize: '0.84rem' }}>
-                    Gunakan panel <strong>Buat Backup Baru (Warm / Cold Snapshot)</strong> di atas untuk membuat titik restore pertama Anda.
-                  </div>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '36px 20px', color: 'var(--text-dim)' }}>
+                  Tidak ada arsip backup yang ditemukan pada filter saat ini.
                 </td>
               </tr>
             ) : (
@@ -642,128 +355,83 @@ export default function BackupCenter({
                 return (
                   <tr key={b.id}>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div>
-                          <div
-                            onClick={() => onNavigateVM && onNavigateVM(b.vm_id)}
-                            style={{
-                              fontWeight: 800,
-                              color: 'var(--text-main)',
-                              fontSize: '0.92rem',
-                              cursor: onNavigateVM ? 'pointer' : 'default',
-                              textDecoration: onNavigateVM ? 'underline dotted' : 'none'
-                            }}
-                          >
-                            {b.vm_name || 'VM Instance'}
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px' }}>
-                            <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'} style={{ fontSize: '0.68rem', padding: '1px 6px' }}>
-                              {b.hypervisor_type}
-                            </span>
-                            {b.vmid > 0 && (
-                              <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
-                                #{b.vmid}
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                      <div
+                        onClick={() => onNavigateVM && onNavigateVM(b.vm_id)}
+                        style={{
+                          fontWeight: 600,
+                          color: '#1e3a8a',
+                          cursor: onNavigateVM ? 'pointer' : 'default'
+                        }}
+                      >
+                        {b.vm_name || 'Instance'}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}>
+                        <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
+                          {b.hypervisor_type}
+                        </span>
+                        {b.vmid > 0 && (
+                          <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
+                            #{b.vmid}
+                          </span>
+                        )}
                       </div>
                     </td>
 
                     <td>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', fontWeight: 500 }}>
                         {b.snapshot_name}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                        {b.notes || 'Automated / On-Demand Snapshot'}
+                      <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '2px' }}>
+                        {b.notes || '-'}
                       </div>
                       {b.restore_count > 0 && (
-                        <div style={{ fontSize: '0.7rem', color: '#059669', fontWeight: 700, marginTop: '2px' }}>
-                          ✓ Telah di-restore {b.restore_count}x (terakhir:{' '}
-                          {b.restored_at
-                            ? new Date(b.restored_at).toLocaleString('id-ID', {
-                                dateStyle: 'short',
-                                timeStyle: 'short'
-                              })
-                            : '-'}
-                          )
+                        <div style={{ fontSize: '0.7rem', color: '#15803d', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
+                          Dipulihkan {b.restore_count}x
                         </div>
                       )}
                     </td>
 
                     <td>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
-                        <span
-                          style={{
-                            fontSize: '0.71rem',
-                            fontWeight: 800,
-                            padding: '2px 8px',
-                            borderRadius: '6px',
-                            background: isWarm ? '#fffbeb' : '#f0f9ff',
-                            color: isWarm ? '#b45309' : '#0369a1',
-                            border: `1px solid ${isWarm ? '#fde68a' : '#bae6fd'}`
-                          }}
-                        >
-                          {isWarm ? '🔥 WARM (Live Snapshot)' : '❄️ COLD (Archive)'}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                        <span className={isWarm ? 'tag-warm' : 'tag-cold'}>
+                          {isWarm ? 'WARM' : 'COLD'}
                         </span>
-                        <span
-                          style={{
-                            fontSize: '0.7rem',
-                            fontWeight: 700,
-                            color: '#1e3a8a',
-                            background: '#eff6ff',
-                            padding: '1px 7px',
-                            borderRadius: '4px',
-                            border: '1px solid #bfdbfe'
-                          }}
-                        >
-                          {b.backup_provider === 'PBS'
-                            ? 'Proxmox PBS'
-                            : b.backup_provider === 'NETAPP'
-                            ? 'NetApp ONTAP'
-                            : 'Veeam B&R'}
+                        <span className="tag-neutral">
+                          {b.backup_provider}
                         </span>
                       </div>
                     </td>
 
                     <td>
-                      <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                        {Number(b.size_gb || 0).toFixed(2)} GB{' '}
-                        <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>• {b.storage_repo}</span>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
+                        <strong>{Number(b.size_gb || 0).toFixed(2)} GB</strong> • {b.storage_repo}
                       </div>
                       <div style={{ fontSize: '0.71rem', color: 'var(--text-dim)', marginTop: '2px' }}>
                         {b.compression}
                       </div>
                     </td>
 
-                    <td>
-                      <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>
+                      <div>
                         {new Date(b.created_at).toLocaleString('id-ID', {
-                          dateStyle: 'medium',
+                          dateStyle: 'short',
                           timeStyle: 'short'
                         })}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>
-                        Oleh: {b.created_by_name || 'Operator'}
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', fontFamily: 'var(--font-sans)' }}>
+                        {b.created_by_name || 'Scheduler'}
                       </div>
                     </td>
 
                     <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
+                      <div className="action-btn-group">
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
                           onClick={() => setConfirmRestoreBackup(b)}
                           disabled={restoringId !== null}
-                          title={`Restore VM menggunakan ${b.backup_mode} Backup ini`}
-                          style={{
-                            background: '#ecfdf5',
-                            color: '#059669',
-                            borderColor: '#a7f3d0',
-                            fontWeight: 700
-                          }}
                         >
-                          <RotateCcw size={13} />
+                          <RotateCcw size={12} color="#15803d" />
                           <span>Restore {isWarm ? 'Warm' : 'Cold'}</span>
                         </button>
 
@@ -773,9 +441,9 @@ export default function BackupCenter({
                             className="btn btn-danger btn-sm"
                             onClick={() => handleDeleteBackup(b)}
                             disabled={deletingId === b.id}
-                            title="Hapus Snapshot Backup (Khusus Admin)"
+                            title="Hapus Arsip"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={12} />
                           </button>
                         )}
                       </div>
@@ -790,4 +458,3 @@ export default function BackupCenter({
     </div>
   );
 }
-

@@ -14,7 +14,6 @@ import {
   Check, 
   ChevronRight, 
   ChevronLeft, 
-  Sparkles, 
   CheckCircle2, 
   Sliders, 
   CheckCircle,
@@ -459,7 +458,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
       <div className="modal-content" style={{ maxWidth: '920px', maxHeight: '92vh' }}>
         
         {/* Modal Header */}
-        <div className="modal-header" style={{ padding: '16px 24px', background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)' }}>
+        <div className="modal-header" style={{ padding: '16px 24px', background: '#f8f9fb' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <div style={{
@@ -1928,7 +1927,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                 marginBottom: '16px'
               }}>
                 <div style={{ 
-                  background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)', 
+                  background: '#0f172a', 
                   color: '#ffffff', 
                   padding: '12px 18px',
                   display: 'flex',
@@ -2168,7 +2167,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                   </>
                 ) : (
                   <>
-                    <Sparkles size={15} />
+                    
                     <span>Deploy Virtual Machine</span>
                   </>
                 )}

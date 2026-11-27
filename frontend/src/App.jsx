@@ -267,35 +267,42 @@ export default function App() {
     );
   }
 
+  const tabLabels = {
+    overview: 'Ringkasan Sistem',
+    clusters: 'Cluster & Host',
+    vms: 'Virtual Machines',
+    backups: 'Backup & Restore',
+    users: 'Pengguna & ACL',
+    'billing-rates': 'Konfigurasi Tarif',
+    billing: 'Laporan Billing',
+  };
+
   return (
-    <div className="app-container">
+    <div className="app-shell">
       {/* Toast Notification */}
       {toast && (
         <div style={{
           position: 'fixed',
-          top: '24px',
-          right: '24px',
+          bottom: '20px',
+          right: '20px',
           zIndex: 1000,
-          background: toast.type === 'error' 
-            ? '#b91c1c' 
-            : '#0f172a',
-          border: toast.type === 'error' ? '1px solid #991b1b' : '1px solid #1e3a8a',
-          color: '#ffffff',
-          padding: '12px 22px',
-          borderRadius: '10px',
-          boxShadow: '0 10px 30px rgba(15, 23, 42, 0.25)',
-          fontSize: '0.88rem',
-          fontWeight: 700,
+          background: toast.type === 'error' ? '#991b1b' : '#0f172a',
+          border: toast.type === 'error' ? '1px solid #7f1d1d' : '1px solid #1e293b',
+          color: '#f8fafc',
+          padding: '10px 16px',
+          borderRadius: '4px',
+          boxShadow: '0 6px 18px rgba(15, 23, 42, 0.25)',
+          fontSize: '0.82rem',
+          fontWeight: 500,
           display: 'flex',
           alignItems: 'center',
-          gap: '8px',
-          animation: 'fadeIn 0.2s ease-out'
+          gap: '8px'
         }}>
           <span>{toast.message}</span>
         </div>
       )}
 
-      {/* Top Navbar */}
+      {/* Left Sidebar Navigation */}
       <Navbar 
         activeTab={activeTab} 
         setActiveTab={(tab) => {
@@ -308,8 +315,38 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      {/* Main Page Content */}
-      <main className="main-content">
+      {/* Right Workspace Column */}
+      <div className="workspace-column">
+        <header className="topbar">
+          <div className="topbar-breadcrumb">
+            <span>PT PAL Private Cloud</span>
+            <span>/</span>
+            <strong>
+              {selectedVMId
+                ? 'Detail Instance VM'
+                : selectedClusterId
+                ? 'Detail Cluster'
+                : (tabLabels[activeTab] || 'Konsol')}
+            </strong>
+          </div>
+          <div className="topbar-right">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span className={`status-dot ${(vms.length > 0 || clusters.length > 0) ? 'online' : 'stopped'}`} />
+              <span>
+                {user?.role === 'ADMIN'
+                  ? `${clusters.length} Cluster • ${vms.length} VM`
+                  : `${vms.length} VM Ditugaskan`}
+              </span>
+            </span>
+            <span style={{ color: '#d1d5db' }}>|</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: '#374151' }}>
+              {user?.username} ({user?.role})
+            </span>
+          </div>
+        </header>
+
+        {/* Main Page Content */}
+        <main className="main-content">
         {selectedVMId ? (
           <VMDetail 
             vmId={selectedVMId}
@@ -442,7 +479,8 @@ export default function App() {
             )}
           </>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Modals */}
       {isCreateModalOpen && (

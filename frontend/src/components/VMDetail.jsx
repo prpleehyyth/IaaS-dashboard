@@ -394,7 +394,7 @@ export default function VMDetail({
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                <h1 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
                   {vm.name}
                 </h1>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -713,14 +713,14 @@ export default function VMDetail({
                           <span style={{
                             display: 'inline-block',
                             padding: '3px 9px',
-                            borderRadius: '9999px',
+                            borderRadius: '4px',
                             fontSize: '0.72rem',
                             fontWeight: 800,
                             background: b.backup_mode === 'WARM' ? '#fffbeb' : '#f0f9ff',
                             color: b.backup_mode === 'WARM' ? '#b45309' : '#0369a1',
                             border: b.backup_mode === 'WARM' ? '1px solid #fde68a' : '1px solid #bae6fd'
                           }}>
-                            {b.backup_mode === 'WARM' ? '🔥 WARM' : '❄️ COLD'}
+                            {b.backup_mode === 'WARM' ? 'WARM' : 'COLD'}
                           </span>
                         </td>
                         <td>

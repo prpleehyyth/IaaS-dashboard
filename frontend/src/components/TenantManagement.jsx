@@ -40,7 +40,7 @@ export default function TenantManagement({ tenants, onRefresh }) {
   return (
     <div>
       <div style={{ marginBottom: '26px' }}>
-        <h1 style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text-main)' }}>Tenant & Resource Quotas</h1>
+        <h1 style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-main)' }}>Tenant & Resource Quotas</h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
           Kelola batasan resource multi-tenant, kuota vCPU, RAM, Storage, dan batas maksimal VM.
         </p>

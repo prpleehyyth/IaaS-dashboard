@@ -282,7 +282,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
       {/* Header and Filter */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '26px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '1.85rem', fontWeight: 800 }}>Clusters & Compute Nodes</h1>
+          <h1 style={{ fontSize: '1.3rem', fontWeight: 600 }}>Clusters & Compute Nodes</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
             Controlling {clusters.length} Cluster{clusters.length !== 1 ? 's' : ''} • {totalNodesCount} Bare-Metal Compute Node{totalNodesCount !== 1 ? 's' : ''} ({vmwareCount} VMware + {proxmoxCount} Proxmox)
           </p>
@@ -452,7 +452,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                       <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)' }}>{nodes.length} Physical Node{nodes.length !== 1 ? 's' : ''}</div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: nodes.length > 0 ? 'rgba(16, 185, 129, 0.08)' : 'rgba(100, 116, 139, 0.08)', padding: '6px 14px', borderRadius: '9999px', border: nodes.length > 0 ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid rgba(100, 116, 139, 0.25)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: nodes.length > 0 ? 'rgba(16, 185, 129, 0.08)' : 'rgba(100, 116, 139, 0.08)', padding: '6px 14px', borderRadius: '4px', border: nodes.length > 0 ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid rgba(100, 116, 139, 0.25)' }}>
                       <span className={`status-dot ${nodes.length > 0 ? 'online' : 'stopped'}`}></span>
                       <span style={{ fontSize: '0.78rem', color: nodes.length > 0 ? '#059669' : 'var(--text-muted)', fontWeight: 700 }}>
                         {nodes.length > 0 ? 'Cluster Ready' : 'Awaiting Nodes'}

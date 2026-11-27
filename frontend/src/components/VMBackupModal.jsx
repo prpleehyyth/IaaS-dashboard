@@ -193,11 +193,11 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
     <div className="modal-overlay">
       <div className="modal-content" style={{ maxWidth: '880px', maxHeight: '92vh' }}>
         {/* Header */}
-        <div className="modal-header" style={{ padding: '16px 24px', background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)' }}>
+        <div className="modal-header" style={{ padding: '16px 24px', background: '#f8f9fb' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <div style={{
-                background: isVMware ? 'linear-gradient(135deg, #0284c7 0%, #059669 100%)' : 'linear-gradient(135deg, #c2410c 0%, #ea580c 100%)',
+                background: isVMware ? '#0369a1' : '#c2410c',
                 color: '#ffffff',
                 width: '34px',
                 height: '34px',
@@ -386,8 +386,8 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                 <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '8px', gap: '4px' }}>
                   {[
                     { id: 'ALL', label: `Semua (${backups.length})` },
-                    { id: 'WARM', label: `🔥 Warm (${warmCount})` },
-                    { id: 'COLD', label: `❄️ Cold (${coldCount})` }
+                    { id: 'WARM', label: `Warm (${warmCount})` },
+                    { id: 'COLD', label: `Cold (${coldCount})` }
                   ].map((tab) => (
                     <button
                       key={tab.id}
