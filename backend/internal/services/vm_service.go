@@ -481,15 +481,24 @@ func (s *VMService) CreateVM(ctx context.Context, tenantID, userID uuid.UUID, re
 		if vm.HypervisorType == models.HypervisorVMware {
 			driverMode = bProvider + ":" + bMode
 		}
-		_, _ = driver.TriggerBackup(ctx, cluster, &node, vm.VMID, vm.Name, driverMode)
-
-		autoNote := fmt.Sprintf("Auto-Backup Baseline (%s %s • Schedule: %s)", bProvider, bMode, bSched)
-		initBackup := buildBackupSnapshotRecord(&vm, bProvider, bMode, autoNote, "Auto-Backup Engine ("+username+")", userID)
-		_, _ = s.insertBackupRecord(ctx, initBackup)
-		now := time.Now()
-		vm.LastBackupAt = &now
-		vm.BackupCount = 1
-		_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET last_backup_at = $1 WHERE id = $2`, now, vm.ID)
+		if _, trigErr := driver.TriggerBackup(ctx, cluster, &node, vm.VMID, vm.Name, driverMode); trigErr == nil {
+			autoNote := fmt.Sprintf("Auto-Backup Baseline (%s %s • Schedule: %s)", bProvider, bMode, bSched)
+			initBackup := buildBackupSnapshotRecord(&vm, bProvider, bMode, autoNote, "Auto-Backup Engine ("+username+")", userID)
+			if vm.HypervisorType == models.HypervisorProxmox {
+				initBackup.Status = "IN_PROGRESS"
+			}
+			_, _ = s.insertBackupRecord(ctx, initBackup)
+			now := time.Now()
+			vm.LastBackupAt = &now
+			vm.BackupCount = 1
+			_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET last_backup_at = $1 WHERE id = $2`, now, vm.ID)
+			go func() {
+				time.Sleep(15 * time.Second)
+				syncCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				_, _ = s.SyncEnvironmentBackups(syncCtx)
+			}()
+		}
 	}
 
 	// 7. Activity Log
@@ -569,22 +578,32 @@ func (s *VMService) UpdateVMSpecs(ctx context.Context, vmID, userID uuid.UUID, r
 		return nil, err
 	}
 
-	// If Warm or Cold backup is enabled and either policy changed or VM has no backups yet, automatically run backup without manual snapshot
-	if (vm.BackupMode == "WARM" || vm.BackupMode == "COLD") && (vm.BackupCount == 0 || vm.BackupMode != prevBackupMode || vm.BackupProvider != prevBackupProvider) {
+	// If Warm or Cold backup is enabled and either policy changed or VM has never been backed up yet, trigger backup
+	if (vm.BackupMode == "WARM" || vm.BackupMode == "COLD") && (vm.LastBackupAt == nil || vm.BackupMode != prevBackupMode || vm.BackupProvider != prevBackupProvider) {
 		var username string
 		_ = s.db.GetContext(ctx, &username, `SELECT username FROM users WHERE id = $1`, userID)
 		driverMode := vm.BackupMode
 		if vm.HypervisorType == models.HypervisorVMware {
 			driverMode = vm.BackupProvider + ":" + vm.BackupMode
 		}
-		_, _ = driver.TriggerBackup(ctx, cluster, &node, vm.VMID, vm.Name, driverMode)
-		autoNote := fmt.Sprintf("Auto-Backup Policy Activated (%s %s • Schedule: %s)", vm.BackupProvider, vm.BackupMode, vm.BackupSchedule)
-		autoBackup := buildBackupSnapshotRecord(vm, vm.BackupProvider, vm.BackupMode, autoNote, "Auto-Backup Engine ("+username+")", userID)
-		_, _ = s.insertBackupRecord(ctx, autoBackup)
-		now := time.Now()
-		vm.LastBackupAt = &now
-		vm.BackupCount++
-		_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET last_backup_at = $1 WHERE id = $2`, now, vm.ID)
+		if _, trigErr := driver.TriggerBackup(ctx, cluster, &node, vm.VMID, vm.Name, driverMode); trigErr == nil {
+			autoNote := fmt.Sprintf("Auto-Backup Policy Activated (%s %s • Schedule: %s)", vm.BackupProvider, vm.BackupMode, vm.BackupSchedule)
+			autoBackup := buildBackupSnapshotRecord(vm, vm.BackupProvider, vm.BackupMode, autoNote, "Auto-Backup Engine ("+username+")", userID)
+			if vm.HypervisorType == models.HypervisorProxmox {
+				autoBackup.Status = "IN_PROGRESS"
+			}
+			_, _ = s.insertBackupRecord(ctx, autoBackup)
+			now := time.Now()
+			vm.LastBackupAt = &now
+			vm.BackupCount++
+			_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET last_backup_at = $1 WHERE id = $2`, now, vm.ID)
+			go func() {
+				time.Sleep(15 * time.Second)
+				syncCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				_, _ = s.SyncEnvironmentBackups(syncCtx)
+			}()
+		}
 	}
 
 	s.LogActivity(ctx, vm.TenantID, &vm.ID, userID, "EDIT_VM", "SUCCESS", fmt.Sprintf("Updated specs: %d vCPU, %d MB RAM, %d GB Disk, Backup: %s (%s)", vm.CPUCores, vm.RAMMB, vm.DiskGB, vm.BackupMode, vm.BackupProvider))
@@ -865,7 +884,7 @@ func (s *VMService) RunAutoBackupCycle(ctx context.Context) {
 		bMode, bProvider, bQuota, bSched := resolveBackupConfig(vm.HypervisorType, vm.BackupMode, vm.BackupProvider, vm.BackupQuotaGB, vm.DiskGB, vm.BackupSchedule)
 
 		due := false
-		if vm.BackupCount == 0 || vm.LastBackupAt == nil {
+		if vm.LastBackupAt == nil {
 			due = true
 		} else {
 			elapsed := time.Since(*vm.LastBackupAt)
@@ -883,8 +902,15 @@ func (s *VMService) RunAutoBackupCycle(ctx context.Context) {
 			continue
 		}
 
+		lockKey := fmt.Sprintf("vm:%s:backup", vm.ID.String())
+		locked, _ := s.redis.AcquireLock(ctx, lockKey, 2*time.Minute)
+		if !locked {
+			continue
+		}
+
 		cluster, err := s.getClusterSafely(ctx, vm.ClusterID)
 		if err != nil {
+			s.redis.ReleaseLock(ctx, lockKey)
 			continue
 		}
 		var node models.Node
@@ -902,6 +928,7 @@ func (s *VMService) RunAutoBackupCycle(ctx context.Context) {
 		}
 		msg, err := driver.TriggerBackup(ctx, cluster, &node, vm.VMID, vm.Name, driverMode)
 		if err != nil {
+			s.redis.ReleaseLock(ctx, lockKey)
 			continue
 		}
 
@@ -912,11 +939,15 @@ func (s *VMService) RunAutoBackupCycle(ctx context.Context) {
 
 		autoNotes := fmt.Sprintf("Scheduled Auto-Backup (%s %s • %s)", bProvider, bMode, bSched)
 		backupRec := buildBackupSnapshotRecord(&vm, bProvider, bMode, autoNotes, "Auto-Backup Scheduler", actorID)
+		if vm.HypervisorType == models.HypervisorProxmox {
+			backupRec.Status = "IN_PROGRESS"
+		}
 		_, _ = s.insertBackupRecord(ctx, backupRec)
 
 		now := time.Now()
 		_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET backup_mode = $1, backup_provider = $2, backup_quota_gb = $3, backup_schedule = $4, last_backup_at = $5, updated_at = $6 WHERE id = $7`,
 			bMode, bProvider, bQuota, bSched, now, now, vm.ID)
+		s.redis.ReleaseLock(ctx, lockKey)
 
 		if actorID != uuid.Nil {
 			s.LogActivity(ctx, vm.TenantID, &vm.ID, actorID, "AUTO_BACKUP_VM", "SUCCESS", fmt.Sprintf("[Auto-Scheduler] %s [Snapshot: %s]", msg, backupRec.SnapshotName))
