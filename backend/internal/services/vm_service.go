@@ -1085,10 +1085,32 @@ func (s *VMService) DeleteVMBackup(ctx context.Context, vmID, backupID, userID, 
 		return err
 	}
 
-	var snapName string
-	_ = s.db.GetContext(ctx, &snapName, `SELECT snapshot_name FROM vm_backups WHERE id = $1 AND vm_id = $2`, backupID, vmID)
-	if snapName == "" {
+	var backup models.VMBackup
+	query := `SELECT id, vm_id, tenant_id, COALESCE(cluster_id, '') as cluster_id, COALESCE(node_id, '') as node_id,
+	                 vm_name, COALESCE(vmid, 0) as vmid, hypervisor_type, backup_provider, backup_mode,
+	                 snapshot_name, COALESCE(storage_repo, '') as storage_repo, COALESCE(size_gb, 0) as size_gb,
+	                 COALESCE(compression, '') as compression, COALESCE(status, 'AVAILABLE') as status,
+	                 COALESCE(notes, '') as notes, created_by, COALESCE(created_by_name, 'System') as created_by_name,
+	                 restored_at, COALESCE(restore_count, 0) as restore_count, created_at
+	          FROM vm_backups WHERE id = $1 AND vm_id = $2 LIMIT 1`
+	if err := s.db.GetContext(ctx, &backup, query, backupID, vmID); err != nil {
 		return errors.New("backup snapshot not found")
+	}
+
+	cluster, err := s.getClusterSafely(ctx, vm.ClusterID)
+	if err == nil && cluster != nil {
+		var node models.Node
+		if vm.NodeID != "" {
+			_ = s.db.GetContext(ctx, &node, `SELECT * FROM nodes WHERE id = $1 OR cluster_id = $2 LIMIT 1`, vm.NodeID, cluster.ID)
+		}
+		if node.ID == "" {
+			node.ID = vm.NodeID
+		}
+		driver := s.driverFactory.GetDriverForCluster(cluster)
+		if err := driver.DeleteBackup(ctx, cluster, &node, &backup); err != nil {
+			s.LogActivity(ctx, vm.TenantID, &vm.ID, userID, "DELETE_BACKUP", "FAILED", fmt.Sprintf("Failed deleting backup '%s' on hypervisor: %v", backup.SnapshotName, err))
+			return err
+		}
 	}
 
 	_, err = s.db.ExecContext(ctx, `DELETE FROM vm_backups WHERE id = $1 AND vm_id = $2`, backupID, vmID)
@@ -1096,7 +1118,7 @@ func (s *VMService) DeleteVMBackup(ctx context.Context, vmID, backupID, userID, 
 		return err
 	}
 
-	s.LogActivity(ctx, vm.TenantID, &vm.ID, userID, "DELETE_BACKUP", "SUCCESS", fmt.Sprintf("Removed backup snapshot '%s' from VM '%s'", snapName, vm.Name))
+	s.LogActivity(ctx, vm.TenantID, &vm.ID, userID, "DELETE_BACKUP", "SUCCESS", fmt.Sprintf("Removed backup snapshot '%s' from Proxmox/PBS and catalog for VM '%s'", backup.SnapshotName, vm.Name))
 	return nil
 }
 

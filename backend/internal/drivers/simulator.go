@@ -277,6 +277,10 @@ func (s *SimulatorDriver) RestoreBackup(ctx context.Context, cluster *models.Clu
 	return fmt.Sprintf("Proxmox Backup Server (PBS) Restore (%s) completed for VM '%s' (VMID %d) from '%s' [Auto-Start: %v]", mode, vmName, vmid, snapName, startAfter), nil
 }
 
+func (s *SimulatorDriver) DeleteBackup(ctx context.Context, cluster *models.Cluster, node *models.Node, backup *models.VMBackup) error {
+	return nil
+}
+
 func (s *SimulatorDriver) ListBackupStorages(ctx context.Context, cluster *models.Cluster, node *models.Node) ([]models.BackupStorageInfo, error) {
 	if cluster != nil && cluster.Type == models.HypervisorVMware {
 		vmw := NewVMwareDriver("localhost:8989", "", "", true, "")

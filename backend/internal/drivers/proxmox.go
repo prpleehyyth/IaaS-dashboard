@@ -1357,6 +1357,77 @@ func (p *ProxmoxDriver) RestoreBackup(ctx context.Context, cluster *models.Clust
 	return msg, nil
 }
 
+func (p *ProxmoxDriver) DeleteBackup(ctx context.Context, cluster *models.Cluster, node *models.Node, backup *models.VMBackup) error {
+	if backup == nil || strings.TrimSpace(backup.SnapshotName) == "" {
+		return nil
+	}
+	volID := strings.TrimSpace(backup.SnapshotName)
+	parts := strings.SplitN(volID, ":", 2)
+	if len(parts) != 2 || strings.TrimSpace(parts[0]) == "" {
+		// Not a Proxmox volid (e.g. pending placeholder) — safe to delete from DB only
+		return nil
+	}
+	storageName := strings.TrimSpace(parts[0])
+
+	nodeName := "pve"
+	if node != nil && node.ID != "" {
+		nodeName = node.ID
+	} else if backup.NodeID != "" {
+		nodeName = backup.NodeID
+	}
+	nodeName = sanitizePVEIdentifier(nodeName, "pve")
+
+	delPath := fmt.Sprintf("/nodes/%s/storage/%s/content/%s", nodeName, url.PathEscape(storageName), url.PathEscape(volID))
+	resp, err := p.doRequest(ctx, http.MethodDelete, delPath, nil)
+	if err != nil {
+		return fmt.Errorf("gagal menghubungi Proxmox untuk menghapus backup '%s': %w", volID, err)
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	bodyLower := strings.ToLower(string(bodyBytes))
+
+	if resp.StatusCode == http.StatusNotFound || strings.Contains(bodyLower, "does not exist") || strings.Contains(bodyLower, "no such") {
+		log.Printf("[Proxmox Backup Delete] Snapshot '%s' already absent on Proxmox/PBS", volID)
+		return nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("Proxmox menolak penghapusan backup '%s' (HTTP %d): %s", volID, resp.StatusCode, strings.TrimSpace(string(bodyBytes)))
+	}
+
+	// If Proxmox returned an async task UPID (common for PBS deletes), wait for task completion
+	var upidResp struct {
+		Data string `json:"data"`
+	}
+	if json.Unmarshal(bodyBytes, &upidResp) == nil && strings.HasPrefix(upidResp.Data, "UPID:") {
+		statusPath := fmt.Sprintf("/nodes/%s/tasks/%s/status", nodeName, url.PathEscape(upidResp.Data))
+		for i := 0; i < 25; i++ {
+			time.Sleep(300 * time.Millisecond)
+			stResp, stErr := p.doRequest(ctx, http.MethodGet, statusPath, nil)
+			if stErr != nil {
+				break
+			}
+			var taskSt struct {
+				Data struct {
+					Status     string `json:"status"`
+					ExitStatus string `json:"exitstatus"`
+				} `json:"data"`
+			}
+			_ = json.NewDecoder(stResp.Body).Decode(&taskSt)
+			stResp.Body.Close()
+			if strings.EqualFold(taskSt.Data.Status, "stopped") {
+				if taskSt.Data.ExitStatus != "" && !strings.EqualFold(taskSt.Data.ExitStatus, "OK") {
+					return fmt.Errorf("Proxmox task hapus backup gagal (%s)", taskSt.Data.ExitStatus)
+				}
+				break
+			}
+		}
+	}
+
+	log.Printf("[Proxmox Backup Delete] Successfully deleted '%s' from storage '%s' on node '%s'", volID, storageName, nodeName)
+	return nil
+}
+
 func (p *ProxmoxDriver) ListBackupStorages(ctx context.Context, cluster *models.Cluster, node *models.Node) ([]models.BackupStorageInfo, error) {
 	nodeName := "pve"
 	if node != nil && node.ID != "" {

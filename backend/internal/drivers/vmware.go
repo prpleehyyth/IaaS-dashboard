@@ -895,6 +895,10 @@ func (v *VMwareDriver) RestoreBackup(ctx context.Context, cluster *models.Cluste
 	return msg, nil
 }
 
+func (v *VMwareDriver) DeleteBackup(ctx context.Context, cluster *models.Cluster, node *models.Node, backup *models.VMBackup) error {
+	return nil
+}
+
 func (v *VMwareDriver) ListBackupStorages(ctx context.Context, cluster *models.Cluster, node *models.Node) ([]models.BackupStorageInfo, error) {
 	clusterID := "vmware-cluster"
 	if cluster != nil && cluster.ID != "" {
