@@ -27,25 +27,29 @@ func (s *MeteringService) EnsureSchema(ctx context.Context) {
 		`CREATE TABLE IF NOT EXISTS billing_rates (
 			id VARCHAR(50) PRIMARY KEY DEFAULT 'default',
 			currency VARCHAR(10) DEFAULT 'IDR',
-			cpu_rate_hourly NUMERIC(12, 2) DEFAULT 68.49,
-			ram_rate_hourly NUMERIC(12, 2) DEFAULT 34.25,
-			storage_rate_hourly NUMERIC(12, 2) DEFAULT 1.30,
-			network_rate_hourly NUMERIC(12, 2) DEFAULT 54.79,
-			active_tier VARCHAR(50) DEFAULT 'TIER_1',
+			cpu_rate_hourly NUMERIC(14, 6) DEFAULT 100.000000,
+			ram_rate_hourly NUMERIC(14, 6) DEFAULT 50.000000,
+			storage_rate_hourly NUMERIC(14, 6) DEFAULT 1.506849,
+			network_rate_hourly NUMERIC(14, 6) DEFAULT 0.000000,
+			active_tier VARCHAR(50) DEFAULT 'MASTER_RATE',
 			storage_type VARCHAR(50) DEFAULT 'STR-SSATA',
-			virt_rate_monthly NUMERIC(12, 2) DEFAULT 10000.00,
-			man_cost_monthly NUMERIC(12, 2) DEFAULT 100000.00,
-			bandwidth_monthly NUMERIC(12, 2) DEFAULT 75000.00,
-			setup_fee_otc NUMERIC(12, 2) DEFAULT 150000.00,
+			virt_rate_monthly NUMERIC(12, 2) DEFAULT 15000.00,
+			man_cost_monthly NUMERIC(12, 2) DEFAULT 150000.00,
+			bandwidth_monthly NUMERIC(12, 2) DEFAULT 100000.00,
+			setup_fee_otc NUMERIC(12, 2) DEFAULT 250000.00,
 			hours_per_month NUMERIC(12, 2) DEFAULT 730.00,
 			updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 		);`,
-		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS active_tier VARCHAR(50) DEFAULT 'TIER_1';`,
+		`ALTER TABLE billing_rates ALTER COLUMN cpu_rate_hourly TYPE NUMERIC(14, 6);`,
+		`ALTER TABLE billing_rates ALTER COLUMN ram_rate_hourly TYPE NUMERIC(14, 6);`,
+		`ALTER TABLE billing_rates ALTER COLUMN storage_rate_hourly TYPE NUMERIC(14, 6);`,
+		`ALTER TABLE billing_rates ALTER COLUMN network_rate_hourly TYPE NUMERIC(14, 6);`,
+		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS active_tier VARCHAR(50) DEFAULT 'MASTER_RATE';`,
 		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS storage_type VARCHAR(50) DEFAULT 'STR-SSATA';`,
-		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS virt_rate_monthly NUMERIC(12, 2) DEFAULT 10000.00;`,
-		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS man_cost_monthly NUMERIC(12, 2) DEFAULT 100000.00;`,
-		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS bandwidth_monthly NUMERIC(12, 2) DEFAULT 75000.00;`,
-		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS setup_fee_otc NUMERIC(12, 2) DEFAULT 150000.00;`,
+		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS virt_rate_monthly NUMERIC(12, 2) DEFAULT 15000.00;`,
+		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS man_cost_monthly NUMERIC(12, 2) DEFAULT 150000.00;`,
+		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS bandwidth_monthly NUMERIC(12, 2) DEFAULT 100000.00;`,
+		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS setup_fee_otc NUMERIC(12, 2) DEFAULT 250000.00;`,
 		`ALTER TABLE billing_rates ADD COLUMN IF NOT EXISTS hours_per_month NUMERIC(12, 2) DEFAULT 730.00;`,
 		`ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS backup_mode VARCHAR(20) DEFAULT 'NONE';`,
 		`ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS backup_provider VARCHAR(30) DEFAULT 'NONE';`,
@@ -53,7 +57,7 @@ func (s *MeteringService) EnsureSchema(ctx context.Context) {
 		`ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS backup_schedule VARCHAR(30) DEFAULT 'NONE';`,
 		`ALTER TABLE virtual_machines ADD COLUMN IF NOT EXISTS last_backup_at TIMESTAMP WITH TIME ZONE;`,
 		`INSERT INTO billing_rates (id, currency, cpu_rate_hourly, ram_rate_hourly, storage_rate_hourly, network_rate_hourly, active_tier, storage_type, virt_rate_monthly, man_cost_monthly, bandwidth_monthly, setup_fee_otc, hours_per_month)
-		 VALUES ('default', 'IDR', 68.49, 34.25, 1.30, 54.79, 'TIER_1', 'STR-SSATA', 10000.00, 100000.00, 75000.00, 150000.00, 730.00)
+		 VALUES ('default', 'IDR', 100.000000, 50.000000, 1.506849, 0.000000, 'MASTER_RATE', 'STR-SSATA', 15000.00, 150000.00, 100000.00, 250000.00, 730.00)
 		 ON CONFLICT (id) DO NOTHING;`,
 	}
 	for _, m := range migrations {
@@ -67,96 +71,32 @@ func computeBackupMonthlyCost(activeTier, hypervisorType, backupMode, backupProv
 		return 0
 	}
 
-	provider := strings.ToUpper(strings.TrimSpace(backupProvider))
-	if provider != "PBS" && provider != "NETAPP" && provider != "VEEAM" {
-		if strings.ToUpper(hypervisorType) == "VMWARE" {
-			provider = "NETAPP"
-		} else {
-			provider = "PBS"
-		}
-	}
-
 	if quotaGB <= 0 {
 		quotaGB = diskGB
 	}
 
-	tier := strings.ToUpper(strings.TrimSpace(activeTier))
-
-	// Base license / service cost per VM per month
-	var baseMonthly float64
-	var repoPerGB float64
-
-	if provider == "NETAPP" || provider == "VEEAM" {
-		// VMware NetApp SnapCenter / ONTAP or Veeam Backup & Replication (VUL)
-		if mode == "WARM" {
-			switch tier {
-			case "TIER_3":
-				baseMonthly = 250000
-				repoPerGB = 500
-			case "TIER_2":
-				baseMonthly = 200000
-				repoPerGB = 400
-			default:
-				baseMonthly = 150000
-				repoPerGB = 300
-			}
-		} else {
-			// COLD NetApp SnapVault Archive
-			switch tier {
-			case "TIER_3":
-				baseMonthly = 175000
-				repoPerGB = 350
-			case "TIER_2":
-				baseMonthly = 130000
-				repoPerGB = 275
-			default:
-				baseMonthly = 95000
-				repoPerGB = 200
-			}
-		}
-	} else {
-		// Proxmox Backup Server (PBS)
-		if mode == "WARM" {
-			switch tier {
-			case "TIER_3":
-				baseMonthly = 100000
-				repoPerGB = 500
-			case "TIER_2":
-				baseMonthly = 75000
-				repoPerGB = 400
-			default:
-				baseMonthly = 50000
-				repoPerGB = 300
-			}
-		} else {
-			// COLD PBS Stop-Mode Backup
-			switch tier {
-			case "TIER_3":
-				baseMonthly = 65000
-				repoPerGB = 350
-			case "TIER_2":
-				baseMonthly = 45000
-				repoPerGB = 275
-			default:
-				baseMonthly = 30000
-				repoPerGB = 200
-			}
-		}
+	// Master Rate Card (Netto, Bebas Pajak):
+	// BCK-WRM (Backup Warm Storage): Rp 500 / GB / bulan
+	// BCK-CLD (Backup Cold Storage): Rp 250 / GB / bulan
+	_ = activeTier
+	_ = hypervisorType
+	_ = backupProvider
+	if mode == "COLD" {
+		return float64(quotaGB) * 250.0
 	}
-
-	return baseMonthly + (float64(quotaGB) * repoPerGB)
+	return float64(quotaGB) * 500.0
 }
 
 func (s *MeteringService) GetBillingRates(ctx context.Context) (*models.BillingRates, error) {
 	s.EnsureSchema(ctx)
 	var rates models.BillingRates
 	query := `SELECT id, currency, cpu_rate_hourly, ram_rate_hourly, storage_rate_hourly, network_rate_hourly,
-	                 COALESCE(active_tier, 'TIER_1') as active_tier,
+	                 COALESCE(active_tier, 'MASTER_RATE') as active_tier,
 	                 COALESCE(storage_type, 'STR-SSATA') as storage_type,
-	                 COALESCE(virt_rate_monthly, 10000.00) as virt_rate_monthly,
-	                 COALESCE(man_cost_monthly, 100000.00) as man_cost_monthly,
-	                 COALESCE(bandwidth_monthly, 75000.00) as bandwidth_monthly,
-	                 COALESCE(setup_fee_otc, 150000.00) as setup_fee_otc,
+	                 COALESCE(virt_rate_monthly, 15000.00) as virt_rate_monthly,
+	                 COALESCE(man_cost_monthly, 150000.00) as man_cost_monthly,
+	                 COALESCE(bandwidth_monthly, 100000.00) as bandwidth_monthly,
+	                 COALESCE(setup_fee_otc, 250000.00) as setup_fee_otc,
 	                 COALESCE(hours_per_month, 730.00) as hours_per_month,
 	                 updated_at
 	          FROM billing_rates WHERE id = 'default' LIMIT 1`
@@ -165,16 +105,16 @@ func (s *MeteringService) GetBillingRates(ctx context.Context) (*models.BillingR
 		return &models.BillingRates{
 			ID:                "default",
 			Currency:          "IDR",
-			CPURateHourly:     68.49,
-			RAMRateHourly:     34.25,
-			StorageRateHourly: 1.30,
-			NetworkRateHourly: 54.79,
-			ActiveTier:        "TIER_1",
+			CPURateHourly:     100.00,
+			RAMRateHourly:     50.00,
+			StorageRateHourly: 1100.0 / 730.0,
+			NetworkRateHourly: 0.00,
+			ActiveTier:        "MASTER_RATE",
 			StorageType:       "STR-SSATA",
-			VirtRateMonthly:   10000.00,
-			ManCostMonthly:    100000.00,
-			BandwidthMonthly:  75000.00,
-			SetupFeeOTC:       150000.00,
+			VirtRateMonthly:   15000.00,
+			ManCostMonthly:    150000.00,
+			BandwidthMonthly:  100000.00,
+			SetupFeeOTC:       250000.00,
 			HoursPerMonth:     730.00,
 			UpdatedAt:         time.Now(),
 		}, nil
@@ -183,7 +123,7 @@ func (s *MeteringService) GetBillingRates(ctx context.Context) (*models.BillingR
 		rates.HoursPerMonth = 730.0
 	}
 	if rates.ActiveTier == "" {
-		rates.ActiveTier = "TIER_1"
+		rates.ActiveTier = "MASTER_RATE"
 	}
 	if rates.StorageType == "" {
 		rates.StorageType = "STR-SSATA"
@@ -199,7 +139,7 @@ func (s *MeteringService) UpdateBillingRates(ctx context.Context, req models.Upd
 	}
 	activeTier := req.ActiveTier
 	if activeTier == "" {
-		activeTier = "TIER_1"
+		activeTier = "MASTER_RATE"
 	}
 	storageType := req.StorageType
 	if storageType == "" {

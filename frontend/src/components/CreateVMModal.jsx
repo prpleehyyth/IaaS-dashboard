@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { 
-  TIER_DEFINITIONS, 
+  MASTER_RATES,
+  TIER_DEFINITIONS,
+  getTierDefinition,
   calculateBackupAddonCost,
   formatCurrencyIDR 
 } from '../constants/pricingCatalog';
@@ -43,63 +45,63 @@ const OS_OPTIONS = [
   'Custom / Other Linux'
 ];
 
-// 4 Sizing Options: Tier 1, Tier 2, Tier 3, and Full Customization
+// 4 Sizing Options aligned with Master Rate Card & Tier TDPIS
 const SIZING_OPTIONS = [
   {
-    key: 'TIER_1',
-    name: 'Tier 1 (Internal / Hemat)',
-    badge: 'Hemat / Internal',
-    desc: 'Untuk beban kerja internal, staging, dan lab pengujian non-kritis.',
+    key: 'TDPIS_SMALL',
+    name: 'Tier TDPIS — VM Tipe 2 (Kecil)',
+    badge: '2C • 4G • 260G',
+    desc: 'Alokasi VM Tipe 2 (Kecil) sesuai skema Tier TDPIS — cocok untuk app ringan & utility.',
     color: '#0284c7',
     bg: '#f0f9ff',
     border: '#bae6fd',
     isCustom: false,
     cpu: 2,
     ram: 4,
-    disk: 50,
-    rates: TIER_DEFINITIONS.TIER_1.rates,
+    disk: 260,
+    rates: MASTER_RATES,
   },
   {
-    key: 'TIER_2',
-    name: 'Tier 2 (Standar PT)',
-    badge: 'Standar PT PAL',
-    desc: 'Untuk server aplikasi standar perusahaan, web service, dan basis data operasional.',
+    key: 'RAB_STANDARD',
+    name: 'Paket Standar (RAB Custom)',
+    badge: '4C • 8G • 250G',
+    desc: 'Spesifikasi standar acuan RAB Custom per VM (SSD SATA 6Gbps + VLAN Internal).',
     color: '#1e3a8a',
     bg: '#eff6ff',
     border: '#bfdbfe',
     isCustom: false,
     cpu: 4,
     ram: 8,
-    disk: 100,
-    rates: TIER_DEFINITIONS.TIER_2.rates,
+    disk: 250,
+    rates: MASTER_RATES,
   },
   {
-    key: 'TIER_3',
-    name: 'Tier 3 (Enterprise / HA)',
-    badge: 'Enterprise / HA',
-    desc: 'Untuk sistem produksi misi kritis, ERP galangan kapal, dan cluster database redundan.',
+    key: 'TDPIS_LARGE',
+    name: 'Tier TDPIS — VM Tipe 1 (Besar)',
+    badge: '8C • 64G • 700G',
+    desc: 'Alokasi VM Tipe 1 (Besar) sesuai skema Tier TDPIS — untuk database, ERP, & beban berat.',
     color: '#b45309',
     bg: '#fffbeb',
     border: '#fde68a',
     isCustom: false,
     cpu: 8,
-    ram: 16,
-    disk: 200,
-    rates: TIER_DEFINITIONS.TIER_3.rates,
+    ram: 64,
+    disk: 700,
+    rates: MASTER_RATES,
   },
   {
     key: 'CUSTOM',
     name: 'Full Customization',
     badge: 'Kustom Bebas',
-    desc: 'Konfigurasi mandiri alokasi vCPU, RAM, dan Storage disk sesuai kebutuhan spesifik.',
+    desc: 'Konfigurasi mandiri alokasi vCPU, RAM, dan Storage disk dengan Master Rate Card.',
     color: '#7c3aed',
     bg: '#f5f3ff',
     border: '#ddd6fe',
     isCustom: true,
     cpu: 4,
     ram: 8,
-    disk: 100,
-    rates: TIER_DEFINITIONS.TIER_2.rates,
+    disk: 250,
+    rates: MASTER_RATES,
   }
 ];
 
@@ -115,16 +117,16 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
   // Stepper state
   const [currentStep, setCurrentStep] = useState(1);
 
-  // Step 1: 4 Sizing Options (Tier 1, Tier 2, Tier 3, Full Customization)
-  const [activeTierKey, setActiveTierKey] = useState('TIER_1');
-  const [cpuCores, setCpuCores] = useState(2);
-  const [ramGB, setRamGB] = useState(4);
-  const [diskGB, setDiskGB] = useState(50);
+  // Step 1: 4 Sizing Options (TDPIS Small, RAB Standard, TDPIS Large, Full Customization)
+  const [activeTierKey, setActiveTierKey] = useState('RAB_STANDARD');
+  const [cpuCores, setCpuCores] = useState(4);
+  const [ramGB, setRamGB] = useState(8);
+  const [diskGB, setDiskGB] = useState(250);
   // Custom specs state for Full Customization
   const [customCpu, setCustomCpu] = useState(4);
   const [customRam, setCustomRam] = useState(8);
-  const [customDisk, setCustomDisk] = useState(100);
-  const [customRateBasis, setCustomRateBasis] = useState('TIER_2');
+  const [customDisk, setCustomDisk] = useState(250);
+  const [customRateBasis, setCustomRateBasis] = useState('MASTER_RATE');
 
   // Step 2: Placement & Identification
   const [name, setName] = useState('');
@@ -164,19 +166,21 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
   // Active Tier / Sizing Definition
   const activeTierDef = useMemo(() => {
     if (activeTierKey === 'CUSTOM') {
-      const baseRates = TIER_DEFINITIONS[customRateBasis]?.rates || TIER_DEFINITIONS.TIER_2.rates;
+      const baseRates = getTierDefinition(customRateBasis).rates;
       return {
         key: 'CUSTOM',
         name: 'Full Customization',
         badge: 'Kustomisasi Penuh',
-        desc: 'Konfigurasi spesifikasi hardware (vCPU, RAM, Disk) secara fleksibel sesuai kebutuhan.',
+        desc: 'Konfigurasi spesifikasi hardware (vCPU, RAM, Disk) secara fleksibel sesuai Master Rate Card.',
         color: '#7c3aed',
         bg: '#f5f3ff',
         border: '#ddd6fe',
         rates: baseRates,
       };
     }
-    return TIER_DEFINITIONS[activeTierKey] || TIER_DEFINITIONS.TIER_1;
+    const opt = SIZING_OPTIONS.find((o) => o.key === activeTierKey);
+    if (opt) return opt;
+    return getTierDefinition(activeTierKey);
   }, [activeTierKey, customRateBasis]);
 
   // Handle Sizing / Tier selection
@@ -217,18 +221,18 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
     setBackupQuotaGB(prev => Math.max(parseInt(prev, 10) || num, num));
   };
 
-  // Estimated Monthly Cost for selected resources based on official catalog formula
+  // Estimated Monthly Cost for selected resources based on Master Rate Card
   const estimatedCost = useMemo(() => {
-    const tier = activeTierDef.rates;
-    const cpuCost = cpuCores * (tier.cpuMonthly || 50000);
-    const ramCost = ramGB * (tier.ramMonthly || 25000);
-    const diskRate = tier.storageRates?.['STR-SSATA']?.monthly || 950;
+    const tier = activeTierDef.rates || MASTER_RATES;
+    const cpuCost = cpuCores * (tier.cpuMonthly || MASTER_RATES.cpuMonthly);
+    const ramCost = ramGB * (tier.ramMonthly || MASTER_RATES.ramMonthly);
+    const diskRate = tier.storageRates?.['STR-SSATA']?.monthly || 1100;
     const diskCost = diskGB * diskRate;
-    const virtCost = cpuCores * (tier.virtMonthly || 10000);
-    const manCost = tier.manCostMonthly || 100000;
-    const bwCost = tier.bandwidthMonthly || 75000;
-    const otcSetup = tier.setupFeeOTC || 150000;
-    const effectiveTierKey = activeTierKey === 'CUSTOM' ? customRateBasis : activeTierKey;
+    const virtCost = cpuCores * (tier.virtMonthly || MASTER_RATES.virtMonthly);
+    const manCost = tier.manCostMonthly || MASTER_RATES.manCostMonthly;
+    const bwCost = tier.bandwidthMonthly || MASTER_RATES.netVlanMonthly;
+    const otcSetup = tier.setupFeeOTC || MASTER_RATES.setupFeeOTC;
+    const effectiveTierKey = activeTierKey === 'CUSTOM' ? customRateBasis : 'MASTER_RATE';
     const backupCalc = calculateBackupAddonCost(effectiveTierKey, selectedCluster?.type || 'PROXMOX', backupMode, parseInt(backupQuotaGB, 10) || diskGB, diskGB, backupProvider);
     const monthlyRecurring = cpuCost + ramCost + diskCost + virtCost + manCost + bwCost + backupCalc.totalMonthly;
     return {
@@ -951,9 +955,9 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                           cursor: 'pointer'
                         }}
                       >
-                        <option value="TIER_1">Tier 1 (Internal / Hemat)</option>
-                        <option value="TIER_2">Tier 2 (Standar PT)</option>
-                        <option value="TIER_3">Tier 3 (Enterprise / HA)</option>
+                        <option value="MASTER_RATE">Master Rate — Paket Internal / VLAN (Rp 100rb)</option>
+                        <option value="MASTER_PUBLIC">Master Rate — Paket Public Single IP (Rp 150rb)</option>
+                        <option value="TIER_TDPIS">Tier TDPIS — Skema Enterprise Host / VM</option>
                       </select>
                     </div>
                   </div>

@@ -22,7 +22,7 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
   const engineName = !isVMware
     ? 'Proxmox Backup Server (PBS)'
     : (backupProvider === 'VEEAM' ? 'Veeam Backup & Replication (VUL)' : 'NetApp ONTAP / SnapCenter');
-  const backupCalc = calculateBackupAddonCost('TIER_1', vm.hypervisor_type, backupMode, parseInt(backupQuotaGB, 10) || diskGB, parseInt(diskGB, 10), backupProvider);
+  const backupCalc = calculateBackupAddonCost('MASTER_RATE', vm.hypervisor_type, backupMode, parseInt(backupQuotaGB, 10) || diskGB, parseInt(diskGB, 10), backupProvider);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

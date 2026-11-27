@@ -1,326 +1,339 @@
 /**
- * KATALOG HARGA SEWA SERVER IAAS / VM KORPORASI — SISTEM TIER 1, TIER 2, & TIER 3
- * Sumber: Dokumen Resmi Rencana Harga Sewa Server IaaS (Acuan 730 Jam/Bulan)
+ * DAFTAR HARGA SATUAN SEWA SERVER (MASTER RATE CARD) & SKEMA TIER TDPIS
+ * Acuan Tarif Bulanan & Per Jam (730 Jam/Bulan) — Harga Netto (Bebas Pajak)
  */
 
 export const HOURS_PER_MONTH = 730;
 
+export const MASTER_RATES = {
+  cpuHourly: 100,
+  cpuMonthly: 73000,
+  ramHourly: 50,
+  ramMonthly: 36500,
+  storageDefault: 'STR-SSATA',
+  storageRates: {
+    'STR-HSATA': {
+      code: 'STR-HSATA',
+      name: 'HDD SATA (7.2K RPM)',
+      shortName: 'HDD SATA (7.2K)',
+      spec: 'HDD SATA 6Gbps RAID 6 - File Server, Archive',
+      hourly: 500 / HOURS_PER_MONTH,
+      monthly: 500,
+      perTBMonthly: 500000,
+    },
+    'STR-HSAS': {
+      code: 'STR-HSAS',
+      name: 'HDD SAS (10K/15K RPM)',
+      shortName: 'HDD SAS (10K/15K)',
+      spec: 'HDD SAS 12Gbps RAID 10 - OS VM Standar',
+      hourly: 800 / HOURS_PER_MONTH,
+      monthly: 800,
+      perTBMonthly: 800000,
+    },
+    'STR-SSATA': {
+      code: 'STR-SSATA',
+      name: 'SSD SATA Enterprise (6Gbps)',
+      shortName: 'SSD SATA (6Gbps)',
+      spec: 'SSD SATA 6Gbps RAID 5/6 - Web/App & DB Menengah',
+      hourly: 1100 / HOURS_PER_MONTH,
+      monthly: 1100,
+      perTBMonthly: 1100000,
+    },
+    'STR-SSAS': {
+      code: 'STR-SSAS',
+      name: 'SSD SAS Enterprise (12Gbps)',
+      shortName: 'SSD SAS (12Gbps)',
+      spec: 'SSD SAS 12Gbps Dual-Port RAID 10 - DB & ERP',
+      hourly: 1400 / HOURS_PER_MONTH,
+      monthly: 1400,
+      perTBMonthly: 1400000,
+    },
+  },
+  virtMonthly: 15000,          // VRT-CST: per 1 Core / bulan
+  manCostMonthly: 150000,      // MAN-CST: per 1 VM / bulan (wajib)
+  rhelPer2CoreMonthly: 185000, // LIC-RHEL: per 2 Core / bulan
+  freeOSMonthly: 0,            // LIC-FREE: per 1 VM / bulan
+  backupWarmPerGB: 500,        // BCK-WRM: per 1 GB / bulan
+  backupColdPerGB: 250,        // BCK-CLD: per 1 GB / bulan
+  netVlanMonthly: 100000,      // NET-VLAN: Paket Internal / VLAN Only
+  netPubMonthly: 150000,       // NET-PUB: Paket Public Single IP
+  bandwidthMonthly: 100000,    // Default network package (NET-VLAN)
+  dedicatedIPMonthly: 50000,   // Selisih upgrade NET-VLAN -> NET-PUB
+  setupFeeOTC: 250000,         // OTC-STP: Sekali Bayar per 1 VM
+};
+
+// 1. Komponen Utama (Compute & Storage)
 export const COMPUTE_STORAGE_CATALOG = [
   {
     code: 'CMP-CPU',
     name: 'vCPU (Processor Core)',
     unit: 'per 1 Core',
-    spec: 'Enterprise Xeon / EPYC Dedicated Thread (vCPU)',
-    tier1: { hourly: 68.49, monthly: 50000 },
-    tier2: { hourly: 100.00, monthly: 73000 },
-    tier3: { hourly: 136.99, monthly: 100000 },
+    spec: 'Enterprise Xeon / EPYC Dedicated Thread',
+    hourly: 100,
+    monthly: 73000,
+    perTBMonthly: null,
   },
   {
     code: 'CMP-RAM',
     name: 'Memory (vRAM)',
     unit: 'per 1 GB',
     spec: 'DDR4 / DDR5 ECC Registered Server Memory',
-    tier1: { hourly: 34.25, monthly: 25000 },
-    tier2: { hourly: 50.00, monthly: 36500 },
-    tier3: { hourly: 68.49, monthly: 50000 },
+    hourly: 50,
+    monthly: 36500,
+    perTBMonthly: null,
   },
   {
     code: 'STR-HSATA',
     name: 'HDD SATA (7.2K RPM)',
     unit: 'per 1 GB',
-    spec: 'HDD SATA 6Gbps RAID 6 — File Server, Archive, Cold Data',
-    tier1: { hourly: 0.55, monthly: 400 },
-    tier2: { hourly: 0.68, monthly: 500 },
-    tier3: { hourly: 0.89, monthly: 650 },
+    spec: 'HDD SATA 6Gbps RAID 6 - File Server, Archive',
+    hourly: 500 / HOURS_PER_MONTH,
+    monthly: 500,
+    perTBMonthly: 500000,
   },
   {
     code: 'STR-HSAS',
     name: 'HDD SAS (10K/15K RPM)',
     unit: 'per 1 GB',
-    spec: 'HDD SAS 12Gbps RAID 10 — OS VM Standar & App Internal',
-    tier1: { hourly: 0.89, monthly: 650 },
-    tier2: { hourly: 1.10, monthly: 800 },
-    tier3: { hourly: 1.37, monthly: 1000 },
+    spec: 'HDD SAS 12Gbps RAID 10 - OS VM Standar',
+    hourly: 800 / HOURS_PER_MONTH,
+    monthly: 800,
+    perTBMonthly: 800000,
   },
   {
     code: 'STR-SSATA',
     name: 'SSD SATA Enterprise (6Gbps)',
     unit: 'per 1 GB',
-    spec: 'SSD SATA 6Gbps RAID 5/6 — Web/App Server & DB Menengah',
-    tier1: { hourly: 1.30, monthly: 950 },
-    tier2: { hourly: 1.51, monthly: 1100 },
-    tier3: { hourly: 1.85, monthly: 1350 },
+    spec: 'SSD SATA 6Gbps RAID 5/6 - Web/App & DB Menengah',
+    hourly: 1100 / HOURS_PER_MONTH,
+    monthly: 1100,
+    perTBMonthly: 1100000,
   },
   {
     code: 'STR-SSAS',
     name: 'SSD SAS Enterprise (12Gbps)',
     unit: 'per 1 GB',
-    spec: 'SSD SAS 12Gbps Dual-Port RAID 10 — Production DB & ERP',
-    tier1: { hourly: 1.64, monthly: 1200 },
-    tier2: { hourly: 1.92, monthly: 1400 },
-    tier3: { hourly: 2.40, monthly: 1750 },
-  },
-  {
-    code: 'OTC-STP',
-    name: 'Setup, Provisioning & Hardening',
-    unit: 'per 1 VM',
-    spec: 'Instalasi awal OS RedHat/Linux, konfigurasi VLAN/Firewall & hardening dasar',
-    scheme: 'Sekali Bayar (OTC)',
-    note: 'Ditagihkan 1x di bulan pertama saja',
-    tier1: { hourly: 0, monthly: 150000, isOTC: true },
-    tier2: { hourly: 0, monthly: 250000, isOTC: true },
-    tier3: { hourly: 0, monthly: 350000, isOTC: true },
+    spec: 'SSD SAS 12Gbps Dual-Port RAID 10 - DB & ERP',
+    hourly: 1400 / HOURS_PER_MONTH,
+    monthly: 1400,
+    perTBMonthly: 1400000,
   },
 ];
 
+// 2. Komponen Layanan, Virtualisasi, Man Cost, Lisensi OS, Backup & Jaringan
 export const SERVICES_LICENSE_CATALOG = [
   {
     code: 'VRT-CST',
     name: 'Cost Virtualization (Hypervisor)',
     unit: 'per 1 Core',
-    coverage: 'Biaya lisensi & manajemen cluster Hypervisor / Virtualization Layer (dihitung per vCPU)',
-    note: 'Otomatis mengikuti jumlah Core vCPU',
+    coverage: 'Lisensi & manajemen cluster Hypervisor Layer',
     scheme: 'Bulanan Rutin',
-    tier1: { monthly: 10000, hourly: 13.70 },
-    tier2: { monthly: 15000, hourly: 20.55 },
-    tier3: { monthly: 25000, hourly: 34.25 },
+    monthly: 15000,
+    note: 'Mengikuti jumlah Core vCPU',
+    isOTC: false,
   },
   {
     code: 'MAN-CST',
     name: 'Man Cost (Engineer & Operations)',
     unit: 'per 1 VM',
-    coverage: 'Biaya personel IT / SysAdmin, operasional 24/7, monitoring & troubleshooting rutin',
-    note: 'Menggantikan biaya perawatan/maintenance',
+    coverage: 'Biaya personel IT, operasional 24/7 & monitoring',
     scheme: 'Bulanan Rutin',
-    tier1: { monthly: 100000, hourly: 136.99 },
-    tier2: { monthly: 150000, hourly: 205.48 },
-    tier3: { monthly: 250000, hourly: 342.47 },
+    monthly: 150000,
+    note: 'Wajib per VM',
+    isOTC: false,
   },
   {
     code: 'LIC-RHEL',
     name: 'Lisensi OS RedHat (RHEL Server)',
     unit: 'per 2 Core',
-    coverage: 'Red Hat Enterprise Linux Server Subscription (1 Sub mencakup hingga 2 vCPU)',
-    note: 'Berlaku jika memilih OS RedHat (RHEL)',
+    coverage: 'Red Hat Enterprise Linux Server Subscription',
     scheme: 'Bulanan Rutin',
-    tier1: { monthly: 160000, hourly: 219.18 },
-    tier2: { monthly: 185000, hourly: 253.42 },
-    tier3: { monthly: 225000, hourly: 308.22 },
+    monthly: 185000,
+    note: '1 Sub mencakup hingga 2 vCPU',
+    isOTC: false,
   },
   {
     code: 'LIC-FREE',
     name: 'Non-RedHat / Community Linux',
     unit: 'per 1 VM',
-    coverage: 'Ubuntu Server, Debian, Rocky Linux, AlmaLinux (Tanpa biaya subskripsi RHEL)',
+    coverage: 'Ubuntu, Debian, Rocky Linux, AlmaLinux',
+    scheme: 'Bulanan Rutin',
+    monthly: 0,
     note: 'Gratis (Rp 0)',
-    scheme: 'Bulanan Rutin',
-    tier1: { monthly: 0, hourly: 0 },
-    tier2: { monthly: 0, hourly: 0 },
-    tier3: { monthly: 0, hourly: 0 },
+    isOTC: false,
   },
   {
-    code: 'BCK-PBS-WARM',
-    name: 'Add-On Proxmox Backup Server (PBS) — Warm Backup',
-    unit: 'per 1 VM',
-    coverage: 'Live Online Snapshot (Zero Downtime Dirty-Bitmap Incremental, Deduplikasi & Zstd Encryption ke PBS)',
-    note: 'Khusus Hypervisor Proxmox VE (Mode: WARM / Live Snapshot)',
-    scheme: 'Bulanan Rutin',
-    tier1: { monthly: 50000, hourly: 68.49 },
-    tier2: { monthly: 75000, hourly: 102.74 },
-    tier3: { monthly: 100000, hourly: 136.99 },
-  },
-  {
-    code: 'BCK-PBS-COLD',
-    name: 'Add-On Proxmox Backup Server (PBS) — Cold Backup',
-    unit: 'per 1 VM',
-    coverage: 'Consistent Offline Backup (Stop-Mode Full Block Consistency & Long-Term Archive ke PBS)',
-    note: 'Khusus Hypervisor Proxmox VE (Mode: COLD / Offline Archive)',
-    scheme: 'Bulanan Rutin',
-    tier1: { monthly: 30000, hourly: 41.10 },
-    tier2: { monthly: 45000, hourly: 61.64 },
-    tier3: { monthly: 65000, hourly: 89.04 },
-  },
-  {
-    code: 'BCK-NETAPP-WARM',
-    name: 'Add-On VMware NetApp SnapCenter — Warm Backup',
-    unit: 'per 1 VM',
-    coverage: 'NetApp ONTAP Live Crash/App-Consistent Snapshot & SnapMirror Replication (Zero Downtime)',
-    note: 'Khusus Hypervisor VMware vSphere (Mode: WARM / Live Snapshot)',
-    scheme: 'Bulanan Rutin',
-    tier1: { monthly: 150000, hourly: 205.48 },
-    tier2: { monthly: 200000, hourly: 273.97 },
-    tier3: { monthly: 250000, hourly: 342.47 },
-  },
-  {
-    code: 'BCK-NETAPP-COLD',
-    name: 'Add-On VMware NetApp ONTAP — Cold Backup',
-    unit: 'per 1 VM',
-    coverage: 'NetApp ONTAP Quiesced/Offline Volume Snapshot & SnapVault Long-Term Cold Archive',
-    note: 'Khusus Hypervisor VMware vSphere (Mode: COLD / Offline Archive)',
-    scheme: 'Bulanan Rutin',
-    tier1: { monthly: 95000, hourly: 130.14 },
-    tier2: { monthly: 130000, hourly: 178.08 },
-    tier3: { monthly: 175000, hourly: 239.73 },
-  },
-  {
-    code: 'BCK-VEEAM-WARM',
-    name: 'Add-On VMware Veeam Backup & Replication — Warm Backup',
-    unit: 'per 1 VM',
-    coverage: 'Veeam Universal License (VUL) — vSphere CBT Live Snapshot, Instant VM Recovery & Application-Aware Processing',
-    note: 'Khusus Hypervisor VMware vSphere (Mode: WARM / Live Snapshot)',
-    scheme: 'Bulanan Rutin',
-    tier1: { monthly: 150000, hourly: 205.48 },
-    tier2: { monthly: 200000, hourly: 273.97 },
-    tier3: { monthly: 250000, hourly: 342.47 },
-  },
-  {
-    code: 'BCK-VEEAM-COLD',
-    name: 'Add-On VMware Veeam Backup & Replication — Cold Backup',
-    unit: 'per 1 VM',
-    coverage: 'Veeam Universal License (VUL) — Consistent Offline Backup Copy & Scale-Out Archive Repository',
-    note: 'Khusus Hypervisor VMware vSphere (Mode: COLD / Offline Archive)',
-    scheme: 'Bulanan Rutin',
-    tier1: { monthly: 95000, hourly: 130.14 },
-    tier2: { monthly: 130000, hourly: 178.08 },
-    tier3: { monthly: 175000, hourly: 239.73 },
-  },
-  {
-    code: 'BCK-STR-WARM',
-    name: 'Repository Storage Backup (Warm / Active Tier)',
+    code: 'BCK-WRM',
+    name: 'Backup Warm Storage',
     unit: 'per 1 GB',
-    coverage: 'Kuota ruang simpan snapshot harian cepat pada datastore PBS / NetApp ONTAP aktif',
-    note: 'Dihitung per GB kuota backup (Mode Warm)',
+    coverage: 'Penyimpanan backup cepat (Incremental harian, RTO/RPO rendah)',
     scheme: 'Bulanan Rutin',
-    tier1: { monthly: 300, hourly: 0.41 },
-    tier2: { monthly: 400, hourly: 0.55 },
-    tier3: { monthly: 500, hourly: 0.68 },
+    monthly: 500,
+    note: 'Dihitung per GB kuota',
+    isOTC: false,
   },
   {
-    code: 'BCK-STR-COLD',
-    name: 'Repository Storage Backup (Cold / Archive Tier)',
+    code: 'BCK-CLD',
+    name: 'Backup Cold Storage',
     unit: 'per 1 GB',
-    coverage: 'Kuota ruang simpan arsip mingguan pada repository PBS / NetApp SnapVault Cold Storage',
-    note: 'Dihitung per GB kuota backup (Mode Cold)',
+    coverage: 'Penyimpanan arsip backup jangka panjang (RTO/RPO tinggi)',
     scheme: 'Bulanan Rutin',
-    tier1: { monthly: 200, hourly: 0.27 },
-    tier2: { monthly: 275, hourly: 0.38 },
-    tier3: { monthly: 350, hourly: 0.48 },
+    monthly: 250,
+    note: 'Dihitung per GB kuota',
+    isOTC: false,
   },
   {
-    code: 'NET-IPV4',
-    name: 'Dedicated IP Publik (IPv4)',
-    unit: 'per 1 IP',
-    coverage: '1 Alamat IPv4 Statis Publik (IP Private / VLAN Internal = Gratis)',
-    note: 'Opsional sesuai kebutuhan akses publik',
+    code: 'NET-VLAN',
+    name: 'Paket Internal / VLAN Only',
+    unit: 'per 1 Paket',
+    coverage: 'IP Private + IPv6 + Firewall Internal',
     scheme: 'Bulanan Rutin',
-    tier1: { monthly: 40000, hourly: 54.79 },
-    tier2: { monthly: 50000, hourly: 68.49 },
-    tier3: { monthly: 75000, hourly: 102.74 },
+    monthly: 100000,
+    note: 'Jaringan internal / lokal',
+    isOTC: false,
   },
   {
-    code: 'NET-BWD',
-    name: 'Bandwidth & Firewall Dasar',
+    code: 'NET-PUB',
+    name: 'Paket Public Single IP',
+    unit: 'per 1 Paket',
+    coverage: '1 Dedicated IPv4 + IPv6 + Bandwidth + Firewall',
+    scheme: 'Bulanan Rutin',
+    monthly: 150000,
+    note: 'Termasuk 1 IP Publik Statis',
+    isOTC: false,
+  },
+  {
+    code: 'OTC-STP',
+    name: 'Setup, Provisioning & Hardening',
     unit: 'per 1 VM',
-    coverage: 'Trafik jaringan Unmetered (1 Gbps Shared) + Kebijakan Firewall Dasar',
-    note: 'Wajib per 1 instance VM aktif',
-    scheme: 'Bulanan Rutin',
-    tier1: { monthly: 75000, hourly: 102.74 },
-    tier2: { monthly: 100000, hourly: 136.99 },
-    tier3: { monthly: 150000, hourly: 205.48 },
+    coverage: 'Instalasi OS, jaringan & hardening awal',
+    scheme: 'Sekali Bayar (OTC)',
+    monthly: 250000,
+    note: 'Ditagihkan 1x di awal',
+    isOTC: true,
   },
 ];
 
+// Preset Skema & Tier Aktif (Master Rate Card + Paket Jaringan + Tier TDPIS)
 export const TIER_DEFINITIONS = {
-  TIER_1: {
-    key: 'TIER_1',
-    name: 'Tier 1 (Internal / Hemat)',
-    badge: 'Hemat / Internal',
-    desc: 'Untuk beban kerja internal, staging, dan lab pengujian non-kritis.',
-    color: '#0284c7',
-    bg: '#f0f9ff',
-    border: '#bae6fd',
-    rates: {
-      cpuHourly: 68.49,
-      cpuMonthly: 50000,
-      ramHourly: 34.25,
-      ramMonthly: 25000,
-      storageDefault: 'STR-SSATA',
-      storageRates: {
-        'STR-HSATA': { hourly: 0.55, monthly: 400 },
-        'STR-HSAS': { hourly: 0.89, monthly: 650 },
-        'STR-SSATA': { hourly: 1.30, monthly: 950 },
-        'STR-SSAS': { hourly: 1.64, monthly: 1200 },
-      },
-      virtMonthly: 10000,
-      manCostMonthly: 100000,
-      bandwidthMonthly: 75000,
-      setupFeeOTC: 150000,
-      dedicatedIPMonthly: 40000,
-    }
-  },
-  TIER_2: {
-    key: 'TIER_2',
-    name: 'Tier 2 (Standar PT)',
-    badge: 'Standar PT PAL',
-    desc: 'Untuk server aplikasi standar perusahaan, web service, dan basis data operasional.',
+  MASTER_RATE: {
+    key: 'MASTER_RATE',
+    name: 'Master Rate — Internal / VLAN',
+    badge: 'Netto • NET-VLAN',
+    desc: 'Tarif satuan resmi Master Rate Card (730 Jam/Bln, Netto Bebas Pajak) dengan Paket Internal / VLAN Only.',
     color: '#1e3a8a',
     bg: '#eff6ff',
     border: '#bfdbfe',
+    networkPackage: 'NET-VLAN',
     rates: {
-      cpuHourly: 100.00,
-      cpuMonthly: 73000,
-      ramHourly: 50.00,
-      ramMonthly: 36500,
-      storageDefault: 'STR-SSATA',
-      storageRates: {
-        'STR-HSATA': { hourly: 0.68, monthly: 500 },
-        'STR-HSAS': { hourly: 1.10, monthly: 800 },
-        'STR-SSATA': { hourly: 1.51, monthly: 1100 },
-        'STR-SSAS': { hourly: 1.92, monthly: 1400 },
-      },
-      virtMonthly: 15000,
-      manCostMonthly: 150000,
-      bandwidthMonthly: 100000,
-      setupFeeOTC: 250000,
-      dedicatedIPMonthly: 50000,
-    }
+      ...MASTER_RATES,
+      bandwidthMonthly: MASTER_RATES.netVlanMonthly, // Rp 100.000
+      networkHourly: 0,
+    },
   },
-  TIER_3: {
-    key: 'TIER_3',
-    name: 'Tier 3 (Enterprise / HA)',
-    badge: 'Enterprise / High Availability',
-    desc: 'Untuk sistem produksi misi kritis, ERP galangan kapal, dan cluster database redundan.',
+  MASTER_PUBLIC: {
+    key: 'MASTER_PUBLIC',
+    name: 'Master Rate — Public Single IP',
+    badge: 'Netto • NET-PUB',
+    desc: 'Tarif satuan resmi Master Rate Card (730 Jam/Bln, Netto Bebas Pajak) dengan 1 Dedicated IPv4 Publik.',
+    color: '#0284c7',
+    bg: '#f0f9ff',
+    border: '#bae6fd',
+    networkPackage: 'NET-PUB',
+    rates: {
+      ...MASTER_RATES,
+      bandwidthMonthly: MASTER_RATES.netPubMonthly, // Rp 150.000
+      networkHourly: 0,
+    },
+  },
+  TIER_TDPIS: {
+    key: 'TIER_TDPIS',
+    name: 'Tier TDPIS (Enterprise Host / VM)',
+    badge: 'Skema Khusus TDPIS',
+    desc: 'Skema penawaran khusus Host Fisik (52C/392G/2.290G) vs 8 VM (6 VM Besar 8C/64G/700G + 2 VM Kecil 2C/4G/260G).',
     color: '#b45309',
     bg: '#fffbeb',
     border: '#fde68a',
+    networkPackage: 'NET-VLAN',
     rates: {
-      cpuHourly: 136.99,
-      cpuMonthly: 100000,
-      ramHourly: 68.49,
-      ramMonthly: 50000,
-      storageDefault: 'STR-SSATA',
-      storageRates: {
-        'STR-HSATA': { hourly: 0.89, monthly: 650 },
-        'STR-HSAS': { hourly: 1.37, monthly: 1000 },
-        'STR-SSATA': { hourly: 1.85, monthly: 1350 },
-        'STR-SSAS': { hourly: 2.40, monthly: 1750 },
-      },
-      virtMonthly: 25000,
-      manCostMonthly: 250000,
-      bandwidthMonthly: 150000,
-      setupFeeOTC: 350000,
-      dedicatedIPMonthly: 75000,
-    }
+      ...MASTER_RATES,
+      bandwidthMonthly: MASTER_RATES.netVlanMonthly, // Rp 100.000
+      networkHourly: 0,
+    },
+  },
+};
+
+export const getTierDefinition = (tierKey) => {
+  if (tierKey && TIER_DEFINITIONS[tierKey]) {
+    return TIER_DEFINITIONS[tierKey];
   }
+  return TIER_DEFINITIONS.MASTER_RATE;
+};
+
+// Default Skenario Kalkulator RAB Custom per VM (sesuai Spreadsheet)
+export const RAB_CUSTOM_DEFAULTS = {
+  cpu: 4,
+  ramGB: 8,
+  primaryDiskType: 'STR-SSATA',
+  primaryDiskGB: 250,
+  secondaryDiskType: 'STR-HSATA',
+  secondaryDiskGB: 500,
+  osType: 'FREE', // 'FREE' | 'RHEL'
+  backupMode: 'WARM', // 'NONE' | 'WARM' | 'COLD'
+  backupGB: 250,
+  networkPkg: 'NET-VLAN', // 'NET-VLAN' | 'NET-PUB'
+};
+
+// Default Skenario Kalkulator Penawaran Khusus — Tier TDPIS (sesuai Spreadsheet)
+export const TDPIS_DEFAULT_SCENARIO = {
+  host: {
+    cpu: 52,
+    ramGB: 392,
+    storageGB: 2290,
+    totalVMs: 8,
+  },
+  vmTypes: [
+    {
+      id: 'vm-large',
+      label: 'VM Tipe 1 (Besar)',
+      units: 6,
+      cpu: 8,
+      ramGB: 64,
+      storageGB: 700,
+    },
+    {
+      id: 'vm-small',
+      label: 'VM Tipe 2 (Kecil)',
+      units: 2,
+      cpu: 2,
+      ramGB: 4,
+      storageGB: 260,
+    },
+  ],
+  storageType: 'STR-SSATA',
+  osType: 'RHEL',
+  backupMode: 'WARM',
+  networkPkg: 'NET-VLAN',
 };
 
 /**
- * Menghitung biaya bulanan Add-On Backup berdasarkan Tier, Hypervisor (Proxmox=PBS, VMware=NetApp), dan Mode (WARM/COLD)
+ * Menghitung biaya bulanan Backup Storage sesuai Master Rate Card:
+ * - BCK-WRM (Backup Warm Storage): Rp 500 / GB / bulan
+ * - BCK-CLD (Backup Cold Storage): Rp 250 / GB / bulan
  */
 export const calculateBackupAddonCost = (tierKey, hypervisorType, backupMode, backupQuotaGB, diskGB = 50, requestedProvider = '') => {
   const mode = (backupMode || 'NONE').toUpperCase();
   if (mode !== 'WARM' && mode !== 'COLD') {
-    return { baseMonthly: 0, storageMonthly: 0, totalMonthly: 0, provider: 'NONE', providerLabel: 'Tanpa Backup' };
+    return {
+      baseMonthly: 0,
+      repoPerGB: 0,
+      quotaGB: 0,
+      storageMonthly: 0,
+      totalMonthly: 0,
+      provider: 'NONE',
+      providerLabel: 'Tanpa Backup',
+      mode: 'NONE',
+    };
   }
 
   const isVMware = (hypervisorType || '').toUpperCase() === 'VMWARE';
@@ -329,44 +342,22 @@ export const calculateBackupAddonCost = (tierKey, hypervisorType, backupMode, ba
   const providerLabel = !isVMware
     ? 'Proxmox Backup Server (PBS)'
     : provider === 'VEEAM'
-      ? 'Veeam Backup & Replication (VUL)'
+      ? 'Veeam Backup & Replication'
       : 'NetApp ONTAP / SnapCenter';
+
   const quota = backupQuotaGB > 0 ? backupQuotaGB : diskGB;
-  const tier = (tierKey || 'TIER_1').toUpperCase();
-
-  let baseMonthly = 0;
-  let repoPerGB = 0;
-
-  if (isVMware) {
-    // VMware -> NetApp
-    if (mode === 'WARM') {
-      baseMonthly = tier === 'TIER_3' ? 250000 : tier === 'TIER_2' ? 200000 : 150000;
-      repoPerGB = tier === 'TIER_3' ? 500 : tier === 'TIER_2' ? 400 : 300;
-    } else {
-      baseMonthly = tier === 'TIER_3' ? 175000 : tier === 'TIER_2' ? 130000 : 95000;
-      repoPerGB = tier === 'TIER_3' ? 350 : tier === 'TIER_2' ? 275 : 200;
-    }
-  } else {
-    // Proxmox -> PBS
-    if (mode === 'WARM') {
-      baseMonthly = tier === 'TIER_3' ? 100000 : tier === 'TIER_2' ? 75000 : 50000;
-      repoPerGB = tier === 'TIER_3' ? 500 : tier === 'TIER_2' ? 400 : 300;
-    } else {
-      baseMonthly = tier === 'TIER_3' ? 65000 : tier === 'TIER_2' ? 45000 : 30000;
-      repoPerGB = tier === 'TIER_3' ? 350 : tier === 'TIER_2' ? 275 : 200;
-    }
-  }
-
+  const repoPerGB = mode === 'COLD' ? MASTER_RATES.backupColdPerGB : MASTER_RATES.backupWarmPerGB;
   const storageMonthly = quota * repoPerGB;
+
   return {
-    baseMonthly,
+    baseMonthly: 0,
     repoPerGB,
     quotaGB: quota,
     storageMonthly,
-    totalMonthly: baseMonthly + storageMonthly,
+    totalMonthly: storageMonthly,
     provider,
     providerLabel,
-    mode
+    mode,
   };
 };
 
@@ -376,7 +367,7 @@ export const formatCurrencyIDR = (val, maxFraction = 0) => {
     style: 'currency',
     currency: 'IDR',
     maximumFractionDigits: maxFraction,
-    minimumFractionDigits: maxFraction
+    minimumFractionDigits: maxFraction,
   }).format(val);
 };
 
@@ -384,6 +375,6 @@ export const formatNumber = (val, maxFraction = 2) => {
   if (val === undefined || val === null || isNaN(val)) val = 0;
   return new Intl.NumberFormat('id-ID', {
     maximumFractionDigits: maxFraction,
-    minimumFractionDigits: maxFraction
+    minimumFractionDigits: maxFraction,
   }).format(val);
 };
