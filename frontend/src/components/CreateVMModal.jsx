@@ -45,13 +45,13 @@ const OS_OPTIONS = [
   'Custom / Other Linux'
 ];
 
-// 4 Sizing Options aligned with Master Rate Card & Tier TDPIS
+// 3 Sizing Options: Kecil, Besar, dan Full Custom (Master Rate Card)
 const SIZING_OPTIONS = [
   {
-    key: 'TDPIS_SMALL',
-    name: 'Tier TDPIS — VM Tipe 2 (Kecil)',
+    key: 'TIER_KECIL',
+    name: 'Tier Kecil',
     badge: '2C • 4G • 260G',
-    desc: 'Alokasi VM Tipe 2 (Kecil) sesuai skema Tier TDPIS — cocok untuk app ringan & utility.',
+    desc: 'Paket VM Kecil (2 vCPU, 4 GB RAM, 260 GB Storage) untuk aplikasi ringan, web service, & utility.',
     color: '#0284c7',
     bg: '#f0f9ff',
     border: '#bae6fd',
@@ -62,24 +62,10 @@ const SIZING_OPTIONS = [
     rates: MASTER_RATES,
   },
   {
-    key: 'RAB_STANDARD',
-    name: 'Paket Standar (RAB Custom)',
-    badge: '4C • 8G • 250G',
-    desc: 'Spesifikasi standar acuan RAB Custom per VM (SSD SATA 6Gbps + VLAN Internal).',
-    color: '#1e3a8a',
-    bg: '#eff6ff',
-    border: '#bfdbfe',
-    isCustom: false,
-    cpu: 4,
-    ram: 8,
-    disk: 250,
-    rates: MASTER_RATES,
-  },
-  {
-    key: 'TDPIS_LARGE',
-    name: 'Tier TDPIS — VM Tipe 1 (Besar)',
+    key: 'TIER_BESAR',
+    name: 'Tier Besar',
     badge: '8C • 64G • 700G',
-    desc: 'Alokasi VM Tipe 1 (Besar) sesuai skema Tier TDPIS — untuk database, ERP, & beban berat.',
+    desc: 'Paket VM Besar (8 vCPU, 64 GB RAM, 700 GB Storage) untuk database produksi, ERP, & beban berat.',
     color: '#b45309',
     bg: '#fffbeb',
     border: '#fde68a',
@@ -91,7 +77,7 @@ const SIZING_OPTIONS = [
   },
   {
     key: 'CUSTOM',
-    name: 'Full Customization',
+    name: 'Full Custom',
     badge: 'Kustom Bebas',
     desc: 'Konfigurasi mandiri alokasi vCPU, RAM, dan Storage disk dengan Master Rate Card.',
     color: '#7c3aed',
@@ -117,12 +103,12 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
   // Stepper state
   const [currentStep, setCurrentStep] = useState(1);
 
-  // Step 1: 4 Sizing Options (TDPIS Small, RAB Standard, TDPIS Large, Full Customization)
-  const [activeTierKey, setActiveTierKey] = useState('RAB_STANDARD');
-  const [cpuCores, setCpuCores] = useState(4);
-  const [ramGB, setRamGB] = useState(8);
-  const [diskGB, setDiskGB] = useState(250);
-  // Custom specs state for Full Customization
+  // Step 1: 3 Sizing Options (Kecil, Besar, Full Custom)
+  const [activeTierKey, setActiveTierKey] = useState('TIER_KECIL');
+  const [cpuCores, setCpuCores] = useState(2);
+  const [ramGB, setRamGB] = useState(4);
+  const [diskGB, setDiskGB] = useState(260);
+  // Custom specs state for Full Custom
   const [customCpu, setCustomCpu] = useState(4);
   const [customRam, setCustomRam] = useState(8);
   const [customDisk, setCustomDisk] = useState(250);
@@ -955,9 +941,9 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                           cursor: 'pointer'
                         }}
                       >
-                        <option value="MASTER_RATE">Master Rate — Paket Internal / VLAN (Rp 100rb)</option>
-                        <option value="MASTER_PUBLIC">Master Rate — Paket Public Single IP (Rp 150rb)</option>
-                        <option value="TIER_TDPIS">Tier TDPIS — Skema Enterprise Host / VM</option>
+                        <option value="TIER_KECIL">Tier Kecil (Master Rate • NET-VLAN)</option>
+                        <option value="TIER_BESAR">Tier Besar (Master Rate • NET-VLAN)</option>
+                        <option value="MASTER_RATE">Full Custom (Master Rate Card)</option>
                       </select>
                     </div>
                   </div>

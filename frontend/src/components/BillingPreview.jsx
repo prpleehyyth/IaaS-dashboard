@@ -21,7 +21,7 @@ import {
   COMPUTE_STORAGE_CATALOG,
   SERVICES_LICENSE_CATALOG,
   RAB_CUSTOM_DEFAULTS,
-  TDPIS_DEFAULT_SCENARIO,
+  HOST_VS_VM_SCENARIO,
   formatCurrencyIDR,
   formatNumber,
 } from '../constants/pricingCatalog';
@@ -30,7 +30,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState('vms'); // 'vms' | 'catalog' | 'calculator' | 'tdpis'
+  const [activeTab, setActiveTab] = useState('vms'); // 'vms' | 'catalog' | 'calculator' | 'host-compare'
 
   // TAB 3: Kalkulator RAB Custom per VM (default persis Spreadsheet)
   const [rabCpu, setRabCpu] = useState(RAB_CUSTOM_DEFAULTS.cpu);
@@ -44,11 +44,11 @@ export default function BillingPreview({ user, onNavigateRates }) {
   const [rabBackupGB, setRabBackupGB] = useState(RAB_CUSTOM_DEFAULTS.backupGB);
   const [rabNetPkg, setRabNetPkg] = useState(RAB_CUSTOM_DEFAULTS.networkPkg); // 'NET-VLAN' | 'NET-PUB'
 
-  // TAB 4: Kalkulator Penawaran Khusus — Tier TDPIS (default persis Spreadsheet)
-  const [tdpisStorageType, setTdpisStorageType] = useState(TDPIS_DEFAULT_SCENARIO.storageType);
-  const [tdpisOS, setTdpisOS] = useState(TDPIS_DEFAULT_SCENARIO.osType); // 'RHEL' | 'FREE'
-  const [tdpisBackupMode, setTdpisBackupMode] = useState(TDPIS_DEFAULT_SCENARIO.backupMode); // 'WARM' | 'COLD' | 'NONE'
-  const [tdpisNetPkg, setTdpisNetPkg] = useState(TDPIS_DEFAULT_SCENARIO.networkPkg); // 'NET-VLAN' | 'NET-PUB'
+  // TAB 4: Kalkulator Penawaran Khusus — Host Fisik vs Alokasi VM
+  const [hostStorageType, setHostStorageType] = useState(HOST_VS_VM_SCENARIO.storageType);
+  const [hostOS, setHostOS] = useState(HOST_VS_VM_SCENARIO.osType); // 'RHEL' | 'FREE'
+  const [hostBackupMode, setHostBackupMode] = useState(HOST_VS_VM_SCENARIO.backupMode); // 'WARM' | 'COLD' | 'NONE'
+  const [hostNetPkg, setHostNetPkg] = useState(HOST_VS_VM_SCENARIO.networkPkg); // 'NET-VLAN' | 'NET-PUB'
 
   const isAdmin = user?.role === 'ADMIN' || api.isAdmin();
 
@@ -87,11 +87,11 @@ export default function BillingPreview({ user, onNavigateRates }) {
     setRabNetPkg(RAB_CUSTOM_DEFAULTS.networkPkg);
   };
 
-  const resetTDPISDefaults = () => {
-    setTdpisStorageType(TDPIS_DEFAULT_SCENARIO.storageType);
-    setTdpisOS(TDPIS_DEFAULT_SCENARIO.osType);
-    setTdpisBackupMode(TDPIS_DEFAULT_SCENARIO.backupMode);
-    setTdpisNetPkg(TDPIS_DEFAULT_SCENARIO.networkPkg);
+  const resetHostCompareDefaults = () => {
+    setHostStorageType(HOST_VS_VM_SCENARIO.storageType);
+    setHostOS(HOST_VS_VM_SCENARIO.osType);
+    setHostBackupMode(HOST_VS_VM_SCENARIO.backupMode);
+    setHostNetPkg(HOST_VS_VM_SCENARIO.networkPkg);
   };
 
   // Export live VM billing table to CSV
@@ -174,24 +174,24 @@ export default function BillingPreview({ user, onNavigateRates }) {
   const rabHourly = rabTotalMonthly / HOURS_PER_MONTH;
 
   // =====================================================================
-  // PERHITUNGAN TAB 4: TIER TDPIS (HOST FISIK vs ALOKASI 8 VM)
+  // PERHITUNGAN TAB 4: HOST FISIK vs ALOKASI 8 VM (TIER BESAR & KECIL)
   // =====================================================================
-  const hostSpec = TDPIS_DEFAULT_SCENARIO.host;
-  const tdpisStorageInfo = MASTER_RATES.storageRates[tdpisStorageType] || MASTER_RATES.storageRates['STR-SSATA'];
-  const tdpisBackupRate = tdpisBackupMode === 'WARM' ? MASTER_RATES.backupWarmPerGB : tdpisBackupMode === 'COLD' ? MASTER_RATES.backupColdPerGB : 0;
-  const tdpisNetRate = tdpisNetPkg === 'NET-PUB' ? MASTER_RATES.netPubMonthly : MASTER_RATES.netVlanMonthly;
+  const hostSpec = HOST_VS_VM_SCENARIO.host;
+  const hostStorageInfo = MASTER_RATES.storageRates[hostStorageType] || MASTER_RATES.storageRates['STR-SSATA'];
+  const hostBackupRate = hostBackupMode === 'WARM' ? MASTER_RATES.backupWarmPerGB : hostBackupMode === 'COLD' ? MASTER_RATES.backupColdPerGB : 0;
+  const hostNetRate = hostNetPkg === 'NET-PUB' ? MASTER_RATES.netPubMonthly : MASTER_RATES.netVlanMonthly;
 
   // A. Kapasitas Fisik Host & 8 VM
   const hostCpuSub = hostSpec.cpu * MASTER_RATES.cpuMonthly;
   const hostRamSub = hostSpec.ramGB * MASTER_RATES.ramMonthly;
-  const hostStorageSub = hostSpec.storageGB * tdpisStorageInfo.monthly;
+  const hostStorageSub = hostSpec.storageGB * hostStorageInfo.monthly;
   const hostVirtSub = hostSpec.cpu * MASTER_RATES.virtMonthly;
-  const hostOsPacks = tdpisOS === 'RHEL' ? Math.ceil(hostSpec.cpu / 2) : hostSpec.totalVMs;
-  const hostOsUnit = tdpisOS === 'RHEL' ? MASTER_RATES.rhelPer2CoreMonthly : 0;
-  const hostOsSub = tdpisOS === 'RHEL' ? hostOsPacks * MASTER_RATES.rhelPer2CoreMonthly : 0;
+  const hostOsPacks = hostOS === 'RHEL' ? Math.ceil(hostSpec.cpu / 2) : hostSpec.totalVMs;
+  const hostOsUnit = hostOS === 'RHEL' ? MASTER_RATES.rhelPer2CoreMonthly : 0;
+  const hostOsSub = hostOS === 'RHEL' ? hostOsPacks * MASTER_RATES.rhelPer2CoreMonthly : 0;
   const hostManSub = hostSpec.totalVMs * MASTER_RATES.manCostMonthly;
-  const hostBackupSub = tdpisBackupMode === 'NONE' ? 0 : hostSpec.storageGB * tdpisBackupRate;
-  const hostNetSub = hostSpec.totalVMs * tdpisNetRate;
+  const hostBackupSub = hostBackupMode === 'NONE' ? 0 : hostSpec.storageGB * hostBackupRate;
+  const hostNetSub = hostSpec.totalVMs * hostNetRate;
 
   const hostTotalMonthly =
     hostCpuSub + hostRamSub + hostStorageSub + hostVirtSub + hostOsSub + hostManSub + hostBackupSub + hostNetSub;
@@ -201,17 +201,17 @@ export default function BillingPreview({ user, onNavigateRates }) {
   const host5YrRoutine = hostTotalMonthly * 60;
   const host5YrWithSetup = host5YrRoutine + hostSetupOTC;
 
-  // B. Rincian Biaya Sewa per Unit VM (6 VM Besar + 2 VM Kecil)
-  const tdpisVMRows = TDPIS_DEFAULT_SCENARIO.vmTypes.map((vt) => {
+  // B. Rincian Biaya Sewa per Unit VM (6 Tier Besar + 2 Tier Kecil)
+  const hostVMRows = HOST_VS_VM_SCENARIO.vmTypes.map((vt) => {
     const resPerVM =
       vt.cpu * MASTER_RATES.cpuMonthly +
       vt.ramGB * MASTER_RATES.ramMonthly +
-      vt.storageGB * tdpisStorageInfo.monthly;
-    const osPerVM = tdpisOS === 'RHEL' ? Math.ceil(vt.cpu / 2) * MASTER_RATES.rhelPer2CoreMonthly : 0;
+      vt.storageGB * hostStorageInfo.monthly;
+    const osPerVM = hostOS === 'RHEL' ? Math.ceil(vt.cpu / 2) * MASTER_RATES.rhelPer2CoreMonthly : 0;
     const virtPerVM = vt.cpu * MASTER_RATES.virtMonthly;
     const manPerVM = MASTER_RATES.manCostMonthly;
-    const backupPerVM = tdpisBackupMode === 'NONE' ? 0 : vt.storageGB * tdpisBackupRate;
-    const netPerVM = tdpisNetRate;
+    const backupPerVM = hostBackupMode === 'NONE' ? 0 : vt.storageGB * hostBackupRate;
+    const netPerVM = hostNetRate;
     const svcPerVM = osPerVM + virtPerVM + manPerVM + backupPerVM + netPerVM;
     const totalPerVM = resPerVM + svcPerVM;
     const subtotalAllUnits = totalPerVM * vt.units;
@@ -224,7 +224,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
     };
   });
 
-  const vmAllocTotalMonthly = tdpisVMRows.reduce((acc, r) => acc + r.subtotalAllUnits, 0);
+  const vmAllocTotalMonthly = hostVMRows.reduce((acc, r) => acc + r.subtotalAllUnits, 0);
   const vmAllocSetupOTC = hostSetupOTC;
   const vmAlloc1YrRoutine = vmAllocTotalMonthly * 12;
   const vmAlloc1YrWithSetup = vmAlloc1YrRoutine + vmAllocSetupOTC;
@@ -264,7 +264,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
             </span>
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
-            Skema Master Rate Card, Kalkulator RAB Custom per VM, dan Penawaran Khusus Tier TDPIS (Host Fisik vs Alokasi VM).
+            Skema Master Rate Card (Tier Kecil, Besar, Full Custom), Kalkulator RAB Custom per VM, serta perbandingan Host Fisik vs Alokasi VM.
           </p>
         </div>
 
@@ -317,7 +317,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
           { id: 'vms', label: `Tagihan Virtual Machine (${report?.total_vms || 0})`, icon: Receipt },
           { id: 'catalog', label: 'Master Rate Card', icon: FileText },
           { id: 'calculator', label: 'Kalkulator RAB Custom per VM', icon: Calculator },
-          { id: 'tdpis', label: 'Tier TDPIS (Host vs VM)', icon: Server },
+          { id: 'host-compare', label: 'Host Fisik vs Alokasi VM', icon: Server },
         ].map((tab) => {
           const IconComp = tab.icon;
           const active = activeTab === tab.id;
@@ -884,22 +884,22 @@ export default function BillingPreview({ user, onNavigateRates }) {
       )}
 
       {/* ================================================================= */}
-      {/* TAB 4: KALKULATOR PENAWARAN KHUSUS — TIER TDPIS (HOST vs VM)      */}
+      {/* TAB 4: KALKULATOR PENAWARAN KHUSUS (HOST FISIK vs ALOKASI VM)     */}
       {/* ================================================================= */}
-      {activeTab === 'tdpis' && (
+      {activeTab === 'host-compare' && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
             <div>
               <h2 style={{ fontSize: '1.12rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                KALKULATOR PENAWARAN KHUSUS — TIER TDPIS (HOST FISIK vs ALOKASI VM)
+                KALKULATOR PENAWARAN KHUSUS — HOST FISIK vs ALOKASI VM
               </h2>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                Skenario: <strong>1 Host (52 Core, 392 GB RAM, 2.290 GB Storage)</strong> menampung <strong>8 VM</strong> (6 VM @ 8C/64G/700G &amp; 2 VM @ 2C/4G/260G)
+                Skenario: <strong>1 Host (52 Core, 392 GB RAM, 2.290 GB Storage)</strong> menampung <strong>8 VM</strong> (6 Tier Besar @ 8C/64G/700G &amp; 2 Tier Kecil @ 2C/4G/260G)
               </p>
             </div>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={resetTDPISDefaults} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={resetHostCompareDefaults} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <RotateCcw size={13} />
-              <span>Reset Default TDPIS</span>
+              <span>Reset Default</span>
             </button>
           </div>
 
@@ -908,7 +908,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px' }}>
               <div>
                 <label className="form-label" style={{ fontSize: '0.78rem' }}>Tipe Storage (STR-PRI)</label>
-                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem', background: '#eff6ff' }} value={tdpisStorageType} onChange={(e) => setTdpisStorageType(e.target.value)}>
+                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem', background: '#eff6ff' }} value={hostStorageType} onChange={(e) => setHostStorageType(e.target.value)}>
                   <option value="STR-HSATA">HDD SATA (7.2K) — Rp 500/GB</option>
                   <option value="STR-HSAS">HDD SAS (10K/15K) — Rp 800/GB</option>
                   <option value="STR-SSATA">SSD SATA (6Gbps) — Rp 1.100/GB</option>
@@ -917,14 +917,14 @@ export default function BillingPreview({ user, onNavigateRates }) {
               </div>
               <div>
                 <label className="form-label" style={{ fontSize: '0.78rem' }}>Lisensi OS (LIC-RHEL / FREE)</label>
-                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem', background: '#eff6ff' }} value={tdpisOS} onChange={(e) => setTdpisOS(e.target.value)}>
+                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem', background: '#eff6ff' }} value={hostOS} onChange={(e) => setHostOS(e.target.value)}>
                   <option value="RHEL">RedHat Enterprise Linux (Rp 185.000/2 Core)</option>
                   <option value="FREE">Non-RedHat / Community Linux (Gratis)</option>
                 </select>
               </div>
               <div>
                 <label className="form-label" style={{ fontSize: '0.78rem' }}>Klasifikasi Backup (BCK-STR)</label>
-                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem', background: '#eff6ff' }} value={tdpisBackupMode} onChange={(e) => setTdpisBackupMode(e.target.value)}>
+                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem', background: '#eff6ff' }} value={hostBackupMode} onChange={(e) => setHostBackupMode(e.target.value)}>
                   <option value="WARM">Backup Warm Storage (Rp 500/GB)</option>
                   <option value="COLD">Backup Cold Storage (Rp 250/GB)</option>
                   <option value="NONE">Tanpa Backup (Rp 0)</option>
@@ -932,7 +932,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
               </div>
               <div>
                 <label className="form-label" style={{ fontSize: '0.78rem' }}>Paket Jaringan per VM (NET-PKG)</label>
-                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem', background: '#eff6ff' }} value={tdpisNetPkg} onChange={(e) => setTdpisNetPkg(e.target.value)}>
+                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem', background: '#eff6ff' }} value={hostNetPkg} onChange={(e) => setHostNetPkg(e.target.value)}>
                   <option value="NET-VLAN">Paket Internal / VLAN Only (Rp 100.000)</option>
                   <option value="NET-PUB">Paket Public Single IP (Rp 150.000)</option>
                 </select>
@@ -1002,12 +1002,12 @@ export default function BillingPreview({ user, onNavigateRates }) {
                   {[
                     { no: 1, code: 'CMP-CPU', name: 'Kapasitas Fisik Host vCPU', note: 'Locked to 52 Core', qty: hostSpec.cpu, unit: 'Core', rate: MASTER_RATES.cpuMonthly, sub: hostCpuSub },
                     { no: 2, code: 'CMP-RAM', name: 'Kapasitas Fisik Host RAM', note: 'Locked to 392 GB RAM', qty: hostSpec.ramGB, unit: 'GB', rate: MASTER_RATES.ramMonthly, sub: hostRamSub },
-                    { no: 3, code: 'STR-PRI', name: 'Kapasitas Fisik Host Storage', note: tdpisStorageInfo.shortName, qty: hostSpec.storageGB, unit: 'GB', rate: tdpisStorageInfo.monthly, sub: hostStorageSub },
+                    { no: 3, code: 'STR-PRI', name: 'Kapasitas Fisik Host Storage', note: hostStorageInfo.shortName, qty: hostSpec.storageGB, unit: 'GB', rate: hostStorageInfo.monthly, sub: hostStorageSub },
                     { no: 4, code: 'VRT-CST', name: 'Cost Virtualization (Host)', note: 'Mengikuti Kapasitas Core Host', qty: hostSpec.cpu, unit: 'Core', rate: MASTER_RATES.virtMonthly, sub: hostVirtSub },
-                    { no: 5, code: tdpisOS === 'RHEL' ? 'LIC-RHEL' : 'LIC-FREE', name: 'Lisensi OS', note: tdpisOS === 'RHEL' ? 'RedHat Enterprise Linux (RHEL)' : 'Community Linux (Gratis)', qty: hostOsPacks, unit: 'Pack/VM', rate: hostOsUnit, sub: hostOsSub },
+                    { no: 5, code: hostOS === 'RHEL' ? 'LIC-RHEL' : 'LIC-FREE', name: 'Lisensi OS', note: hostOS === 'RHEL' ? 'RedHat Enterprise Linux (RHEL)' : 'Community Linux (Gratis)', qty: hostOsPacks, unit: 'Pack/VM', rate: hostOsUnit, sub: hostOsSub },
                     { no: 6, code: 'MAN-CST', name: 'Man Cost (Engineer & Ops)', note: 'Locked untuk 8 VM Total', qty: hostSpec.totalVMs, unit: 'VM', rate: MASTER_RATES.manCostMonthly, sub: hostManSub },
-                    { no: 7, code: tdpisBackupMode === 'COLD' ? 'BCK-CLD' : 'BCK-WRM', name: 'Storage Backup', note: tdpisBackupMode === 'WARM' ? 'Backup Warm Storage' : tdpisBackupMode === 'COLD' ? 'Backup Cold Storage' : 'Tanpa Backup', qty: tdpisBackupMode === 'NONE' ? 0 : hostSpec.storageGB, unit: 'GB', rate: tdpisBackupRate, sub: hostBackupSub },
-                    { no: 8, code: tdpisNetPkg, name: 'Paket Jaringan (Tiap VM)', note: tdpisNetPkg === 'NET-PUB' ? 'Paket Public Single IP' : 'Paket Internal / VLAN Only', qty: hostSpec.totalVMs, unit: 'Paket', rate: tdpisNetRate, sub: hostNetSub },
+                    { no: 7, code: hostBackupMode === 'COLD' ? 'BCK-CLD' : 'BCK-WRM', name: 'Storage Backup', note: hostBackupMode === 'WARM' ? 'Backup Warm Storage' : hostBackupMode === 'COLD' ? 'Backup Cold Storage' : 'Tanpa Backup', qty: hostBackupMode === 'NONE' ? 0 : hostSpec.storageGB, unit: 'GB', rate: hostBackupRate, sub: hostBackupSub },
+                    { no: 8, code: hostNetPkg, name: 'Paket Jaringan (Tiap VM)', note: hostNetPkg === 'NET-PUB' ? 'Paket Public Single IP' : 'Paket Internal / VLAN Only', qty: hostSpec.totalVMs, unit: 'Paket', rate: hostNetRate, sub: hostNetSub },
                   ].map((r) => (
                     <tr key={r.no}>
                       <td>{r.no}</td>
@@ -1072,7 +1072,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {tdpisVMRows.map((row, idx) => (
+                  {hostVMRows.map((row, idx) => (
                     <tr key={row.id}>
                       <td>{idx + 1}</td>
                       <td style={{ fontWeight: 700 }}>{row.label}</td>

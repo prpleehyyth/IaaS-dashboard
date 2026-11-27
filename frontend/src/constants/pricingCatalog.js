@@ -1,5 +1,5 @@
 /**
- * DAFTAR HARGA SATUAN SEWA SERVER (MASTER RATE CARD) & SKEMA TIER TDPIS
+ * DAFTAR HARGA SATUAN SEWA SERVER (MASTER RATE CARD) & SKEMA TIER
  * Acuan Tarif Bulanan & Per Jam (730 Jam/Bulan) — Harga Netto (Bebas Pajak)
  */
 
@@ -214,47 +214,50 @@ export const SERVICES_LICENSE_CATALOG = [
   },
 ];
 
-// Preset Skema & Tier Aktif (Master Rate Card + Paket Jaringan + Tier TDPIS)
+// 3 Klasifikasi Tier Utama: Kecil, Besar, dan Full Custom (Master Rate Card)
 export const TIER_DEFINITIONS = {
-  MASTER_RATE: {
-    key: 'MASTER_RATE',
-    name: 'Master Rate — Internal / VLAN',
-    badge: 'Netto • NET-VLAN',
-    desc: 'Tarif satuan resmi Master Rate Card (730 Jam/Bln, Netto Bebas Pajak) dengan Paket Internal / VLAN Only.',
-    color: '#1e3a8a',
-    bg: '#eff6ff',
-    border: '#bfdbfe',
+  TIER_KECIL: {
+    key: 'TIER_KECIL',
+    name: 'Tier Kecil',
+    badge: '2 Core • 4 GB • 260 GB',
+    desc: 'Paket VM Kecil (2 vCPU, 4 GB RAM, 260 GB Storage) untuk aplikasi ringan, web service, & utility.',
+    color: '#0284c7',
+    bg: '#f0f9ff',
+    border: '#bae6fd',
     networkPackage: 'NET-VLAN',
+    spec: { cpu: 2, ram: 4, disk: 260 },
     rates: {
       ...MASTER_RATES,
       bandwidthMonthly: MASTER_RATES.netVlanMonthly, // Rp 100.000
       networkHourly: 0,
     },
   },
-  MASTER_PUBLIC: {
-    key: 'MASTER_PUBLIC',
-    name: 'Master Rate — Public Single IP',
-    badge: 'Netto • NET-PUB',
-    desc: 'Tarif satuan resmi Master Rate Card (730 Jam/Bln, Netto Bebas Pajak) dengan 1 Dedicated IPv4 Publik.',
-    color: '#0284c7',
-    bg: '#f0f9ff',
-    border: '#bae6fd',
-    networkPackage: 'NET-PUB',
-    rates: {
-      ...MASTER_RATES,
-      bandwidthMonthly: MASTER_RATES.netPubMonthly, // Rp 150.000
-      networkHourly: 0,
-    },
-  },
-  TIER_TDPIS: {
-    key: 'TIER_TDPIS',
-    name: 'Tier TDPIS (Enterprise Host / VM)',
-    badge: 'Skema Khusus TDPIS',
-    desc: 'Skema penawaran khusus Host Fisik (52C/392G/2.290G) vs 8 VM (6 VM Besar 8C/64G/700G + 2 VM Kecil 2C/4G/260G).',
+  TIER_BESAR: {
+    key: 'TIER_BESAR',
+    name: 'Tier Besar',
+    badge: '8 Core • 64 GB • 700 GB',
+    desc: 'Paket VM Besar (8 vCPU, 64 GB RAM, 700 GB Storage) untuk database produksi, ERP, & beban tinggi.',
     color: '#b45309',
     bg: '#fffbeb',
     border: '#fde68a',
     networkPackage: 'NET-VLAN',
+    spec: { cpu: 8, ram: 64, disk: 700 },
+    rates: {
+      ...MASTER_RATES,
+      bandwidthMonthly: MASTER_RATES.netVlanMonthly, // Rp 100.000
+      networkHourly: 0,
+    },
+  },
+  MASTER_RATE: {
+    key: 'MASTER_RATE',
+    name: 'Full Custom',
+    badge: 'Master Rate Card',
+    desc: 'Konfigurasi bebas vCPU, RAM, Storage & Paket Jaringan (NET-VLAN / NET-PUB) sesuai Master Rate Card.',
+    color: '#1e3a8a',
+    bg: '#eff6ff',
+    border: '#bfdbfe',
+    networkPackage: 'NET-VLAN',
+    spec: { cpu: 4, ram: 8, disk: 250 },
     rates: {
       ...MASTER_RATES,
       bandwidthMonthly: MASTER_RATES.netVlanMonthly, // Rp 100.000
@@ -284,8 +287,8 @@ export const RAB_CUSTOM_DEFAULTS = {
   networkPkg: 'NET-VLAN', // 'NET-VLAN' | 'NET-PUB'
 };
 
-// Default Skenario Kalkulator Penawaran Khusus — Tier TDPIS (sesuai Spreadsheet)
-export const TDPIS_DEFAULT_SCENARIO = {
+// Default Skenario Kalkulator Penawaran Khusus — Host Fisik vs Alokasi VM
+export const HOST_VS_VM_SCENARIO = {
   host: {
     cpu: 52,
     ramGB: 392,
@@ -295,7 +298,7 @@ export const TDPIS_DEFAULT_SCENARIO = {
   vmTypes: [
     {
       id: 'vm-large',
-      label: 'VM Tipe 1 (Besar)',
+      label: 'Tier Besar (VM Tipe 1)',
       units: 6,
       cpu: 8,
       ramGB: 64,
@@ -303,7 +306,7 @@ export const TDPIS_DEFAULT_SCENARIO = {
     },
     {
       id: 'vm-small',
-      label: 'VM Tipe 2 (Kecil)',
+      label: 'Tier Kecil (VM Tipe 2)',
       units: 2,
       cpu: 2,
       ramGB: 4,
