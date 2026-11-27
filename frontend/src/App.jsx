@@ -122,6 +122,22 @@ export default function App() {
       setLoading(false);
     }
 
+    // Auto-logout immediately when JWT session expires (15-minute timeout)
+    const handleAuthExpired = () => {
+      setUser(null);
+      setActiveTab('overview');
+      setSelectedVMId(null);
+      setSelectedClusterId(null);
+      setIsCreateModalOpen(false);
+      setEditingVM(null);
+      setConsoleVM(null);
+      setRebuildVM(null);
+      setResourceVM(null);
+      setBackupModalVM(null);
+      showToast('Sesi Anda telah berakhir (timeout 15 menit). Silakan login kembali.', 'error');
+    };
+    window.addEventListener('auth:expired', handleAuthExpired);
+
     // Auto-refresh metrics every 15 seconds
     const interval = setInterval(() => {
       if (api.isAuthenticated()) {
@@ -129,7 +145,10 @@ export default function App() {
       }
     }, 15000);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('auth:expired', handleAuthExpired);
+    };
   }, [loadData]);
 
   // Auth Handlers

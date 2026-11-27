@@ -47,8 +47,8 @@ func (s *AuthService) Authenticate(ctx context.Context, username, password strin
 		return nil, errors.New("invalid credentials")
 	}
 
-	// Generate JWT Token (valid for 24 hours)
-	expirationTime := time.Now().Add(24 * time.Hour)
+	// Generate JWT Token (valid for 15 minutes)
+	expirationTime := time.Now().Add(15 * time.Minute)
 	claims := &models.TokenClaims{
 		UserID:   user.ID,
 		TenantID: user.TenantID,
