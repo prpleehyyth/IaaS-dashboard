@@ -502,12 +502,31 @@ func (p *ProxmoxDriver) CreateVM(ctx context.Context, cluster *models.Cluster, n
 
 	log.Printf("[Proxmox] Successfully created VM %d ('%s') on node %s: %s", vmid, cleanName, nodeName, string(bodyBytes))
 
-	ip := fmt.Sprintf("192.168.1.%d", 100+(vmid%150))
-	if req.VLANTag != nil && *req.VLANTag > 0 {
-		ip = fmt.Sprintf("10.%d.1.%d", *req.VLANTag, 10+(vmid%200))
-	}
+	// Do NOT fabricate a fake IP address; real IP is assigned inside the guest OS (DHCP/static).
+	ip := ""
+
+	// Read real MAC address assigned by Proxmox from /nodes/{node}/qemu/{vmid}/config if not manually provided
 	if mac == "" {
-		mac = fmt.Sprintf("BC:24:11:%02x:%02x:%02x", (vmid>>8)&0xFF, vmid&0xFF, time.Now().UnixNano()&0xFF)
+		cfgURL := fmt.Sprintf("/nodes/%s/qemu/%d/config", nodeName, vmid)
+		if cfgResp, cfgErr := p.doRequest(ctx, http.MethodGet, cfgURL, nil); cfgErr == nil {
+			var cfgData struct {
+				Data struct {
+					Net0 string `json:"net0"`
+				} `json:"data"`
+			}
+			if json.NewDecoder(cfgResp.Body).Decode(&cfgData) == nil && cfgData.Data.Net0 != "" {
+				for _, part := range strings.Split(cfgData.Data.Net0, ",") {
+					if eqIdx := strings.Index(part, "="); eqIdx > 0 {
+						val := strings.TrimSpace(part[eqIdx+1:])
+						if len(val) == 17 && strings.Count(val, ":") == 5 {
+							mac = strings.ToUpper(val)
+							break
+						}
+					}
+				}
+			}
+			cfgResp.Body.Close()
+		}
 	}
 
 	return vmid, ip, mac, nil

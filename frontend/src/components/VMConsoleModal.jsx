@@ -215,20 +215,19 @@ const processTerminalStream = (prev, data) => {
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    // 2. Strip non-printable control characters that render as glyph boxes in browsers
-    const sanitized = escaped.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
-
-    // 3. Replace authorized ANSI color escape sequences with safe styled span tags
-    let clean = sanitized
+    // 2. Replace authorized ANSI color escape sequences BEFORE stripping control characters (0x1b is inside 0x0e-0x1f)
+    const colored = escaped
       .replace(/\x1b\[1;32m/g, '<span style="color:#34d399;font-weight:bold;">')
       .replace(/\x1b\[1;34m/g, '<span style="color:#38bdf8;font-weight:bold;">')
-      .replace(/\x1b\[1;36m/g, '<span style="color:#0ea5e9;font-weight:bold;">')
+      .replace(/\x1b\[1;36m/g, '<span style="color:#22d3ee;font-weight:bold;">')
       .replace(/\x1b\[1;33m/g, '<span style="color:#fbbf24;font-weight:bold;">')
       .replace(/\x1b\[1;31m/g, '<span style="color:#fb7185;font-weight:bold;">')
       .replace(/\x1b\[0m/g, '</span>')
       .replace(/\x1b\[2J\x1b\[H/g, '')
       .replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
-    return clean;
+
+    // 3. Strip remaining non-printable control characters that render as glyph boxes
+    return colored.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
   };
 
   return (
