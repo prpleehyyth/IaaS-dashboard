@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 	"time"
 
 	"iaas-dashboard/internal/database"
@@ -18,9 +19,11 @@ import (
 )
 
 type VMService struct {
-	db            *sqlx.DB
-	redis         *database.RedisClient
-	driverFactory *drivers.DriverFactory
+	db             *sqlx.DB
+	redis          *database.RedisClient
+	driverFactory  *drivers.DriverFactory
+	statusSyncMu   sync.Mutex
+	lastStatusSync time.Time
 }
 
 func NewVMService(db *sqlx.DB, redis *database.RedisClient, driverFactory *drivers.DriverFactory) *VMService {
@@ -206,8 +209,99 @@ func resolveBackupConfig(hypervisorType models.HypervisorType, mode string, requ
 	return cleanMode, provider, quotaGB, cleanSched
 }
 
+// SyncLiveVMStatuses reconciles virtual_machines.status in PostgreSQL against real-time hypervisor state
+// (e.g., when a VM is shut down from inside the guest OS or started/stopped directly in Proxmox VE).
+func (s *VMService) SyncLiveVMStatuses(ctx context.Context, force bool) {
+	s.statusSyncMu.Lock()
+	if !force && time.Since(s.lastStatusSync) < 3*time.Second {
+		s.statusSyncMu.Unlock()
+		return
+	}
+	s.lastStatusSync = time.Now()
+	s.statusSyncMu.Unlock()
+
+	syncCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+
+	var clusters []models.Cluster
+	err := s.db.SelectContext(syncCtx, &clusters, `
+		SELECT id, name, type, datacenter, endpoint,
+		       COALESCE(auth_user, '') as auth_user,
+		       COALESCE(auth_secret, '') as auth_secret,
+		       insecure_ssl,
+		       COALESCE(version, '') as version,
+		       status, total_cpu_cores, total_ram_gb, total_storage_tb,
+		       COALESCE(description, '') as description,
+		       created_at
+		FROM clusters
+	`)
+	if err != nil || len(clusters) == 0 {
+		return
+	}
+
+	type dbVMRow struct {
+		ID        uuid.UUID       `db:"id"`
+		ClusterID string          `db:"cluster_id"`
+		VMID      int             `db:"vmid"`
+		Name      string          `db:"name"`
+		Status    models.VMStatus `db:"status"`
+	}
+
+	var dbVMs []dbVMRow
+	if err := s.db.SelectContext(syncCtx, &dbVMs, `SELECT id, cluster_id, COALESCE(vmid, 0) as vmid, name, status FROM virtual_machines`); err != nil || len(dbVMs) == 0 {
+		return
+	}
+
+	vmsByCluster := make(map[string][]dbVMRow)
+	for _, row := range dbVMs {
+		vmsByCluster[row.ClusterID] = append(vmsByCluster[row.ClusterID], row)
+	}
+
+	for i := range clusters {
+		cl := &clusters[i]
+		rows := vmsByCluster[cl.ID]
+		if len(rows) == 0 {
+			continue
+		}
+
+		driver := s.driverFactory.GetDriverForCluster(cl)
+		liveVMs, discErr := driver.DiscoverVMs(syncCtx, cl)
+		if discErr != nil || len(liveVMs) == 0 {
+			continue
+		}
+
+		liveByVMID := make(map[int]models.VirtualMachine, len(liveVMs))
+		liveByName := make(map[string]models.VirtualMachine, len(liveVMs))
+		for _, lv := range liveVMs {
+			if lv.VMID > 0 {
+				liveByVMID[lv.VMID] = lv
+			}
+			liveByName[strings.ToLower(strings.TrimSpace(lv.Name))] = lv
+		}
+
+		for _, row := range rows {
+			var live models.VirtualMachine
+			var found bool
+			if row.VMID > 0 {
+				live, found = liveByVMID[row.VMID]
+			}
+			if !found {
+				live, found = liveByName[strings.ToLower(strings.TrimSpace(row.Name))]
+			}
+			if !found {
+				continue
+			}
+
+			if (live.Status == models.VMStatusRunning || live.Status == models.VMStatusStopped) && row.Status != live.Status {
+				_, _ = s.db.ExecContext(syncCtx, `UPDATE virtual_machines SET status = $1, updated_at = NOW() WHERE id = $2`, live.Status, row.ID)
+			}
+		}
+	}
+}
+
 func (s *VMService) ListVMs(ctx context.Context, tenantID, userID uuid.UUID, role models.UserRole) ([]models.VirtualMachine, error) {
 	s.EnsureBackupSchema(ctx)
+	s.SyncLiveVMStatuses(ctx, false)
 	var unindexedCount int
 	_ = s.db.GetContext(ctx, &unindexedCount, `SELECT COUNT(*) FROM virtual_machines v WHERE NOT EXISTS (SELECT 1 FROM vm_backups b WHERE b.vm_id = v.id)`)
 	if unindexedCount > 0 {
@@ -1361,7 +1455,14 @@ func (s *VMService) GetVMTelemetry(ctx context.Context, vmID, userID, tenantID u
 	}
 
 	driver := s.driverFactory.GetDriverForCluster(cluster)
-	return driver.GetVMTelemetry(ctx, cluster, &node, vm.VMID, vm)
+	tel, err := driver.GetVMTelemetry(ctx, cluster, &node, vm.VMID, vm)
+	if err == nil && tel != nil {
+		liveStatus := models.VMStatus(strings.ToUpper(strings.TrimSpace(tel.Status)))
+		if (liveStatus == models.VMStatusRunning || liveStatus == models.VMStatusStopped) && liveStatus != vm.Status {
+			_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET status = $1, updated_at = NOW() WHERE id = $2`, liveStatus, vm.ID)
+		}
+	}
+	return tel, err
 }
 
 func (s *VMService) ListFleetTelemetry(ctx context.Context, tenantID, userID uuid.UUID, role models.UserRole) ([]models.VMTelemetry, error) {
@@ -1380,6 +1481,10 @@ func (s *VMService) ListFleetTelemetry(ctx context.Context, tenantID, userID uui
 		driver := s.driverFactory.GetDriverForCluster(cluster)
 		tel, err := driver.GetVMTelemetry(ctx, cluster, &node, vm.VMID, &vm)
 		if err == nil && tel != nil {
+			liveStatus := models.VMStatus(strings.ToUpper(strings.TrimSpace(tel.Status)))
+			if (liveStatus == models.VMStatusRunning || liveStatus == models.VMStatusStopped) && liveStatus != vm.Status {
+				_, _ = s.db.ExecContext(ctx, `UPDATE virtual_machines SET status = $1, updated_at = NOW() WHERE id = $2`, liveStatus, vm.ID)
+			}
 			telemetryList = append(telemetryList, *tel)
 		}
 	}

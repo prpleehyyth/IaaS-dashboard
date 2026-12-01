@@ -61,8 +61,9 @@ func main() {
 	// Rate limiter for authentication (max 10 login attempts per minute per IP)
 	loginLimiter := middleware.NewLoginRateLimiter(10, 1*time.Minute)
 
-	// 5. Background Workers (Metering & Automated Warm/Cold Backup Scheduler)
+	// 5. Background Workers (Metering, Real-Time Hypervisor Status Sync & Auto-Backup Scheduler)
 	go startMeteringWorker(db)
+	go startLiveVMStatusSyncWorker(vmService)
 	go startAutoBackupWorker(vmService)
 
 	// 6. Router Setup
@@ -210,6 +211,22 @@ func startMeteringWorker(db database.DBOrTx) {
 		if err != nil {
 			log.Printf("Metering worker note: %v", err)
 		}
+		cancel()
+	}
+}
+
+func startLiveVMStatusSyncWorker(vmService *services.VMService) {
+	time.Sleep(1 * time.Second)
+	initCtx, initCancel := context.WithTimeout(context.Background(), 6*time.Second)
+	vmService.SyncLiveVMStatuses(initCtx, true)
+	initCancel()
+
+	ticker := time.NewTicker(10 * time.Second)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		vmService.SyncLiveVMStatuses(ctx, true)
 		cancel()
 	}
 }

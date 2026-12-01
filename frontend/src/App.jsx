@@ -66,10 +66,11 @@ export default function App() {
 
     try {
       const isAdmin = api.isAdmin();
-      const [sumData, clusterData, vmData] = await Promise.all([
+      // Fetch VMs first so backend reconciles live hypervisor power states before summary counts are read
+      const vmData = await api.getVMs();
+      const [sumData, clusterData] = await Promise.all([
         api.getDashboardSummary(),
         isAdmin ? api.getClusters() : Promise.resolve([]),
-        api.getVMs(),
       ]);
 
       setSummary(sumData);
