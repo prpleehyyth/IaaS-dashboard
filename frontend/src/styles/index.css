@@ -781,26 +781,50 @@ tr:last-child td {
 
 /* ================================================================ TERMINAL */
 .console-modal-overlay {
-  /* Disable backdrop blur behind live 60fps NoVNC canvas to prevent GPU re-blur stutter */
-  background: rgba(2, 6, 23, 0.8);
+  /* Disable backdrop blur behind live NoVNC canvas to prevent GPU re-blur stutter */
+  background: rgba(2, 6, 23, 0.82);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
+.console-modal-overlay.is-fullscreen {
+  padding: 0;
+}
+
 .console-modal-content {
-  max-width: 980px;
-  width: 100%;
-  height: min(680px, 90vh);
+  max-width: 1040px;
+  width: 94vw;
+  height: min(720px, 92vh);
+  max-height: 92vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   animation: none;
 }
 
+.console-modal-content.fullscreen {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  border-radius: 0;
+  border: none;
+  margin: 0;
+}
+
 .vnc-canvas-host {
-  isolation: isolate;
-  contain: strict;
-  transform: translateZ(0);
-  will-change: contents;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: #020617;
+}
+
+.vnc-canvas-host > div {
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .vnc-canvas-host canvas {

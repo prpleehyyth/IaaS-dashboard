@@ -75,7 +75,7 @@ function VMConsoleModal({ vm, onClose }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [scaleViewport, setScaleViewport] = useState(true);
-  const [fastLanMode, setFastLanMode] = useState(true);
+  const [fastMode, setFastMode] = useState(false); // false = Standar Proxmox (Q6/C2), true = Ultra Cepat (Q3/C6)
 
   // Web Shell state
   const [session, setSession] = useState(null);
@@ -125,9 +125,9 @@ function VMConsoleModal({ vm, onClose }) {
         rfb.clipViewport = false;
         rfb.showDotCursor = false;
         rfb.background = '#020617';
-        // LAN-tuned defaults: compressionLevel=0 avoids QEMU zlib CPU bottleneck for maximum FPS
-        rfb.qualityLevel = fastLanMode ? 6 : 4;
-        rfb.compressionLevel = fastLanMode ? 0 : 2;
+        // Match Proxmox native Tight+JPEG balance by default (Q6/C2), or Ultra Cepat (Q3/C6) for heavy desktop animation
+        rfb.qualityLevel = fastMode ? 3 : 6;
+        rfb.compressionLevel = fastMode ? 6 : 2;
 
         activeRfb = rfb;
         rfbRef.current = rfb;
@@ -263,6 +263,21 @@ function VMConsoleModal({ vm, onClose }) {
     };
   }, [vm, activeTab]);
 
+  // Force NoVNC to recalculate viewport scale cleanly whenever Fullscreen toggles
+  useEffect(() => {
+    if (activeTab !== 'novnc') return undefined;
+    const raf = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    const timer = setTimeout(() => {
+      window.dispatchEvent(new Event('resize'));
+    }, 120);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [isFullscreen, scaleViewport, activeTab]);
+
   // Focus terminal whenever connected
   useEffect(() => {
     if (activeTab === 'terminal' && connectionStatus === 'CONNECTED' && terminalRef.current) {
@@ -337,12 +352,12 @@ function VMConsoleModal({ vm, onClose }) {
     });
   };
 
-  const toggleFastLanMode = () => {
-    setFastLanMode((prev) => {
+  const toggleFastMode = () => {
+    setFastMode((prev) => {
       const next = !prev;
       if (rfbRef.current) {
-        rfbRef.current.compressionLevel = next ? 0 : 2;
-        rfbRef.current.qualityLevel = next ? 6 : 4;
+        rfbRef.current.qualityLevel = next ? 3 : 6;
+        rfbRef.current.compressionLevel = next ? 6 : 2;
       }
       return next;
     });
@@ -381,14 +396,9 @@ function VMConsoleModal({ vm, onClose }) {
   const activeStatus = activeTab === 'novnc' ? vncStatus : connectionStatus;
 
   return (
-    <div className="modal-overlay console-modal-overlay">
+    <div className={`modal-overlay console-modal-overlay ${isFullscreen ? 'is-fullscreen' : ''}`}>
       <div
         className={`modal-content console-modal-content ${isFullscreen ? 'fullscreen' : ''}`}
-        style={
-          isFullscreen
-            ? { maxWidth: '100vw', width: '100vw', height: '100vh', borderRadius: 0 }
-            : { maxWidth: '1040px', width: '94vw' }
-        }
       >
         {/* Terminal / Console Header */}
         <div className="terminal-header" style={{ padding: '10px 16px' }}>
@@ -613,18 +623,18 @@ function VMConsoleModal({ vm, onClose }) {
 
             <button
               type="button"
-              onClick={toggleFastLanMode}
+              onClick={toggleFastMode}
               className="btn btn-secondary btn-sm"
               style={{
                 fontSize: '0.72rem',
                 padding: '3px 9px',
-                background: fastLanMode ? 'rgba(16, 185, 129, 0.16)' : 'rgba(148, 163, 184, 0.14)',
-                borderColor: fastLanMode ? 'rgba(16, 185, 129, 0.35)' : 'rgba(148, 163, 184, 0.3)',
-                color: fastLanMode ? '#6ee7b7' : '#e2e8f0',
+                background: fastMode ? 'rgba(16, 185, 129, 0.18)' : 'rgba(148, 163, 184, 0.14)',
+                borderColor: fastMode ? 'rgba(16, 185, 129, 0.4)' : 'rgba(148, 163, 184, 0.3)',
+                color: fastMode ? '#6ee7b7' : '#e2e8f0',
               }}
-              title="Mode LAN Cepat mematikan kompresi berat untuk FPS maksimal"
+              title="Beralih antara kualitas Standar Proxmox (Q6/C2) dan Ultra Cepat (Q3/C6) untuk desktop grafis"
             >
-              {fastLanMode ? 'Mode: LAN Cepat' : 'Mode: Hemat Bandwidth'}
+              {fastMode ? 'Mode: Ultra Cepat' : 'Mode: Standar Proxmox'}
             </button>
 
             <button
@@ -683,8 +693,9 @@ function VMConsoleModal({ vm, onClose }) {
         <div
           style={{
             position: 'relative',
-            flex: 1,
-            minHeight: isFullscreen ? 'calc(100vh - 96px)' : '520px',
+            flex: '1 1 0%',
+            minHeight: 0,
+            minWidth: 0,
             display: 'flex',
             flexDirection: 'column',
             background: '#020617',
@@ -795,19 +806,11 @@ function VMConsoleModal({ vm, onClose }) {
 
           {/* Mode 1: Embedded NoVNC Graphical Canvas */}
           {activeTab === 'novnc' && isProxmox && (
-            <div style={{ position: 'relative', flex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#020617' }}>
+            <div style={{ position: 'relative', flex: '1 1 0%', minHeight: 0, minWidth: 0, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#020617', overflow: 'hidden' }}>
               <div
                 ref={vncContainerRef}
                 className="vnc-canvas-host"
                 style={{
-                  flex: 1,
-                  width: '100%',
-                  height: '100%',
-                  minHeight: isFullscreen ? 'calc(100vh - 96px)' : '520px',
-                  background: '#020617',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
                   overflow: scaleViewport ? 'hidden' : 'auto',
                 }}
               />
@@ -903,7 +906,7 @@ function VMConsoleModal({ vm, onClose }) {
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               title="Klik di sini untuk mulai mengetik ke konsol VM"
-              style={{ flex: 1, minHeight: isFullscreen ? 'calc(100vh - 96px)' : '520px' }}
+              style={{ flex: '1 1 0%', minHeight: 0 }}
             >
               <span dangerouslySetInnerHTML={{ __html: renderAnsi(terminalOutput) }} />
               {connectionStatus === 'CONNECTED' && <span className="terminal-cursor" />}

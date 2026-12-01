@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Navbar from './components/Navbar';
 import DashboardOverview from './components/DashboardOverview';
 import ClusterTopology from './components/ClusterTopology';
@@ -37,6 +37,9 @@ export default function App() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingVM, setEditingVM] = useState(null);
   const [consoleVM, setConsoleVM] = useState(null);
+  const consoleOpenRef = useRef(false);
+  consoleOpenRef.current = Boolean(consoleVM);
+  const handleCloseConsole = useCallback(() => setConsoleVM(null), []);
   const [rebuildVM, setRebuildVM] = useState(null);
   const [resourceVM, setResourceVM] = useState(null);
   const [backupModalVM, setBackupModalVM] = useState(null);
@@ -138,9 +141,9 @@ export default function App() {
     };
     window.addEventListener('auth:expired', handleAuthExpired);
 
-    // Auto-refresh metrics every 15 seconds
+    // Auto-refresh metrics every 15 seconds (pause while live VNC console is open to prevent jitter)
     const interval = setInterval(() => {
-      if (api.isAuthenticated()) {
+      if (api.isAuthenticated() && !consoleOpenRef.current) {
         loadData();
       }
     }, 15000);
@@ -522,7 +525,7 @@ export default function App() {
       {consoleVM && (
         <VMConsoleModal 
           vm={consoleVM}
-          onClose={() => setConsoleVM(null)}
+          onClose={handleCloseConsole}
         />
       )}
 
