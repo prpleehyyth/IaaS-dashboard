@@ -13,16 +13,24 @@ import {
   X
 } from 'lucide-react';
 
-export default function Navbar({ activeTab, setActiveTab, user, onSwitchRole, onLogout }) {
+export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onSwitchRole, onLogout }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isAdmin = (user?.role || '').toUpperCase() === 'ADMIN';
+
+  const displayName = user?.full_name || user?.username || 'User';
+  const initials = displayName
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('') || 'U';
 
   const sections = [
     {
       label: 'Operasional',
       items: [
         { id: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
-        { id: 'vms', label: 'Virtual Machines', icon: HardDrive },
+        { id: 'vms', label: 'Virtual Machines', icon: HardDrive, badge: typeof counts.vms === 'number' ? counts.vms : undefined },
         { id: 'backups', label: 'Backup & Restore', icon: Database },
       ]
     },
@@ -31,7 +39,7 @@ export default function Navbar({ activeTab, setActiveTab, user, onSwitchRole, on
           {
             label: 'Infrastruktur & Akses',
             items: [
-              { id: 'clusters', label: 'Cluster & Host', icon: Server },
+              { id: 'clusters', label: 'Cluster & Host', icon: Server, badge: typeof counts.clusters === 'number' ? counts.clusters : undefined },
               { id: 'users', label: 'Pengguna & ACL', icon: Users },
             ]
           },
@@ -70,7 +78,7 @@ export default function Navbar({ activeTab, setActiveTab, user, onSwitchRole, on
             <div key={sec.label}>
               <div className="sidebar-section-label">{sec.label}</div>
               <div className="sidebar-group">
-                {sec.items.map(({ id, label, icon: Icon }) => (
+                {sec.items.map(({ id, label, icon: Icon, badge }) => (
                   <button
                     key={id}
                     type="button"
@@ -79,6 +87,9 @@ export default function Navbar({ activeTab, setActiveTab, user, onSwitchRole, on
                   >
                     <Icon size={15} />
                     <span>{label}</span>
+                    {badge !== undefined && (
+                      <span className="sidebar-link-badge">{badge}</span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -88,9 +99,17 @@ export default function Navbar({ activeTab, setActiveTab, user, onSwitchRole, on
 
         <div className="sidebar-footer">
           <div className="sidebar-user-row">
-            <span className="sidebar-user-name" title={user?.full_name || user?.username}>
-              {user?.full_name || user?.username}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
+              <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
+              <div style={{ minWidth: 0 }}>
+                <div className="sidebar-user-name" title={displayName}>
+                  {displayName}
+                </div>
+                <div style={{ fontSize: '0.66rem', color: '#64748b', fontFamily: 'var(--font-mono)' }}>
+                  @{user?.username}
+                </div>
+              </div>
+            </div>
             <span className="sidebar-user-role">{user?.role}</span>
           </div>
           <div className="sidebar-footer-actions">

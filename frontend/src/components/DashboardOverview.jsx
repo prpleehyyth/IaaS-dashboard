@@ -8,7 +8,13 @@ import {
   RefreshCw,
   ChevronLeft,
   ChevronRight,
-  Download
+  Download,
+  Server,
+  Cpu,
+  HardDrive,
+  Activity,
+  Monitor,
+  Layers
 } from 'lucide-react';
 import { api } from '../api/client';
 
@@ -23,7 +29,9 @@ export default function DashboardOverview({
   onOpenResourceModal,
   onOpenRebuildModal,
   onOpenBackupModal,
+  onOpenConsole,
   onNavigateVM,
+  onNavigateCluster,
   onNavigateTab
 }) {
   const isAdmin = (user?.role || '').toUpperCase() === 'ADMIN';
@@ -141,7 +149,25 @@ export default function DashboardOverview({
   };
 
   if (!summary) {
-    return <div style={{ padding: '32px 0', color: 'var(--text-muted)' }}>Memuat data infrastruktur...</div>;
+    return (
+      <div>
+        <div className="page-header">
+          <div>
+            <div className="skeleton-block" style={{ width: '240px', height: '28px', marginBottom: '8px' }} />
+            <div className="skeleton-block" style={{ width: '380px', height: '16px' }} />
+          </div>
+        </div>
+        <div className="stat-grid">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="stat-card" style={{ gap: '10px' }}>
+              <div className="skeleton-block" style={{ width: '60%', height: '14px' }} />
+              <div className="skeleton-block" style={{ width: '45%', height: '28px' }} />
+              <div className="skeleton-block" style={{ width: '100%', height: '6px' }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   const {
@@ -210,16 +236,22 @@ export default function DashboardOverview({
         {isAdmin ? (
           <>
             <div className="stat-card">
-              <div className="stat-lbl">Cluster Terhubung</div>
+              <div className="stat-card-top">
+                <div className="stat-lbl">Cluster Terhubung</div>
+                <span className="stat-card-icon blue"><Server size={15} /></span>
+              </div>
               <div className="stat-val">{total_clusters}</div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                 {vmwareCount} vSphere • {proxmoxCount} Proxmox
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-lbl">Host Fisik</div>
+              <div className="stat-card-top">
+                <div className="stat-lbl">Host Fisik</div>
+                <span className="stat-card-icon indigo"><Layers size={15} /></span>
+              </div>
               <div className="stat-val">{total_nodes}</div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                 Node aktif dalam pool
               </div>
             </div>
@@ -227,16 +259,22 @@ export default function DashboardOverview({
         ) : (
           <>
             <div className="stat-card">
-              <div className="stat-lbl">VM Ditugaskan</div>
+              <div className="stat-card-top">
+                <div className="stat-lbl">VM Ditugaskan</div>
+                <span className="stat-card-icon blue"><Server size={15} /></span>
+              </div>
               <div className="stat-val">{vms.length}</div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                 Akses operator aktif
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-lbl">Instance Aktif</div>
-              <div className="stat-val" style={{ color: '#15803d' }}>{running_vms}</div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+              <div className="stat-card-top">
+                <div className="stat-lbl">Instance Aktif</div>
+                <span className="stat-card-icon emerald"><Activity size={15} /></span>
+              </div>
+              <div className="stat-val" style={{ color: '#047857' }}>{running_vms}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                 {stopped_vms} dalam status mati
               </div>
             </div>
@@ -244,54 +282,87 @@ export default function DashboardOverview({
         )}
 
         <div className="stat-card">
-          <div className="stat-lbl">Total Instance VM</div>
+          <div className="stat-card-top">
+            <div className="stat-lbl">Total Instance VM</div>
+            <span className="stat-card-icon emerald"><Monitor size={15} /></span>
+          </div>
           <div className="stat-val">{isAdmin ? total_vms : vms.length}</div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            <span style={{ color: '#15803d', fontWeight: 600 }}>{running_vms} running</span> / {stopped_vms} stopped
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <span style={{ color: '#047857', fontWeight: 700 }}>{running_vms} running</span> / {stopped_vms} stopped
           </div>
         </div>
 
         <div className="stat-card">
-          <div className="stat-lbl">Alokasi vCPU</div>
-          <div className="stat-val">
-            {allocated_cpu}
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 400 }}>
-              {isAdmin ? ` / ${total_cpu_cores}` : ' core'}
-            </span>
+          <div className="stat-card-top">
+            <div className="stat-lbl">Alokasi vCPU</div>
+            <span className="stat-card-icon blue"><Cpu size={15} /></span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+            <div className="stat-val">
+              {allocated_cpu}
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 500 }}>
+                {isAdmin ? ` / ${total_cpu_cores}` : ' core'}
+              </span>
+            </div>
+            {isAdmin && (
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, fontFamily: 'var(--font-mono)', color: cpuPct > 80 ? '#dc2626' : '#1e3a8a' }}>
+                {cpuPct}%
+              </span>
+            )}
           </div>
           {isAdmin && (
-            <div style={{ width: '100%', height: '4px', background: '#e5e7eb', borderRadius: '2px', marginTop: '4px' }}>
-              <div style={{ width: `${Math.min(cpuPct, 100)}%`, height: '100%', background: '#1e3a8a', borderRadius: '2px' }} />
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${Math.min(cpuPct, 100)}%`, background: cpuPct > 80 ? '#dc2626' : '#1e3a8a' }} />
             </div>
           )}
         </div>
 
         <div className="stat-card">
-          <div className="stat-lbl">Alokasi Memori</div>
-          <div className="stat-val">
-            {allocated_ram_gb}
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 400 }}>
-              {isAdmin ? ` / ${total_ram_gb} GB` : ' GB'}
-            </span>
+          <div className="stat-card-top">
+            <div className="stat-lbl">Alokasi Memori</div>
+            <span className="stat-card-icon cyan"><Activity size={15} /></span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+            <div className="stat-val">
+              {allocated_ram_gb}
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 500 }}>
+                {isAdmin ? ` / ${total_ram_gb} GB` : ' GB'}
+              </span>
+            </div>
+            {isAdmin && (
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, fontFamily: 'var(--font-mono)', color: ramPct > 85 ? '#dc2626' : '#0369a1' }}>
+                {ramPct}%
+              </span>
+            )}
           </div>
           {isAdmin && (
-            <div style={{ width: '100%', height: '4px', background: '#e5e7eb', borderRadius: '2px', marginTop: '4px' }}>
-              <div style={{ width: `${Math.min(ramPct, 100)}%`, height: '100%', background: '#0369a1', borderRadius: '2px' }} />
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${Math.min(ramPct, 100)}%`, background: ramPct > 85 ? '#dc2626' : '#0284c7' }} />
             </div>
           )}
         </div>
 
         <div className="stat-card">
-          <div className="stat-lbl">Alokasi Disk</div>
-          <div className="stat-val">
-            {allocated_disk_gb}
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 400 }}>
-              {isAdmin ? ` / ${Math.round(storageTotalGB)} GB` : ' GB'}
-            </span>
+          <div className="stat-card-top">
+            <div className="stat-lbl">Alokasi Disk</div>
+            <span className="stat-card-icon slate"><HardDrive size={15} /></span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+            <div className="stat-val">
+              {allocated_disk_gb}
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 500 }}>
+                {isAdmin ? ` / ${Math.round(storageTotalGB)} GB` : ' GB'}
+              </span>
+            </div>
+            {isAdmin && (
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, fontFamily: 'var(--font-mono)', color: diskPct > 85 ? '#dc2626' : '#334155' }}>
+                {diskPct}%
+              </span>
+            )}
           </div>
           {isAdmin && (
-            <div style={{ width: '100%', height: '4px', background: '#e5e7eb', borderRadius: '2px', marginTop: '4px' }}>
-              <div style={{ width: `${Math.min(diskPct, 100)}%`, height: '100%', background: '#334155', borderRadius: '2px' }} />
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${Math.min(diskPct, 100)}%`, background: diskPct > 85 ? '#dc2626' : '#475569' }} />
             </div>
           )}
         </div>
@@ -322,7 +393,15 @@ export default function DashboardOverview({
                   const isVMware = cluster.type === 'VMWARE';
                   return (
                     <tr key={cluster.id}>
-                      <td style={{ fontWeight: 600 }}>{cluster.name}</td>
+                      <td>
+                        <span
+                          className="vm-link-title"
+                          onClick={() => (onNavigateCluster ? onNavigateCluster(cluster.id) : onNavigateTab('clusters'))}
+                        >
+                          {cluster.name}
+                          <ArrowUpRight size={12} color="#64748b" />
+                        </span>
+                      </td>
                       <td>
                         <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
                           {cluster.type}
@@ -337,7 +416,7 @@ export default function DashboardOverview({
                         {cluster.total_cpu_cores} Core / {cluster.total_ram_gb} GB RAM
                       </td>
                       <td>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 600, color: '#15803d' }}>
+                        <span className="status-pill online">
                           <span className="status-dot online" />
                           {cluster.status}
                         </span>
@@ -404,11 +483,7 @@ export default function DashboardOverview({
                       <td>
                         <div
                           onClick={() => onNavigateVM && onNavigateVM(vm.id)}
-                          style={{
-                            fontWeight: 600,
-                            color: '#1e3a8a',
-                            cursor: onNavigateVM ? 'pointer' : 'default'
-                          }}
+                          className="vm-link-title"
                         >
                           {vm.name}
                         </div>
@@ -421,19 +496,11 @@ export default function DashboardOverview({
                           {vm.hypervisor_type}
                         </span>
                       </td>
-                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
-                        {vm.ip_address || '-'}
+                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: vm.ip_address ? 'var(--text-main)' : 'var(--text-dim)' }}>
+                        {vm.ip_address || 'Belum diatur'}
                       </td>
                       <td>
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          fontFamily: 'var(--font-mono)',
-                          color: isRunning ? '#15803d' : '#6b7280'
-                        }}>
+                        <span className={`status-pill ${isRunning ? 'running' : 'stopped'}`}>
                           <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} />
                           {vm.status}
                         </span>
@@ -516,6 +583,17 @@ export default function DashboardOverview({
                             >
                               <Play size={11} color="#15803d" />
                               <span>Start</span>
+                            </button>
+                          )}
+                          {isRunning && onOpenConsole && (
+                            <button
+                              type="button"
+                              className="btn btn-console btn-sm"
+                              title="Buka Layar Konsol VM (NoVNC)"
+                              onClick={() => onOpenConsole(vm)}
+                            >
+                              <Monitor size={12} />
+                              <span>Konsol</span>
                             </button>
                           )}
                           <button

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { RefreshCw, CheckCircle2, AlertCircle, X, ChevronRight } from 'lucide-react';
 import Navbar from './components/Navbar';
 import DashboardOverview from './components/DashboardOverview';
 import ClusterTopology from './components/ClusterTopology';
@@ -32,6 +33,8 @@ export default function App() {
   const [users, setUsers] = useState([]);
   const [fleetTelemetry, setFleetTelemetry] = useState({});
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   // Modal state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -46,11 +49,13 @@ export default function App() {
 
   // Notification Toast
   const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3500);
-  };
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
+  }, []);
 
   // Fetch all initial data
   const loadData = useCallback(async () => {
@@ -110,13 +115,35 @@ export default function App() {
       } catch (telErr) {
         console.warn("Fleet telemetry background fetch error:", telErr);
       }
+      setLastSyncedAt(new Date());
     } catch (err) {
       console.error("Failed to load cloud state:", err);
       showToast(err.message, 'error');
     } finally {
       setLoading(false);
+      setIsRefreshing(false);
     }
-  }, []);
+  }, [showToast]);
+
+  const handleManualRefresh = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    await loadData();
+  };
+
+  // Close standard modals on Escape key (skip when NoVNC console is active so Esc goes to VM)
+  useEffect(() => {
+    const handleEsc = (e) => {
+      if (e.key !== 'Escape' || consoleOpenRef.current) return;
+      if (isCreateModalOpen) setIsCreateModalOpen(false);
+      else if (editingVM) setEditingVM(null);
+      else if (rebuildVM) setRebuildVM(null);
+      else if (resourceVM) setResourceVM(null);
+      else if (backupModalVM) setBackupModalVM(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isCreateModalOpen, editingVM, rebuildVM, resourceVM, backupModalVM]);
 
   useEffect(() => {
     if (api.isAuthenticated()) {
@@ -304,24 +331,28 @@ export default function App() {
     <div className="app-shell">
       {/* Toast Notification */}
       {toast && (
-        <div style={{
-          position: 'fixed',
-          bottom: '20px',
-          right: '20px',
-          zIndex: 1000,
-          background: toast.type === 'error' ? '#991b1b' : '#0f172a',
-          border: toast.type === 'error' ? '1px solid #7f1d1d' : '1px solid #1e293b',
-          color: '#f8fafc',
-          padding: '10px 16px',
-          borderRadius: '4px',
-          boxShadow: '0 6px 18px rgba(15, 23, 42, 0.25)',
-          fontSize: '0.82rem',
-          fontWeight: 500,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}>
-          <span>{toast.message}</span>
+        <div className={`toast-banner ${toast.type === 'error' ? 'error' : 'success'}`} role="status">
+          {toast.type === 'error' ? (
+            <AlertCircle size={16} color="#fca5a5" style={{ flexShrink: 0 }} />
+          ) : (
+            <CheckCircle2 size={16} color="#34d399" style={{ flexShrink: 0 }} />
+          )}
+          <span style={{ flex: 1, lineHeight: 1.4 }}>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Tutup notifikasi"
+            style={{
+              border: 'none',
+              background: 'transparent',
+              color: 'rgba(248, 250, 252, 0.72)',
+              cursor: 'pointer',
+              padding: '2px',
+              display: 'inline-flex',
+            }}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 
@@ -334,6 +365,7 @@ export default function App() {
           setActiveTab(tab);
         }} 
         user={user}
+        counts={{ vms: vms.length, clusters: clusters.length }}
         onSwitchRole={handleSwitchRole}
         onLogout={handleLogout}
       />
@@ -342,18 +374,65 @@ export default function App() {
       <div className="workspace-column">
         <header className="topbar">
           <div className="topbar-breadcrumb">
-            <span>PT PAL Private Cloud</span>
-            <span>/</span>
-            <strong>
-              {selectedVMId
-                ? 'Detail Instance VM'
-                : selectedClusterId
-                ? 'Detail Cluster'
-                : (tabLabels[activeTab] || 'Konsol')}
-            </strong>
+            <button
+              type="button"
+              className="topbar-breadcrumb-btn"
+              onClick={() => {
+                setSelectedVMId(null);
+                setSelectedClusterId(null);
+                setActiveTab('overview');
+              }}
+            >
+              PT PAL Private Cloud
+            </button>
+            <ChevronRight size={14} color="#94a3b8" />
+            {(selectedVMId || selectedClusterId) ? (
+              <>
+                <button
+                  type="button"
+                  className="topbar-breadcrumb-btn"
+                  onClick={() => {
+                    setSelectedVMId(null);
+                    setSelectedClusterId(null);
+                  }}
+                >
+                  {selectedVMId ? 'Virtual Machines' : 'Cluster & Host'}
+                </button>
+                <ChevronRight size={14} color="#94a3b8" />
+                <strong>{selectedVMId ? 'Detail Instance VM' : 'Detail Cluster'}</strong>
+              </>
+            ) : (
+              <strong>{tabLabels[activeTab] || 'Konsol'}</strong>
+            )}
           </div>
           <div className="topbar-right">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <button
+              type="button"
+              className="topbar-refresh-btn"
+              onClick={handleManualRefresh}
+              disabled={isRefreshing}
+              title="Muat ulang data real-time dari hypervisor"
+            >
+              <RefreshCw size={12} className={isRefreshing ? 'spin' : ''} />
+              <span>{isRefreshing ? 'Menyinkronkan...' : 'Refresh'}</span>
+            </button>
+
+            {lastSyncedAt && (
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.72rem',
+                  color: '#64748b',
+                }}
+                title="Terakhir diperbarui"
+              >
+                {lastSyncedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              </span>
+            )}
+
+            <span style={{ color: '#e2e8f0' }}>|</span>
+
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 500 }}>
               <span className={`status-dot ${(vms.length > 0 || clusters.length > 0) ? 'online' : 'stopped'}`} />
               <span>
                 {user?.role === 'ADMIN'
@@ -361,9 +440,9 @@ export default function App() {
                   : `${vms.length} VM Ditugaskan`}
               </span>
             </span>
-            <span style={{ color: '#d1d5db' }}>|</span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: '#374151' }}>
-              {user?.username} ({user?.role})
+
+            <span className={`role-pill ${user?.role === 'ADMIN' ? 'admin' : 'operator'}`}>
+              {user?.username}
             </span>
           </div>
         </header>
@@ -419,7 +498,12 @@ export default function App() {
                 onOpenResourceModal={(vm) => setResourceVM(vm)}
                 onOpenRebuildModal={(vm) => setRebuildVM(vm)}
                 onOpenBackupModal={(vm) => setBackupModalVM(vm)}
+                onOpenConsole={(vm) => setConsoleVM(vm)}
                 onNavigateVM={(vid) => setSelectedVMId(vid)}
+                onNavigateCluster={(cid) => {
+                  setSelectedClusterId(cid);
+                  setActiveTab('clusters');
+                }}
                 onNavigateTab={(tab) => {
                   setSelectedVMId(null);
                   setSelectedClusterId(null);
