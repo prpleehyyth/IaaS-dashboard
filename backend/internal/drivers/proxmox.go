@@ -17,6 +17,7 @@ import (
 	"iaas-dashboard/internal/models"
 
 	"github.com/google/uuid"
+	"github.com/gorilla/websocket"
 )
 
 type ProxmoxDriver struct {
@@ -24,6 +25,7 @@ type ProxmoxDriver struct {
 	endpoint    string
 	tokenID     string
 	tokenSecret string
+	insecureSSL bool
 }
 
 func NewProxmoxDriver(endpoint, tokenID, tokenSecret string, insecureSSL bool) *ProxmoxDriver {
@@ -41,6 +43,7 @@ func NewProxmoxDriver(endpoint, tokenID, tokenSecret string, insecureSSL bool) *
 		endpoint:    endpoint,
 		tokenID:     strings.TrimSpace(tokenID),
 		tokenSecret: strings.TrimSpace(tokenSecret),
+		insecureSSL: insecureSSL,
 	}
 }
 
@@ -1051,6 +1054,104 @@ func (p *ProxmoxDriver) GetConsoleTicket(ctx context.Context, cluster *models.Cl
 		WebSocketURL: fmt.Sprintf("/api/v1/vms/%d/console/ws?ticket=%s", vmid, ticket),
 		NoVNCURL:     novncURL,
 	}, nil
+}
+
+// CreateVNCProxy requests an authentic Proxmox VNC WebSocket ticket server-to-server using PVEAPIToken.
+func (p *ProxmoxDriver) CreateVNCProxy(ctx context.Context, nodeName string, vmid int) (string, string, string, string, error) {
+	resolvedNode := sanitizePVEIdentifier(nodeName, "pve")
+	guestType := "qemu"
+
+	// Auto-detect exact node and guest type (qemu/lxc) from Proxmox cluster resources
+	if respRes, errRes := p.doRequest(ctx, http.MethodGet, "/cluster/resources?type=vm", nil); errRes == nil {
+		var pveVMs struct {
+			Data []struct {
+				VMID int    `json:"vmid"`
+				Node string `json:"node"`
+				Type string `json:"type"`
+			} `json:"data"`
+		}
+		if json.NewDecoder(respRes.Body).Decode(&pveVMs) == nil {
+			for _, item := range pveVMs.Data {
+				if item.VMID == vmid {
+					if item.Node != "" {
+						resolvedNode = sanitizePVEIdentifier(item.Node, resolvedNode)
+					}
+					if item.Type == "lxc" || item.Type == "qemu" {
+						guestType = item.Type
+					}
+					break
+				}
+			}
+		}
+		respRes.Body.Close()
+	}
+
+	formData := url.Values{}
+	formData.Set("websocket", "1")
+	proxyPath := fmt.Sprintf("/nodes/%s/%s/%d/vncproxy", resolvedNode, guestType, vmid)
+	resp, err := p.doRequestWithContentType(ctx, http.MethodPost, proxyPath, strings.NewReader(formData.Encode()), "application/x-www-form-urlencoded")
+	if err != nil {
+		return "", "", resolvedNode, guestType, fmt.Errorf("gagal menghubungi Proxmox vncproxy: %w", err)
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", "", resolvedNode, guestType, fmt.Errorf("Proxmox vncproxy menolak permintaan (HTTP %d): %s", resp.StatusCode, strings.TrimSpace(string(bodyBytes)))
+	}
+
+	var vncResp struct {
+		Data struct {
+			Port   json.RawMessage `json:"port"`
+			Ticket string          `json:"ticket"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(bodyBytes, &vncResp); err != nil {
+		return "", "", resolvedNode, guestType, fmt.Errorf("gagal membaca respons vncproxy: %w", err)
+	}
+
+	portStr := strings.Trim(strings.TrimSpace(string(vncResp.Data.Port)), "\"")
+	if portStr == "" || vncResp.Data.Ticket == "" {
+		return "", "", resolvedNode, guestType, fmt.Errorf("Proxmox tidak mengembalikan port/ticket VNC yang valid")
+	}
+
+	return portStr, vncResp.Data.Ticket, resolvedNode, guestType, nil
+}
+
+// DialVNCWebSocket opens a server-to-server authenticated WebSocket connection to Proxmox vncwebsocket.
+func (p *ProxmoxDriver) DialVNCWebSocket(ctx context.Context, nodeName, guestType string, vmid int, port, vncTicket string) (*websocket.Conn, *http.Response, error) {
+	wsBase := p.endpoint
+	if strings.HasPrefix(wsBase, "https://") {
+		wsBase = "wss://" + strings.TrimPrefix(wsBase, "https://")
+	} else if strings.HasPrefix(wsBase, "http://") {
+		wsBase = "ws://" + strings.TrimPrefix(wsBase, "http://")
+	}
+	if guestType != "lxc" {
+		guestType = "qemu"
+	}
+	cleanNode := sanitizePVEIdentifier(nodeName, "pve")
+
+	wsURL := fmt.Sprintf("%s/api2/json/nodes/%s/%s/%d/vncwebsocket?port=%s&vncticket=%s",
+		strings.TrimRight(wsBase, "/"),
+		cleanNode,
+		guestType,
+		vmid,
+		url.QueryEscape(port),
+		url.QueryEscape(vncTicket),
+	)
+
+	headers := http.Header{}
+	if p.tokenID != "" && p.tokenSecret != "" {
+		headers.Set("Authorization", fmt.Sprintf("PVEAPIToken=%s=%s", p.tokenID, p.tokenSecret))
+	}
+
+	dialer := websocket.Dialer{
+		TLSClientConfig:  &tls.Config{InsecureSkipVerify: p.insecureSSL},
+		HandshakeTimeout: 10 * time.Second,
+		Subprotocols:     []string{"binary"},
+	}
+
+	return dialer.DialContext(ctx, wsURL, headers)
 }
 
 func (p *ProxmoxDriver) ListISOs(ctx context.Context, cluster *models.Cluster, node *models.Node) ([]models.ISOImageInfo, error) {

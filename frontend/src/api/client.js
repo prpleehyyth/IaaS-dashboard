@@ -257,6 +257,12 @@ class ApiClient {
     return this.requestConsoleSession(id);
   }
 
+  async createVncProxyTicket(id) {
+    return this.request(`/vms/${id}/console/vnc-ticket`, {
+      method: 'POST',
+    });
+  }
+
   getConsoleWsUrl(tokenOrUrl, vmId) {
     if (typeof tokenOrUrl === 'string') {
       if (tokenOrUrl.startsWith('ws://') || tokenOrUrl.startsWith('wss://')) {

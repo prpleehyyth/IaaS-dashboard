@@ -93,6 +93,7 @@ func main() {
 
 	r.POST("/api/v1/auth/login", loginLimiter.Middleware(), authHandler.Login)
 	r.GET("/api/v1/vms/:id/console/ws", consoleHandler.HandleConsoleWebSocket)
+	r.GET("/api/v1/vms/:id/console/vnc", consoleHandler.HandleVNCWebSocket)
 
 	// Authenticated Routes
 	api := r.Group("/api/v1")
@@ -121,6 +122,7 @@ func main() {
 		api.DELETE("/vms/:id/backups/:backupId", vmHandler.DeleteVMBackup)        // Admin-Only: Delete Backup Snapshot
 		api.POST("/vms/:id/rebuild", vmHandler.RebuildVM)                           // OS Reinstallation (Rebuild)
 		api.POST("/vms/:id/console", consoleHandler.RequestConsoleSession)
+		api.POST("/vms/:id/console/vnc-ticket", consoleHandler.RequestVNCProxyTicket)
 		api.GET("/audit-logs", vmHandler.GetAuditLogs)
 
 		// Admin-Only Routes

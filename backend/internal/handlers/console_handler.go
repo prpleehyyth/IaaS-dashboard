@@ -18,40 +18,47 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool {
-		origin := strings.TrimSpace(r.Header.Get("Origin"))
-		if origin == "" {
-			return true // Non-browser clients
-		}
-		parsedOrigin, err := url.Parse(origin)
-		if err != nil || (parsedOrigin.Scheme != "http" && parsedOrigin.Scheme != "https") {
-			log.Printf("[Security] Rejected malformed WebSocket Origin: %s", origin)
-			return false
-		}
-		originHost := strings.ToLower(parsedOrigin.Hostname())
-		reqHost := strings.ToLower(r.Host)
-		if h, _, err := net.SplitHostPort(reqHost); err == nil {
-			reqHost = h
-		}
-
-		if originHost == reqHost ||
-			originHost == "localhost" ||
-			originHost == "127.0.0.1" ||
-			originHost == "::1" ||
-			originHost == "pal.co.id" ||
-			strings.HasSuffix(originHost, ".pal.co.id") {
-			return true
-		}
-
-		// Also allow RFC1918 private LAN origins when accessed over internal network
-		if ip := net.ParseIP(originHost); ip != nil && ip.IsPrivate() {
-			return true
-		}
-
-		log.Printf("[Security] Rejected cross-origin WebSocket connection from: %s (Host: %s)", origin, r.Host)
+func checkWebSocketOrigin(r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		return true // Non-browser clients
+	}
+	parsedOrigin, err := url.Parse(origin)
+	if err != nil || (parsedOrigin.Scheme != "http" && parsedOrigin.Scheme != "https") {
+		log.Printf("[Security] Rejected malformed WebSocket Origin: %s", origin)
 		return false
-	},
+	}
+	originHost := strings.ToLower(parsedOrigin.Hostname())
+	reqHost := strings.ToLower(r.Host)
+	if h, _, err := net.SplitHostPort(reqHost); err == nil {
+		reqHost = h
+	}
+
+	if originHost == reqHost ||
+		originHost == "localhost" ||
+		originHost == "127.0.0.1" ||
+		originHost == "::1" ||
+		originHost == "pal.co.id" ||
+		strings.HasSuffix(originHost, ".pal.co.id") {
+		return true
+	}
+
+	// Also allow RFC1918 private LAN origins when accessed over internal network
+	if ip := net.ParseIP(originHost); ip != nil && ip.IsPrivate() {
+		return true
+	}
+
+	log.Printf("[Security] Rejected cross-origin WebSocket connection from: %s (Host: %s)", origin, r.Host)
+	return false
+}
+
+var upgrader = websocket.Upgrader{
+	CheckOrigin: checkWebSocketOrigin,
+}
+
+var vncUpgrader = websocket.Upgrader{
+	CheckOrigin:  checkWebSocketOrigin,
+	Subprotocols: []string{"binary"},
 }
 
 type ConsoleHandler struct {
@@ -89,6 +96,108 @@ func (h *ConsoleHandler) RequestConsoleSession(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, session)
+}
+
+func (h *ConsoleHandler) RequestVNCProxyTicket(c *gin.Context) {
+	idStr := c.Param("id")
+	vmID, err := uuid.Parse(idStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid VM UUID format"})
+		return
+	}
+
+	userID := middleware.GetUserID(c)
+	tenantID := middleware.GetTenantID(c)
+	role := middleware.GetUserRole(c)
+
+	session, err := h.consoleService.RequestVNCProxySession(c.Request.Context(), vmID, userID, tenantID, role)
+	if err != nil {
+		status := http.StatusBadRequest
+		if strings.Contains(strings.ToLower(err.Error()), "access denied") {
+			status = http.StatusForbidden
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, session)
+}
+
+func (h *ConsoleHandler) HandleVNCWebSocket(c *gin.Context) {
+	if !checkWebSocketOrigin(c.Request) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Origin not allowed"})
+		return
+	}
+
+	idStr := c.Param("id")
+	vmID, err := uuid.Parse(idStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid VM UUID format"})
+		return
+	}
+
+	ticket := strings.TrimSpace(c.Query("ticket"))
+	if ticket == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: VNC session ticket is required"})
+		return
+	}
+
+	upstreamConn, err := h.consoleService.DialVNCUpstream(c.Request.Context(), vmID, ticket)
+	if err != nil {
+		log.Printf("[VNC Proxy] Upstream dial failed for VM %s: %v", vmID, err)
+		status := http.StatusBadGateway
+		errLower := strings.ToLower(err.Error())
+		if strings.Contains(errLower, "kedaluwarsa") || strings.Contains(errLower, "tidak valid") || strings.Contains(errLower, "tidak cocok") {
+			status = http.StatusUnauthorized
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
+		return
+	}
+	defer upstreamConn.Close()
+
+	clientConn, err := vncUpgrader.Upgrade(c.Writer, c.Request, nil)
+	if err != nil {
+		log.Printf("[VNC Proxy] Failed to upgrade client WebSocket for VM %s: %v", vmID, err)
+		return
+	}
+	defer clientConn.Close()
+
+	errCh := make(chan error, 2)
+
+	// Proxmox upstream -> Browser client
+	go func() {
+		for {
+			msgType, data, readErr := upstreamConn.ReadMessage()
+			if readErr != nil {
+				errCh <- readErr
+				return
+			}
+			if writeErr := clientConn.WriteMessage(msgType, data); writeErr != nil {
+				errCh <- writeErr
+				return
+			}
+		}
+	}()
+
+	// Browser client -> Proxmox upstream
+	go func() {
+		for {
+			msgType, data, readErr := clientConn.ReadMessage()
+			if readErr != nil {
+				errCh <- readErr
+				return
+			}
+			if writeErr := upstreamConn.WriteMessage(msgType, data); writeErr != nil {
+				errCh <- writeErr
+				return
+			}
+		}
+	}()
+
+	// Wait for either side to close/fail, then close both connections so both goroutines exit cleanly
+	<-errCh
+	_ = clientConn.Close()
+	_ = upstreamConn.Close()
 }
 
 func (h *ConsoleHandler) HandleConsoleWebSocket(c *gin.Context) {
