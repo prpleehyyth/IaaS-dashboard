@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -57,8 +58,11 @@ var upgrader = websocket.Upgrader{
 }
 
 var vncUpgrader = websocket.Upgrader{
-	CheckOrigin:  checkWebSocketOrigin,
-	Subprotocols: []string{"binary"},
+	CheckOrigin:       checkWebSocketOrigin,
+	Subprotocols:      []string{"binary"},
+	ReadBufferSize:    131072,
+	WriteBufferSize:   131072,
+	EnableCompression: false,
 }
 
 type ConsoleHandler struct {
@@ -162,42 +166,50 @@ func (h *ConsoleHandler) HandleVNCWebSocket(c *gin.Context) {
 	}
 	defer clientConn.Close()
 
+	// Disable Nagle's algorithm on raw TCP sockets when exposed for lowest VNC input/frame latency
+	if tc, ok := clientConn.UnderlyingConn().(*net.TCPConn); ok {
+		_ = tc.SetNoDelay(true)
+	}
+	if tc, ok := upstreamConn.UnderlyingConn().(*net.TCPConn); ok {
+		_ = tc.SetNoDelay(true)
+	}
+
 	errCh := make(chan error, 2)
 
-	// Proxmox upstream -> Browser client
+	// Stream frames bidirectionally with reusable 128KB buffers (zero per-frame heap allocation)
 	go func() {
-		for {
-			msgType, data, readErr := upstreamConn.ReadMessage()
-			if readErr != nil {
-				errCh <- readErr
-				return
-			}
-			if writeErr := clientConn.WriteMessage(msgType, data); writeErr != nil {
-				errCh <- writeErr
-				return
-			}
-		}
+		errCh <- pipeWebSocketFrames(clientConn, upstreamConn)
 	}()
 
-	// Browser client -> Proxmox upstream
 	go func() {
-		for {
-			msgType, data, readErr := clientConn.ReadMessage()
-			if readErr != nil {
-				errCh <- readErr
-				return
-			}
-			if writeErr := upstreamConn.WriteMessage(msgType, data); writeErr != nil {
-				errCh <- writeErr
-				return
-			}
-		}
+		errCh <- pipeWebSocketFrames(upstreamConn, clientConn)
 	}()
 
 	// Wait for either side to close/fail, then close both connections so both goroutines exit cleanly
 	<-errCh
 	_ = clientConn.Close()
 	_ = upstreamConn.Close()
+}
+
+func pipeWebSocketFrames(dst, src *websocket.Conn) error {
+	buf := make([]byte, 128*1024)
+	for {
+		msgType, reader, err := src.NextReader()
+		if err != nil {
+			return err
+		}
+		writer, err := dst.NextWriter(msgType)
+		if err != nil {
+			return err
+		}
+		if _, err := io.CopyBuffer(writer, reader, buf); err != nil {
+			_ = writer.Close()
+			return err
+		}
+		if err := writer.Close(); err != nil {
+			return err
+		}
+	}
 }
 
 func (h *ConsoleHandler) HandleConsoleWebSocket(c *gin.Context) {

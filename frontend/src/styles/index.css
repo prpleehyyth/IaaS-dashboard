@@ -780,12 +780,31 @@ tr:last-child td {
 }
 
 /* ================================================================ TERMINAL */
+.console-modal-overlay {
+  /* Disable backdrop blur behind live 60fps NoVNC canvas to prevent GPU re-blur stutter */
+  background: rgba(2, 6, 23, 0.8);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .console-modal-content {
   max-width: 980px;
   width: 100%;
-  height: min(640px, 86vh);
+  height: min(680px, 90vh);
   display: flex;
   flex-direction: column;
+  animation: none;
+}
+
+.vnc-canvas-host {
+  isolation: isolate;
+  contain: strict;
+  transform: translateZ(0);
+  will-change: contents;
+}
+
+.vnc-canvas-host canvas {
+  image-rendering: auto;
 }
 
 .terminal-window {

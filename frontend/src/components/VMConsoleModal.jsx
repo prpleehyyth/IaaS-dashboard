@@ -68,12 +68,14 @@ const processTerminalStream = (prev, data) => {
   return current;
 };
 
-export default function VMConsoleModal({ vm, onClose }) {
+function VMConsoleModal({ vm, onClose }) {
   const isProxmox = vm?.hypervisor_type === 'PROXMOX';
 
   const [activeTab, setActiveTab] = useState(isProxmox ? 'novnc' : 'terminal');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [scaleViewport, setScaleViewport] = useState(true);
+  const [fastLanMode, setFastLanMode] = useState(true);
 
   // Web Shell state
   const [session, setSession] = useState(null);
@@ -118,12 +120,14 @@ export default function VMConsoleModal({ vm, onClose }) {
           credentials: { password: resp.vnc_password || '' },
         });
 
-        rfb.scaleViewport = true;
+        rfb.scaleViewport = scaleViewport;
         rfb.resizeSession = false;
         rfb.clipViewport = false;
+        rfb.showDotCursor = false;
         rfb.background = '#020617';
-        rfb.qualityLevel = 6;
-        rfb.compressionLevel = 2;
+        // LAN-tuned defaults: compressionLevel=0 avoids QEMU zlib CPU bottleneck for maximum FPS
+        rfb.qualityLevel = fastLanMode ? 6 : 4;
+        rfb.compressionLevel = fastLanMode ? 0 : 2;
 
         activeRfb = rfb;
         rfbRef.current = rfb;
@@ -323,6 +327,27 @@ export default function VMConsoleModal({ vm, onClose }) {
     setVncReconnectKey((k) => k + 1);
   };
 
+  const toggleScaleViewport = () => {
+    setScaleViewport((prev) => {
+      const next = !prev;
+      if (rfbRef.current) {
+        rfbRef.current.scaleViewport = next;
+      }
+      return next;
+    });
+  };
+
+  const toggleFastLanMode = () => {
+    setFastLanMode((prev) => {
+      const next = !prev;
+      if (rfbRef.current) {
+        rfbRef.current.compressionLevel = next ? 0 : 2;
+        rfbRef.current.qualityLevel = next ? 6 : 4;
+      }
+      return next;
+    });
+  };
+
   const copyIP = () => {
     if (vm.ip_address) {
       navigator.clipboard.writeText(vm.ip_address);
@@ -356,7 +381,7 @@ export default function VMConsoleModal({ vm, onClose }) {
   const activeStatus = activeTab === 'novnc' ? vncStatus : connectionStatus;
 
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay console-modal-overlay">
       <div
         className={`modal-content console-modal-content ${isFullscreen ? 'fullscreen' : ''}`}
         style={
@@ -572,6 +597,38 @@ export default function VMConsoleModal({ vm, onClose }) {
 
             <button
               type="button"
+              onClick={toggleScaleViewport}
+              className="btn btn-secondary btn-sm"
+              style={{
+                fontSize: '0.72rem',
+                padding: '3px 9px',
+                background: scaleViewport ? 'rgba(56, 189, 248, 0.16)' : 'rgba(148, 163, 184, 0.14)',
+                borderColor: scaleViewport ? 'rgba(56, 189, 248, 0.35)' : 'rgba(148, 163, 184, 0.3)',
+                color: '#e2e8f0',
+              }}
+              title="Ubah skala layar antara Fit-to-Window dan 1:1 Native"
+            >
+              Skala: {scaleViewport ? 'Fit' : '1:1 Native'}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleFastLanMode}
+              className="btn btn-secondary btn-sm"
+              style={{
+                fontSize: '0.72rem',
+                padding: '3px 9px',
+                background: fastLanMode ? 'rgba(16, 185, 129, 0.16)' : 'rgba(148, 163, 184, 0.14)',
+                borderColor: fastLanMode ? 'rgba(16, 185, 129, 0.35)' : 'rgba(148, 163, 184, 0.3)',
+                color: fastLanMode ? '#6ee7b7' : '#e2e8f0',
+              }}
+              title="Mode LAN Cepat mematikan kompresi berat untuk FPS maksimal"
+            >
+              {fastLanMode ? 'Mode: LAN Cepat' : 'Mode: Hemat Bandwidth'}
+            </button>
+
+            <button
+              type="button"
               onClick={handleReconnectVNC}
               className="btn btn-secondary btn-sm"
               style={{
@@ -741,6 +798,7 @@ export default function VMConsoleModal({ vm, onClose }) {
             <div style={{ position: 'relative', flex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#020617' }}>
               <div
                 ref={vncContainerRef}
+                className="vnc-canvas-host"
                 style={{
                   flex: 1,
                   width: '100%',
@@ -750,6 +808,7 @@ export default function VMConsoleModal({ vm, onClose }) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  overflow: scaleViewport ? 'hidden' : 'auto',
                 }}
               />
 
@@ -855,3 +914,14 @@ export default function VMConsoleModal({ vm, onClose }) {
     </div>
   );
 }
+
+export default React.memo(
+  VMConsoleModal,
+  (prev, next) =>
+    prev.vm?.id === next.vm?.id &&
+    prev.vm?.name === next.vm?.name &&
+    prev.vm?.ip_address === next.vm?.ip_address &&
+    prev.vm?.status === next.vm?.status &&
+    prev.vm?.hypervisor_type === next.vm?.hypervisor_type &&
+    prev.onClose === next.onClose
+);

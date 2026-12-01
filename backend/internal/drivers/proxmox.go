@@ -1146,9 +1146,12 @@ func (p *ProxmoxDriver) DialVNCWebSocket(ctx context.Context, nodeName, guestTyp
 	}
 
 	dialer := websocket.Dialer{
-		TLSClientConfig:  &tls.Config{InsecureSkipVerify: p.insecureSSL},
-		HandshakeTimeout: 10 * time.Second,
-		Subprotocols:     []string{"binary"},
+		TLSClientConfig:   &tls.Config{InsecureSkipVerify: p.insecureSSL},
+		HandshakeTimeout:  10 * time.Second,
+		Subprotocols:      []string{"binary"},
+		ReadBufferSize:    131072,
+		WriteBufferSize:   131072,
+		EnableCompression: false,
 	}
 
 	return dialer.DialContext(ctx, wsURL, headers)
