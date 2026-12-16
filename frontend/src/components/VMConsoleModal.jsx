@@ -404,19 +404,32 @@ function VMConsoleModal({ vm, onClose }) {
         <div className="terminal-header" style={{ padding: '10px 16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
             <div className="traffic-lights">
-              <span className="traffic-dot red" onClick={onClose} style={{ cursor: 'pointer' }} title="Tutup"></span>
-              <span
+              <button
+                type="button"
+                className="traffic-dot red"
+                onClick={onClose}
+                title="Tutup"
+                aria-label="Tutup jendela konsol"
+              />
+              <button
+                type="button"
                 className="traffic-dot yellow"
                 onClick={() => (activeTab === 'terminal' ? sendQuickCommand('clear') : handleReconnectVNC())}
-                style={{ cursor: 'pointer' }}
                 title={activeTab === 'terminal' ? 'Bersihkan Layar' : 'Hubungkan Ulang VNC'}
-              ></span>
-              <span className="traffic-dot green" onClick={() => setIsFullscreen(!isFullscreen)} style={{ cursor: 'pointer' }} title="Toggle Layar Penuh"></span>
+                aria-label={activeTab === 'terminal' ? 'Bersihkan layar terminal' : 'Hubungkan ulang VNC'}
+              />
+              <button
+                type="button"
+                className="traffic-dot green"
+                onClick={() => setIsFullscreen(!isFullscreen)}
+                title="Toggle Layar Penuh"
+                aria-label="Alihkan layar penuh konsol"
+              />
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               {activeTab === 'novnc' ? <Monitor size={15} color="#38bdf8" /> : <Terminal size={15} color="#38bdf8" />}
-              <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#ffffff' }}>
+              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#ffffff' }}>
                 {vm.name}
               </span>
               <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
@@ -708,8 +721,7 @@ function VMConsoleModal({ vm, onClose }) {
               style={{
                 position: 'absolute',
                 inset: 0,
-                background: 'radial-gradient(ellipse at center, rgba(15, 23, 42, 0.96) 0%, rgba(2, 6, 23, 0.98) 100%)',
-                backdropFilter: 'blur(6px)',
+                background: 'rgba(11, 17, 32, 0.96)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -722,9 +734,9 @@ function VMConsoleModal({ vm, onClose }) {
               <div
                 style={{
                   position: 'relative',
-                  width: '68px',
-                  height: '68px',
-                  marginBottom: '18px',
+                  width: '56px',
+                  height: '56px',
+                  marginBottom: '16px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -735,28 +747,27 @@ function VMConsoleModal({ vm, onClose }) {
                     position: 'absolute',
                     inset: 0,
                     borderRadius: '50%',
-                    border: '2px solid rgba(56, 189, 248, 0.15)',
-                    borderTopColor: '#38bdf8',
-                    animation: 'spin 0.9s cubic-bezier(0.5, 0.1, 0.4, 0.9) infinite',
+                    border: '2px solid rgba(148, 163, 184, 0.25)',
+                    borderTopColor: '#93c5fd',
+                    animation: 'spin 0.9s linear infinite',
                   }}
                 />
                 <div
                   style={{
-                    width: '46px',
-                    height: '46px',
+                    width: '40px',
+                    height: '40px',
                     borderRadius: '50%',
-                    background: 'rgba(56, 189, 248, 0.12)',
+                    background: '#1e293b',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    boxShadow: '0 0 24px rgba(56, 189, 248, 0.35)',
                   }}
                 >
-                  {activeTab === 'novnc' ? <Monitor size={22} color="#38bdf8" /> : <Terminal size={22} color="#38bdf8" />}
+                  {activeTab === 'novnc' ? <Monitor size={20} color="#93c5fd" aria-hidden="true" /> : <Terminal size={20} color="#93c5fd" aria-hidden="true" />}
                 </div>
               </div>
 
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc', marginBottom: '6px', letterSpacing: '-0.01em' }}>
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#f8fafc', marginBottom: '6px', letterSpacing: '-0.01em' }}>
                 {activeTab === 'novnc' ? 'Menghubungkan ke Layar Grafis VM' : 'Menghubungkan ke Konsol VM'}
               </h3>
               <p style={{ color: '#94a3b8', fontSize: '0.84rem', marginBottom: '22px', textAlign: 'center', maxWidth: '440px', lineHeight: 1.5 }}>

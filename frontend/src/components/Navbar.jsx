@@ -62,10 +62,15 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
   return (
     <>
       {/* Desktop Left Sidebar */}
-      <aside className="sidebar">
+      <aside className="sidebar" aria-label="Menu navigasi konsol">
         <div className="sidebar-brand">
           <div className="sidebar-logo-box">
-            <img src="/pt-pal-logo.png" alt="PT PAL Indonesia" />
+            <img
+              src="/pt-pal-logo.png"
+              alt="PT PAL Indonesia"
+              width="100"
+              height="22"
+            />
           </div>
           <div>
             <div className="sidebar-brand-title">IaaS Console</div>
@@ -73,7 +78,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
           </div>
         </div>
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" aria-label="Navigasi utama">
           {sections.map((sec) => (
             <div key={sec.label}>
               <div className="sidebar-section-label">{sec.label}</div>
@@ -83,9 +88,10 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
                     key={id}
                     type="button"
                     className={`sidebar-link ${activeTab === id ? 'active' : ''}`}
+                    aria-current={activeTab === id ? 'page' : undefined}
                     onClick={() => handleSelectTab(id)}
                   >
-                    <Icon size={15} />
+                    <Icon size={15} aria-hidden="true" />
                     <span>{label}</span>
                     {badge !== undefined && (
                       <span className="sidebar-link-badge">{badge}</span>
@@ -105,7 +111,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
                 <div className="sidebar-user-name" title={displayName}>
                   {displayName}
                 </div>
-                <div style={{ fontSize: '0.66rem', color: '#64748b', fontFamily: 'var(--font-mono)' }}>
+                <div className="sidebar-user-handle">
                   @{user?.username}
                 </div>
               </div>
@@ -119,7 +125,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
               onClick={onSwitchRole}
               title={isAdmin ? 'Beralih ke akun Operator' : 'Beralih ke akun Admin'}
             >
-              <RefreshCw size={12} />
+              <RefreshCw size={12} aria-hidden="true" />
               <span>{isAdmin ? 'Operator' : 'Admin'}</span>
             </button>
             <button
@@ -128,7 +134,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
               onClick={onLogout}
               title="Keluar dari sesi"
             >
-              <LogOut size={12} />
+              <LogOut size={12} aria-hidden="true" />
               <span>Keluar</span>
             </button>
           </div>
@@ -137,36 +143,46 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
 
       {/* Mobile Header & Drawer */}
       <div className="mobile-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div className="sidebar-logo-box">
-            <img src="/pt-pal-logo.png" alt="PT PAL Indonesia" />
+            <img
+              src="/pt-pal-logo.png"
+              alt="PT PAL Indonesia"
+              width="91"
+              height="20"
+              style={{ height: '20px', width: 'auto' }}
+            />
           </div>
-          <span style={{ fontWeight: 600, fontSize: '0.88rem' }}>IaaS Console — PT PAL</span>
+          <span style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-main)' }}>
+            IaaS Console
+          </span>
         </div>
         <button
           type="button"
-          className="sidebar-util-btn"
-          style={{ flex: 'none', padding: '5px 8px' }}
+          className="sidebar-util-btn mobile-menu-btn"
+          aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+          aria-expanded={mobileMenuOpen}
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
         >
-          {mobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
+          {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
         </button>
       </div>
 
       {mobileMenuOpen && (
-        <div className="mobile-drawer">
+        <nav className="mobile-drawer" aria-label="Navigasi seluler">
           {sections.flatMap((s) => s.items).map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
               className={`sidebar-link ${activeTab === id ? 'active' : ''}`}
+              aria-current={activeTab === id ? 'page' : undefined}
               onClick={() => handleSelectTab(id)}
             >
-              <Icon size={15} />
+              <Icon size={15} aria-hidden="true" />
               <span>{label}</span>
             </button>
           ))}
-          <div style={{ display: 'flex', gap: '8px', paddingTop: '8px', borderTop: '1px solid #1e293b', marginTop: '4px' }}>
+          <div style={{ display: 'flex', gap: '8px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)', marginTop: '6px' }}>
             <button
               type="button"
               className="sidebar-util-btn"
@@ -175,7 +191,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
                 setMobileMenuOpen(false);
               }}
             >
-              <RefreshCw size={12} />
+              <RefreshCw size={12} aria-hidden="true" />
               <span>Ke {isAdmin ? 'Operator' : 'Admin'}</span>
             </button>
             <button
@@ -186,11 +202,11 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
                 setMobileMenuOpen(false);
               }}
             >
-              <LogOut size={12} />
+              <LogOut size={12} aria-hidden="true" />
               <span>Keluar</span>
             </button>
           </div>
-        </div>
+        </nav>
       )}
     </>
   );

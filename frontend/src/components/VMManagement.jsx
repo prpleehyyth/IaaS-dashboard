@@ -137,12 +137,15 @@ export default function VMManagement({
         }}
       >
         <div style={{ position: 'relative', flex: 1, minWidth: '240px', maxWidth: '380px' }}>
+          <label htmlFor="vm-search-input" className="sr-only">Cari virtual machine</label>
           <Search
             size={14}
-            color="#64748b"
+            color="#4b5563"
+            aria-hidden="true"
             style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
           />
           <input
+            id="vm-search-input"
             ref={searchInputRef}
             type="text"
             placeholder="Cari nama VM, IP, OS, atau VMID... (tekan /)"
@@ -163,22 +166,22 @@ export default function VMManagement({
                 transform: 'translateY(-50%)',
                 border: 'none',
                 background: 'transparent',
-                color: '#64748b',
-                cursor: 'pointer',
+                color: '#4b5563',
                 display: 'inline-flex',
                 padding: '2px'
               }}
             >
-              <X size={13} />
+              <X size={13} aria-hidden="true" />
             </button>
           )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <div className="filter-chip-group" role="tablist" aria-label="Filter status VM">
+          <div className="filter-chip-group" role="group" aria-label="Filter status VM">
             <button
               type="button"
               className={`filter-chip ${filterStatus === 'ALL' ? 'active' : ''}`}
+              aria-pressed={filterStatus === 'ALL'}
               onClick={() => setFilterStatus('ALL')}
             >
               <span>Semua</span>
@@ -187,18 +190,20 @@ export default function VMManagement({
             <button
               type="button"
               className={`filter-chip ${filterStatus === 'RUNNING' ? 'active' : ''}`}
+              aria-pressed={filterStatus === 'RUNNING'}
               onClick={() => setFilterStatus('RUNNING')}
             >
-              <span className="status-dot running" style={{ width: '6px', height: '6px' }} />
+              <span className="status-dot running" aria-hidden="true" />
               <span>Running</span>
               <span className="filter-chip-count">{runningCount}</span>
             </button>
             <button
               type="button"
               className={`filter-chip ${filterStatus === 'STOPPED' ? 'active' : ''}`}
+              aria-pressed={filterStatus === 'STOPPED'}
               onClick={() => setFilterStatus('STOPPED')}
             >
-              <span className="status-dot stopped" style={{ width: '6px', height: '6px' }} />
+              <span className="status-dot stopped" aria-hidden="true" />
               <span>Stopped</span>
               <span className="filter-chip-count">{stoppedCount}</span>
             </button>
@@ -206,6 +211,7 @@ export default function VMManagement({
 
           {isAdmin && clusters.length > 1 && (
             <select
+              aria-label="Filter cluster"
               className="form-select"
               style={{ width: 'auto', height: '34px', padding: '0 10px', fontSize: '0.8rem' }}
               value={filterCluster}
@@ -300,14 +306,15 @@ export default function VMManagement({
                 return (
                   <tr key={vm.id}>
                     <td>
-                      <div
+                      <button
+                        type="button"
                         onClick={() => onNavigateVM && onNavigateVM(vm.id)}
                         className="vm-link-title"
                       >
                         {vm.name}
-                      </div>
+                      </button>
                       <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '1px' }}>
-                        {vm.os_type} {vm.vmid > 0 ? `• #${vm.vmid}` : ''}
+                        {vm.os_type} {vm.vmid > 0 ? `#${vm.vmid}` : ''}
                       </div>
                     </td>
 
@@ -422,10 +429,11 @@ export default function VMManagement({
                           type="button"
                           className="btn btn-secondary btn-sm"
                           title="Reboot VM"
+                          aria-label={`Reboot VM ${vm.name}`}
                           disabled={!isRunning || isLoading}
                           onClick={() => handleAction(onRestartVM, vm)}
                         >
-                          <RotateCw size={12} className={isLoading ? 'spin' : ''} />
+                          <RotateCw size={12} className={isLoading ? 'spin' : ''} aria-hidden="true" />
                         </button>
 
                         <button
@@ -435,7 +443,7 @@ export default function VMManagement({
                           disabled={!isRunning}
                           onClick={() => onOpenConsole(vm)}
                         >
-                          <Monitor size={12} />
+                          <Monitor size={12} aria-hidden="true" />
                           <span>Konsol</span>
                         </button>
 
@@ -443,18 +451,20 @@ export default function VMManagement({
                           type="button"
                           className="btn btn-secondary btn-sm"
                           title="Metrik Resource"
+                          aria-label={`Metrik resource ${vm.name}`}
                           onClick={() => onOpenResourceModal && onOpenResourceModal(vm)}
                         >
-                          <Activity size={12} />
+                          <Activity size={12} aria-hidden="true" />
                         </button>
 
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
                           title="Rebuild OS"
+                          aria-label={`Rebuild OS ${vm.name}`}
                           onClick={() => onOpenRebuildModal && onOpenRebuildModal(vm)}
                         >
-                          <Disc size={12} />
+                          <Disc size={12} aria-hidden="true" />
                         </button>
 
                         {isAdmin && (
@@ -463,17 +473,19 @@ export default function VMManagement({
                               type="button"
                               className="btn btn-secondary btn-sm"
                               title="Ubah Spesifikasi VM"
+                              aria-label={`Ubah spesifikasi ${vm.name}`}
                               onClick={() => onOpenEditModal(vm)}
                             >
-                              <Edit3 size={12} />
+                              <Edit3 size={12} aria-hidden="true" />
                             </button>
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
                               title="Hapus VM"
+                              aria-label={`Hapus VM ${vm.name}`}
                               onClick={() => onDeleteVM(vm)}
                             >
-                              <Trash2 size={12} />
+                              <Trash2 size={12} aria-hidden="true" />
                             </button>
                           </>
                         )}

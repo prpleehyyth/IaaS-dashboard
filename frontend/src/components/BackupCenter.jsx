@@ -186,14 +186,14 @@ export default function BackupCenter({
         </div>
         <div className="stat-card">
           <div className="stat-lbl">Warm Backup (Live)</div>
-          <div className="stat-val" style={{ color: '#92400e' }}>{stats.warmCount}</div>
+          <div className="stat-val">{stats.warmCount}</div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
             Snapshot tanpa downtime
           </div>
         </div>
         <div className="stat-card">
           <div className="stat-lbl">Cold Backup (Archive)</div>
-          <div className="stat-val" style={{ color: '#075985' }}>{stats.coldCount}</div>
+          <div className="stat-val">{stats.coldCount}</div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
             Arsip konsisten penuh
           </div>
@@ -261,9 +261,8 @@ export default function BackupCenter({
               className="btn btn-primary btn-sm"
               onClick={handleConfirmRestore}
               disabled={restoringId !== null}
-              style={{ background: '#b45309', borderColor: '#b45309' }}
             >
-              <RotateCcw size={12} className={restoringId === confirmRestoreBackup.id ? 'spin' : ''} />
+              <RotateCcw size={12} className={restoringId === confirmRestoreBackup.id ? 'spin' : ''} aria-hidden="true" />
               <span>{restoringId === confirmRestoreBackup.id ? 'Memulihkan...' : 'Jalankan Restore'}</span>
             </button>
           </div>
@@ -273,8 +272,10 @@ export default function BackupCenter({
       {/* Filter Bar */}
       <div className="glass-panel" style={{ padding: '10px 14px', marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
         <div style={{ position: 'relative', flex: 1, minWidth: '240px', maxWidth: '360px' }}>
-          <Search size={14} color="#6b7280" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
+          <label htmlFor="backup-search-input" className="sr-only">Cari arsip backup</label>
+          <Search size={14} color="#4b5563" aria-hidden="true" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
           <input
+            id="backup-search-input"
             type="text"
             className="form-input"
             placeholder="Cari arsip snapshot, VM, atau repository..."
@@ -286,6 +287,7 @@ export default function BackupCenter({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <select
+            aria-label="Filter virtual machine"
             className="form-select"
             style={{ width: 'auto', height: '32px', padding: '0 10px', fontSize: '0.8rem' }}
             value={filterVMId}
@@ -298,6 +300,7 @@ export default function BackupCenter({
           </select>
 
           <select
+            aria-label="Filter mode backup"
             className="form-select"
             style={{ width: 'auto', height: '32px', padding: '0 10px', fontSize: '0.8rem' }}
             value={filterMode}
@@ -309,6 +312,7 @@ export default function BackupCenter({
           </select>
 
           <select
+            aria-label="Filter engine backup"
             className="form-select"
             style={{ width: 'auto', height: '32px', padding: '0 10px', fontSize: '0.8rem' }}
             value={filterProvider}
@@ -355,16 +359,13 @@ export default function BackupCenter({
                 return (
                   <tr key={b.id}>
                     <td>
-                      <div
+                      <button
+                        type="button"
+                        className="vm-link-title"
                         onClick={() => onNavigateVM && onNavigateVM(b.vm_id)}
-                        style={{
-                          fontWeight: 600,
-                          color: '#1e3a8a',
-                          cursor: onNavigateVM ? 'pointer' : 'default'
-                        }}
                       >
                         {b.vm_name || 'Instance'}
-                      </div>
+                      </button>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}>
                         <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
                           {b.hypervisor_type}
@@ -442,8 +443,9 @@ export default function BackupCenter({
                             onClick={() => handleDeleteBackup(b)}
                             disabled={deletingId === b.id}
                             title="Hapus Arsip"
+                            aria-label={`Hapus arsip ${b.snapshot_name}`}
                           >
-                            <Trash2 size={12} />
+                            <Trash2 size={12} aria-hidden="true" />
                           </button>
                         )}
                       </div>

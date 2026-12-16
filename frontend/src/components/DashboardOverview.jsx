@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  ArrowUpRight,
   Play,
   Square,
   RotateCw,
@@ -9,17 +8,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  Server,
-  Cpu,
-  HardDrive,
-  Activity,
   Monitor,
-  Layers
+  AlertCircle
 } from 'lucide-react';
 import { api } from '../api/client';
 
 export default function DashboardOverview({
   summary,
+  loadError = '',
+  onRetryLoad,
   vms = [],
   fleetTelemetry = {},
   user,
@@ -45,10 +42,12 @@ export default function DashboardOverview({
   const [auditAction, setAuditAction] = useState('ALL');
   const [auditStatus, setAuditStatus] = useState('ALL');
   const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState('');
   const [isExporting, setIsExporting] = useState(false);
 
   const fetchAuditLogs = useCallback(async () => {
     setAuditLoading(true);
+    setAuditError('');
     try {
       const resp = await api.getAuditLogs({
         page: auditPage,
@@ -61,6 +60,7 @@ export default function DashboardOverview({
       setAuditTotal(resp.total || 0);
     } catch (err) {
       console.warn('Failed to fetch audit logs:', err);
+      setAuditError(err.message || 'Gagal memuat log audit.');
     } finally {
       setAuditLoading(false);
     }
@@ -149,20 +149,48 @@ export default function DashboardOverview({
   };
 
   if (!summary) {
+    if (loadError) {
+      return (
+        <div className="glass-panel" style={{ padding: '28px 24px' }} role="alert">
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+            <AlertCircle size={18} color="#991b1b" aria-hidden="true" style={{ marginTop: '2px', flexShrink: 0 }} />
+            <div>
+              <h1 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                Gagal memuat ringkasan infrastruktur
+              </h1>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-dim)', marginTop: '4px' }}>
+                {loadError}
+              </p>
+              {onRetryLoad && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ marginTop: '12px' }}
+                  onClick={onRetryLoad}
+                >
+                  Coba Muat Ulang
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div>
         <div className="page-header">
           <div>
-            <div className="skeleton-block" style={{ width: '240px', height: '28px', marginBottom: '8px' }} />
-            <div className="skeleton-block" style={{ width: '380px', height: '16px' }} />
+            <div className="skeleton-block" style={{ width: '220px', height: '24px', marginBottom: '8px' }} />
+            <div className="skeleton-block" style={{ width: '340px', height: '14px' }} />
           </div>
         </div>
         <div className="stat-grid">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="stat-card" style={{ gap: '10px' }}>
-              <div className="skeleton-block" style={{ width: '60%', height: '14px' }} />
-              <div className="skeleton-block" style={{ width: '45%', height: '28px' }} />
-              <div className="skeleton-block" style={{ width: '100%', height: '6px' }} />
+            <div key={i} className="stat-card" style={{ gap: '8px' }}>
+              <div className="skeleton-block" style={{ width: '55%', height: '12px' }} />
+              <div className="skeleton-block" style={{ width: '40%', height: '24px' }} />
+              <div className="skeleton-block" style={{ width: '100%', height: '4px' }} />
             </div>
           ))}
         </div>
@@ -215,8 +243,7 @@ export default function DashboardOverview({
             className="btn btn-secondary btn-sm"
             onClick={() => onNavigateTab('vms')}
           >
-            <span>Daftar VM</span>
-            <ArrowUpRight size={13} />
+            Daftar VM
           </button>
           {isAdmin && (
             <button
@@ -224,32 +251,25 @@ export default function DashboardOverview({
               className="btn btn-secondary btn-sm"
               onClick={() => onNavigateTab('clusters')}
             >
-              <span>Kelola Cluster</span>
-              <ArrowUpRight size={13} />
+              Kelola Cluster
             </button>
           )}
         </div>
       </div>
 
-      {/* Utilitarian KPI Strip */}
+      {/* Unified Utilitarian Metric Strip */}
       <div className="stat-grid">
         {isAdmin ? (
           <>
             <div className="stat-card">
-              <div className="stat-card-top">
-                <div className="stat-lbl">Cluster Terhubung</div>
-                <span className="stat-card-icon blue"><Server size={15} /></span>
-              </div>
+              <div className="stat-lbl">Cluster Terhubung</div>
               <div className="stat-val">{total_clusters}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                {vmwareCount} vSphere • {proxmoxCount} Proxmox
+                {vmwareCount} vSphere, {proxmoxCount} Proxmox
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-card-top">
-                <div className="stat-lbl">Host Fisik</div>
-                <span className="stat-card-icon indigo"><Layers size={15} /></span>
-              </div>
+              <div className="stat-lbl">Host Fisik</div>
               <div className="stat-val">{total_nodes}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                 Node aktif dalam pool
@@ -259,21 +279,15 @@ export default function DashboardOverview({
         ) : (
           <>
             <div className="stat-card">
-              <div className="stat-card-top">
-                <div className="stat-lbl">VM Ditugaskan</div>
-                <span className="stat-card-icon blue"><Server size={15} /></span>
-              </div>
+              <div className="stat-lbl">VM Ditugaskan</div>
               <div className="stat-val">{vms.length}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                 Akses operator aktif
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-card-top">
-                <div className="stat-lbl">Instance Aktif</div>
-                <span className="stat-card-icon emerald"><Activity size={15} /></span>
-              </div>
-              <div className="stat-val" style={{ color: '#047857' }}>{running_vms}</div>
+              <div className="stat-lbl">Instance Aktif</div>
+              <div className="stat-val" style={{ color: '#166534' }}>{running_vms}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                 {stopped_vms} dalam status mati
               </div>
@@ -282,87 +296,75 @@ export default function DashboardOverview({
         )}
 
         <div className="stat-card">
-          <div className="stat-card-top">
-            <div className="stat-lbl">Total Instance VM</div>
-            <span className="stat-card-icon emerald"><Monitor size={15} /></span>
-          </div>
+          <div className="stat-lbl">Total Instance VM</div>
           <div className="stat-val">{isAdmin ? total_vms : vms.length}</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            <span style={{ color: '#047857', fontWeight: 700 }}>{running_vms} running</span> / {stopped_vms} stopped
+            <span style={{ color: '#166534', fontWeight: 600 }}>{running_vms} running</span> / {stopped_vms} stopped
           </div>
         </div>
 
         <div className="stat-card">
-          <div className="stat-card-top">
-            <div className="stat-lbl">Alokasi vCPU</div>
-            <span className="stat-card-icon blue"><Cpu size={15} /></span>
-          </div>
+          <div className="stat-lbl">Alokasi vCPU</div>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
             <div className="stat-val">
               {allocated_cpu}
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 500 }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)', fontWeight: 500 }}>
                 {isAdmin ? ` / ${total_cpu_cores}` : ' core'}
               </span>
             </div>
             {isAdmin && (
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, fontFamily: 'var(--font-mono)', color: cpuPct > 80 ? '#dc2626' : '#1e3a8a' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 600, fontFamily: 'var(--font-mono)', color: cpuPct > 80 ? '#991b1b' : 'var(--navy-primary)' }}>
                 {cpuPct}%
               </span>
             )}
           </div>
           {isAdmin && (
             <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${Math.min(cpuPct, 100)}%`, background: cpuPct > 80 ? '#dc2626' : '#1e3a8a' }} />
+              <div className="progress-fill" style={{ width: `${Math.min(cpuPct, 100)}%`, background: cpuPct > 80 ? '#dc2626' : '#0b3d91' }} />
             </div>
           )}
         </div>
 
         <div className="stat-card">
-          <div className="stat-card-top">
-            <div className="stat-lbl">Alokasi Memori</div>
-            <span className="stat-card-icon cyan"><Activity size={15} /></span>
-          </div>
+          <div className="stat-lbl">Alokasi Memori</div>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
             <div className="stat-val">
               {allocated_ram_gb}
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 500 }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)', fontWeight: 500 }}>
                 {isAdmin ? ` / ${total_ram_gb} GB` : ' GB'}
               </span>
             </div>
             {isAdmin && (
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, fontFamily: 'var(--font-mono)', color: ramPct > 85 ? '#dc2626' : '#0369a1' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 600, fontFamily: 'var(--font-mono)', color: ramPct > 85 ? '#991b1b' : 'var(--text-muted)' }}>
                 {ramPct}%
               </span>
             )}
           </div>
           {isAdmin && (
             <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${Math.min(ramPct, 100)}%`, background: ramPct > 85 ? '#dc2626' : '#0284c7' }} />
+              <div className="progress-fill" style={{ width: `${Math.min(ramPct, 100)}%`, background: ramPct > 85 ? '#dc2626' : '#0b3d91' }} />
             </div>
           )}
         </div>
 
         <div className="stat-card">
-          <div className="stat-card-top">
-            <div className="stat-lbl">Alokasi Disk</div>
-            <span className="stat-card-icon slate"><HardDrive size={15} /></span>
-          </div>
+          <div className="stat-lbl">Alokasi Disk</div>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
             <div className="stat-val">
               {allocated_disk_gb}
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 500 }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)', fontWeight: 500 }}>
                 {isAdmin ? ` / ${Math.round(storageTotalGB)} GB` : ' GB'}
               </span>
             </div>
             {isAdmin && (
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, fontFamily: 'var(--font-mono)', color: diskPct > 85 ? '#dc2626' : '#334155' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 600, fontFamily: 'var(--font-mono)', color: diskPct > 85 ? '#991b1b' : 'var(--text-muted)' }}>
                 {diskPct}%
               </span>
             )}
           </div>
           {isAdmin && (
             <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${Math.min(diskPct, 100)}%`, background: diskPct > 85 ? '#dc2626' : '#475569' }} />
+              <div className="progress-fill" style={{ width: `${Math.min(diskPct, 100)}%`, background: diskPct > 85 ? '#dc2626' : '#4b5563' }} />
             </div>
           )}
         </div>
@@ -394,13 +396,13 @@ export default function DashboardOverview({
                   return (
                     <tr key={cluster.id}>
                       <td>
-                        <span
+                        <button
+                          type="button"
                           className="vm-link-title"
                           onClick={() => (onNavigateCluster ? onNavigateCluster(cluster.id) : onNavigateTab('clusters'))}
                         >
                           {cluster.name}
-                          <ArrowUpRight size={12} color="#64748b" />
-                        </span>
+                        </button>
                       </td>
                       <td>
                         <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
@@ -481,14 +483,15 @@ export default function DashboardOverview({
                   return (
                     <tr key={vm.id}>
                       <td>
-                        <div
+                        <button
+                          type="button"
                           onClick={() => onNavigateVM && onNavigateVM(vm.id)}
                           className="vm-link-title"
                         >
                           {vm.name}
-                        </div>
+                        </button>
                         <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)' }}>
-                          {vm.os_type || 'Linux'} {vm.vmid > 0 ? `• #${vm.vmid}` : ''}
+                          {vm.os_type || 'Linux'} {vm.vmid > 0 ? `#${vm.vmid}` : ''}
                         </div>
                       </td>
                       <td>
@@ -516,7 +519,7 @@ export default function DashboardOverview({
                               <div style={{
                                 width: `${Math.min(cpuVal, 100)}%`,
                                 height: '100%',
-                                background: cpuVal > 80 ? '#dc2626' : '#1e3a8a',
+                                background: cpuVal > 80 ? '#dc2626' : '#0b3d91',
                                 borderRadius: '2px'
                               }} />
                             </div>
@@ -536,7 +539,7 @@ export default function DashboardOverview({
                               <div style={{
                                 width: `${Math.min(ramVal, 100)}%`,
                                 height: '100%',
-                                background: ramVal > 85 ? '#dc2626' : '#0f766e',
+                                background: ramVal > 85 ? '#dc2626' : '#0b3d91',
                                 borderRadius: '2px'
                               }} />
                             </div>
@@ -560,17 +563,18 @@ export default function DashboardOverview({
                                 onClick={() => handleAction(onStopVM, vm)}
                                 disabled={isLoading}
                               >
-                                <Square size={11} color="#b91c1c" />
+                                <Square size={11} color="#991b1b" aria-hidden="true" />
                                 <span>Stop</span>
                               </button>
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
                                 title="Reboot VM"
+                                aria-label={`Reboot VM ${vm.name}`}
                                 onClick={() => handleAction(onRestartVM, vm)}
                                 disabled={isLoading}
                               >
-                                <RotateCw size={11} className={isLoading ? 'spin' : ''} />
+                                <RotateCw size={11} className={isLoading ? 'spin' : ''} aria-hidden="true" />
                               </button>
                             </>
                           ) : (
@@ -581,7 +585,7 @@ export default function DashboardOverview({
                               onClick={() => handleAction(onStartVM, vm)}
                               disabled={isLoading}
                             >
-                              <Play size={11} color="#15803d" />
+                              <Play size={11} color="#166534" aria-hidden="true" />
                               <span>Start</span>
                             </button>
                           )}
@@ -592,7 +596,7 @@ export default function DashboardOverview({
                               title="Buka Layar Konsol VM (NoVNC)"
                               onClick={() => onOpenConsole(vm)}
                             >
-                              <Monitor size={12} />
+                              <Monitor size={12} aria-hidden="true" />
                               <span>Konsol</span>
                             </button>
                           )}
@@ -633,7 +637,7 @@ export default function DashboardOverview({
               onClick={handleExportCSV}
               disabled={isExporting || auditTotal === 0}
             >
-              <Download size={12} />
+              <Download size={12} aria-hidden="true" />
               <span>CSV</span>
             </button>
             <button
@@ -642,7 +646,7 @@ export default function DashboardOverview({
               onClick={handleExportJSON}
               disabled={isExporting || auditTotal === 0}
             >
-              <Download size={12} />
+              <Download size={12} aria-hidden="true" />
               <span>JSON</span>
             </button>
             <button
@@ -651,8 +655,9 @@ export default function DashboardOverview({
               onClick={fetchAuditLogs}
               disabled={auditLoading}
               title="Muat ulang"
+              aria-label="Muat ulang log audit"
             >
-              <RefreshCw size={12} className={auditLoading ? 'spin' : ''} />
+              <RefreshCw size={12} className={auditLoading ? 'spin' : ''} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -660,12 +665,14 @@ export default function DashboardOverview({
         {/* Compact Filter Bar */}
         <div className="glass-panel" style={{ padding: '10px 12px', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
           <div style={{ position: 'relative', flex: 1, minWidth: '220px', maxWidth: '340px' }}>
-            <Search size={14} color="#6b7280" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
+            <label htmlFor="audit-search-input" className="sr-only">Cari log audit</label>
+            <Search size={14} color="#4b5563" aria-hidden="true" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
             <input
+              id="audit-search-input"
               type="text"
               placeholder="Filter VM, pengguna, atau keterangan..."
               className="form-input"
-              style={{ paddingLeft: '30px', height: '30px', fontSize: '0.8rem' }}
+              style={{ paddingLeft: '30px', height: '32px', fontSize: '0.8rem' }}
               value={auditSearch}
               onChange={(e) => {
                 setAuditSearch(e.target.value);
@@ -676,8 +683,9 @@ export default function DashboardOverview({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <select
+              aria-label="Filter jenis aksi"
               className="form-select"
-              style={{ width: 'auto', height: '30px', padding: '0 10px', fontSize: '0.78rem' }}
+              style={{ width: 'auto', height: '32px', padding: '0 10px', fontSize: '0.78rem' }}
               value={auditAction}
               onChange={(e) => {
                 setAuditAction(e.target.value);
@@ -698,8 +706,9 @@ export default function DashboardOverview({
             </select>
 
             <select
+              aria-label="Filter status log"
               className="form-select"
-              style={{ width: 'auto', height: '30px', padding: '0 10px', fontSize: '0.78rem' }}
+              style={{ width: 'auto', height: '32px', padding: '0 10px', fontSize: '0.78rem' }}
               value={auditStatus}
               onChange={(e) => {
                 setAuditStatus(e.target.value);
@@ -712,8 +721,9 @@ export default function DashboardOverview({
             </select>
 
             <select
+              aria-label="Jumlah baris per halaman"
               className="form-select"
-              style={{ width: 'auto', height: '30px', padding: '0 8px', fontSize: '0.78rem' }}
+              style={{ width: 'auto', height: '32px', padding: '0 8px', fontSize: '0.78rem' }}
               value={auditLimit}
               onChange={(e) => {
                 setAuditLimit(parseInt(e.target.value, 10));
@@ -744,6 +754,20 @@ export default function DashboardOverview({
                 <tr>
                   <td colSpan="6" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>
                     Memuat log...
+                  </td>
+                </tr>
+              ) : auditError ? (
+                <tr>
+                  <td colSpan="6" style={{ textAlign: 'center', padding: '24px', color: '#991b1b' }}>
+                    <span>{auditError}</span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ marginLeft: '10px' }}
+                      onClick={fetchAuditLogs}
+                    >
+                      Coba Lagi
+                    </button>
                   </td>
                 </tr>
               ) : auditLogs.length === 0 ? (

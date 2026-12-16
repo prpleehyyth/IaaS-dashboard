@@ -172,7 +172,7 @@ export default function ClusterDetail({
     return (
       <div className="glass-panel" style={{ padding: '36px', textAlign: 'center' }}>
         <AlertCircle size={36} color="#dc2626" style={{ margin: '0 auto 12px auto' }} />
-        <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '8px' }}>
+        <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
           Cluster Tidak Ditemukan
         </h3>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '20px' }}>
@@ -240,9 +240,8 @@ export default function ClusterDetail({
             className="btn btn-secondary btn-sm"
             onClick={handleSync}
             disabled={isSyncing}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#1e3a8a', borderColor: '#bfdbfe', background: '#eff6ff' }}
           >
-            <RefreshCw size={13} className={isSyncing ? 'spin' : ''} />
+            <RefreshCw size={13} className={isSyncing ? 'spin' : ''} aria-hidden="true" />
             <span>{isSyncing ? 'Menyinkronkan...' : 'Sync Cluster'}</span>
           </button>
 
@@ -260,62 +259,39 @@ export default function ClusterDetail({
         </div>
       </div>
 
-      {/* Hero Header Card */}
-      <div className="glass-panel" style={{ padding: '24px 28px', marginBottom: '22px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '18px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ 
-              width: '54px', 
-              height: '54px', 
-              borderRadius: '14px', 
-              background: isVMware ? 'rgba(30, 58, 138, 0.08)' : 'rgba(234, 88, 12, 0.08)',
-              color: isVMware ? '#1e3a8a' : '#c2410c',
-              border: isVMware ? '1px solid #bfdbfe' : '1px solid #fed7aa',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <Server size={28} />
+      {/* Header Summary */}
+      <div className="glass-panel" style={{ padding: '18px 20px', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+                {cluster.name}
+              </h1>
+              <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
+                {cluster.type}
+              </span>
+              <span className="status-pill online">
+                <span className="status-dot online" aria-hidden="true" />
+                {cluster.status || 'ONLINE'}
+              </span>
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <h1 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
-                  {cluster.name}
-                </h1>
-                <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
-                  {cluster.type}
-                </span>
-                <span style={{ 
-                  fontSize: '0.74rem', 
-                  background: '#ecfdf5', 
-                  border: '1px solid #a7f3d0', 
-                  color: '#065f46', 
-                  padding: '2px 8px', 
-                  borderRadius: '6px', 
-                  fontWeight: 700 
-                }}>
-                  {cluster.status || 'ONLINE'}
-                </span>
-              </div>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginTop: '6px', margin: 0 }}>
-                Datacenter: <strong>{cluster.datacenter || 'DC-MAIN'}</strong> • Endpoint: <code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>{cluster.endpoint}</code>
-              </p>
-            </div>
+            <p style={{ color: 'var(--text-dim)', fontSize: '0.84rem', marginTop: '6px', marginBottom: 0 }}>
+              Datacenter: <strong style={{ color: 'var(--text-main)' }}>{cluster.datacenter || 'DC-MAIN'}</strong>, Endpoint: <code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', color: 'var(--text-main)' }}>{cluster.endpoint}</code>
+            </p>
           </div>
 
-          {/* Quick Aggregate Stats */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{ background: '#f8fafc', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Host Fisik Online</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1e3a8a' }}>{nodes.length} Nodes</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500 }}>Host Fisik</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>{nodes.length} Node</div>
             </div>
-            <div style={{ background: '#f8fafc', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Virtual Machines</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#059669' }}>{vms.length} VMs</div>
+            <div style={{ borderLeft: '1px solid var(--border-subtle)', paddingLeft: '20px' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500 }}>Virtual Machines</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>{vms.length} VM</div>
             </div>
-            <div style={{ background: '#f8fafc', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Total Storage Pool</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#b45309' }}>{(totalStorageGB / 1024).toFixed(1)} TB</div>
+            <div style={{ borderLeft: '1px solid var(--border-subtle)', paddingLeft: '20px' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500 }}>Total Storage</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>{(totalStorageGB / 1024).toFixed(1)} TB</div>
             </div>
           </div>
         </div>
@@ -325,7 +301,7 @@ export default function ClusterDetail({
           <div style={{ 
             marginTop: '16px', 
             padding: '12px 16px', 
-            borderRadius: '10px', 
+            borderRadius: '6px', 
             background: testResult.success ? '#ecfdf5' : '#fef2f2',
             border: `1px solid ${testResult.success ? '#a7f3d0' : '#fecaca'}`,
             color: testResult.success ? '#065f46' : '#dc2626',
@@ -386,7 +362,7 @@ export default function ClusterDetail({
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                 Server Fisik (Host / Bare-Metal Nodes)
               </h2>
               <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '2px', margin: 0 }}>
@@ -439,7 +415,7 @@ export default function ClusterDetail({
                         <div style={{ 
                           width: '38px', 
                           height: '38px', 
-                          borderRadius: '10px', 
+                          borderRadius: '6px', 
                           background: '#eff6ff', 
                           color: '#1e3a8a', 
                           border: '1px solid #bfdbfe',
@@ -450,7 +426,7 @@ export default function ClusterDetail({
                           <Server size={20} />
                         </div>
                         <div>
-                          <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '1rem' }}>{node.name}</div>
+                          <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '1rem' }}>{node.name}</div>
                           <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
                             IP: {node.ip_address}
                           </div>
@@ -499,8 +475,8 @@ export default function ClusterDetail({
                             {node.ram_usage_gb || 0} / {node.ram_total_gb} GB ({nodeRamPct}%)
                           </span>
                         </div>
-                        <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                          <div style={{ width: `${Math.min(nodeRamPct, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #1e3a8a, #3b82f6)' }}></div>
+                        <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.min(nodeRamPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
                         </div>
                       </div>
 
@@ -508,12 +484,12 @@ export default function ClusterDetail({
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
                           <span style={{ color: 'var(--text-muted)' }}>Penyimpanan Lokal/Pool:</span>
-                          <span style={{ fontWeight: 700, color: '#b45309' }}>
+                          <span style={{ fontWeight: 700, color: '#92400e' }}>
                             {node.storage_usage_gb || 0} / {node.storage_total_gb} GB ({nodeStoragePct}%)
                           </span>
                         </div>
-                        <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                          <div style={{ width: `${Math.min(nodeStoragePct, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #b45309, #f59e0b)' }}></div>
+                        <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.min(nodeStoragePct, 100)}%`, height: '100%', background: '#4b5563' }}></div>
                         </div>
                       </div>
                     </div>
@@ -530,7 +506,7 @@ export default function ClusterDetail({
         <div className="glass-panel" style={{ padding: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                 Virtual Machines yang Berjalan di Cluster Ini
               </h2>
               <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '2px', margin: 0 }}>
@@ -564,7 +540,7 @@ export default function ClusterDetail({
                     return (
                       <tr key={vm.id}>
                         <td>
-                          <div style={{ fontWeight: 800, color: 'var(--text-main)' }}>{vm.name}</div>
+                          <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{vm.name}</div>
                           <div style={{ fontSize: '0.74rem', color: '#1e3a8a' }}>{vm.os_type}</div>
                         </td>
                         <td>
@@ -598,10 +574,8 @@ export default function ClusterDetail({
                             type="button"
                             className="btn btn-secondary btn-sm"
                             onClick={() => onNavigateVM && onNavigateVM(vm.id)}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem' }}
                           >
-                            <span>Detail VM</span>
-                            <ExternalLink size={12} />
+                            Detail VM
                           </button>
                         </td>
                       </tr>
@@ -618,21 +592,21 @@ export default function ClusterDetail({
       {activeTab === 'capacity' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
           <div className="glass-panel" style={{ padding: '24px' }}>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px' }}>
+            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px' }}>
               Kapasitas Agregat Seluruh Host Fisik
             </h2>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
               {/* CPU Cores */}
-              <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-muted)' }}>Alokasi vCPU Cores</span>
-                  <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#1e3a8a' }}>
+                  <span style={{ fontSize: '1.1rem', fontWeight: 700, color: '#1e3a8a' }}>
                     {usedCores} / {totalCores} Cores ({cpuPct}%)
                   </span>
                 </div>
-                <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.min(cpuPct, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #1e3a8a, #3b82f6)' }}></div>
+                <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
+                  <div style={{ width: `${Math.min(cpuPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
                 </div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '8px' }}>
                   Tersedia: {Math.max(totalCores - usedCores, 0)} Cores fisik untuk alokasi baru
@@ -640,15 +614,15 @@ export default function ClusterDetail({
               </div>
 
               {/* Memory RAM */}
-              <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: '#f7f8fa', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-muted)' }}>Alokasi Memori RAM</span>
-                  <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#059669' }}>
+                  <span style={{ fontSize: '1.05rem', fontWeight: 700, color: '#166534' }}>
                     {usedRAMGB} / {totalRAM} GB ({ramPct}%)
                   </span>
                 </div>
-                <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.min(ramPct, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #059669, #10b981)' }}></div>
+                <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
+                  <div style={{ width: `${Math.min(ramPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
                 </div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '8px' }}>
                   Tersedia: {Math.max(totalRAM - usedRAMGB, 0)} GB RAM untuk alokasi baru
@@ -656,15 +630,15 @@ export default function ClusterDetail({
               </div>
 
               {/* Storage Pool */}
-              <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: '#f7f8fa', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-muted)' }}>Alokasi Storage Disk</span>
-                  <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#b45309' }}>
+                  <span style={{ fontSize: '1.05rem', fontWeight: 700, color: '#4b5563' }}>
                     {usedStorageGB} / {totalStorageGB} GB ({storagePct}%)
                   </span>
                 </div>
-                <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.min(storagePct, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #b45309, #f59e0b)' }}></div>
+                <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
+                  <div style={{ width: `${Math.min(storagePct, 100)}%`, height: '100%', background: '#4b5563' }}></div>
                 </div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '8px' }}>
                   Tersedia: {Math.max(Math.round((totalStorageGB - usedStorageGB) / 1024), 0)} TB untuk alokasi virtual disk
@@ -678,13 +652,13 @@ export default function ClusterDetail({
       {/* Tab 4: Konfigurasi Endpoint Hypervisor */}
       {activeTab === 'settings' && (
         <div className="glass-panel" style={{ padding: '24px' }}>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Key size={20} style={{ color: 'var(--ocean-blue)' }} />
             <span>Kredensial & Pengaturan API Hypervisor</span>
           </h2>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
-            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>API Endpoint URL</div>
               <div style={{ fontSize: '1rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
                 {cluster.endpoint}
@@ -694,7 +668,7 @@ export default function ClusterDetail({
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Username / Token ID</div>
               <div style={{ fontSize: '1rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#1e3a8a', marginTop: '4px' }}>
                 {cluster.auth_user || 'root@pam!iaas-token'}
@@ -704,7 +678,7 @@ export default function ClusterDetail({
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Verifikasi SSL Certificate</div>
               <div style={{ fontSize: '1rem', fontWeight: 700, color: cluster.insecure_ssl ? '#b45309' : '#059669', marginTop: '4px' }}>
                 {cluster.insecure_ssl ? 'Insecure (Self-Signed Allowed)' : 'Strict TLS Verified'}
@@ -723,7 +697,7 @@ export default function ClusterDetail({
           <div className="modal-content" style={{ maxWidth: '580px' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>Daftarkan Host Fisik Baru</h2>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>Daftarkan Host Fisik Baru</h2>
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                   Tambahkan server fisik ke dalam cluster {cluster.name}
                 </p>

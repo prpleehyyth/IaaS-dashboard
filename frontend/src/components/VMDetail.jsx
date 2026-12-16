@@ -233,7 +233,7 @@ export default function VMDetail({
     return (
       <div className="glass-panel" style={{ padding: '36px', textAlign: 'center' }}>
         <AlertCircle size={36} color="#dc2626" style={{ margin: '0 auto 12px auto' }} />
-        <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '8px' }}>
+        <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
           Virtual Machine Tidak Ditemukan
         </h3>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '20px' }}>
@@ -316,121 +316,104 @@ export default function VMDetail({
           </button>
 
           <button
+            type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => onOpenBackupModal ? onOpenBackupModal(vm) : setActiveTab('backups')}
-            style={{ color: '#d97706', borderColor: '#fde68a', background: '#fffbeb', fontWeight: 700 }}
           >
-            <Database size={13} />
+            <Database size={13} aria-hidden="true" />
             <span>Backup &amp; Restore ({backups.length})</span>
           </button>
 
           <button
+            type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => onOpenRebuildModal && onOpenRebuildModal(vm)}
-            style={{ color: '#1e3a8a', borderColor: '#bfdbfe', background: '#eff6ff' }}
           >
-            <Disc size={13} />
+            <Disc size={13} aria-hidden="true" />
             <span>Rebuild OS</span>
           </button>
 
           <button
+            type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => onOpenResourceModal && onOpenResourceModal(vm)}
-            style={{ color: isRunning ? '#059669' : '#475569', borderColor: isRunning ? '#a7f3d0' : 'var(--border-subtle)', background: isRunning ? '#ecfdf5' : '#f8fafc' }}
           >
-            <Activity size={13} />
-            <span>Live Monitor</span>
+            <Activity size={13} aria-hidden="true" />
+            <span>Monitor</span>
           </button>
 
           <button
+            type="button"
             className="btn btn-primary btn-sm"
             disabled={!isRunning}
             onClick={() => onOpenConsole && onOpenConsole(vm)}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <Terminal size={14} />
-            <span>Remote Console</span>
+            <Terminal size={13} aria-hidden="true" />
+            <span>Konsol</span>
           </button>
 
           {isAdmin && (
             <>
               <button
+                type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => onOpenEditModal && onOpenEditModal(vm)}
-                title="Edit Spesifikasi Hardware (Admin Only)"
+                title="Edit Spesifikasi Hardware"
               >
-                <Edit3 size={13} />
+                <Edit3 size={13} aria-hidden="true" />
                 <span>Edit Specs</span>
               </button>
 
               <button
+                type="button"
                 className="btn btn-danger btn-sm"
                 onClick={() => onDeleteVM && onDeleteVM(vm)}
-                title="Hapus Virtual Machine (Admin Only)"
+                title="Hapus Virtual Machine"
+                aria-label={`Hapus virtual machine ${vm.name}`}
               >
-                <Trash2 size={13} />
+                <Trash2 size={13} aria-hidden="true" />
               </button>
             </>
           )}
         </div>
       </div>
 
-      {/* Hero Header Card */}
-      <div className="glass-panel" style={{ padding: '24px 28px', marginBottom: '22px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '18px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ 
-              width: '54px', 
-              height: '54px', 
-              borderRadius: '14px', 
-              background: isRunning ? '#eff6ff' : '#f1f5f9',
-              color: isRunning ? '#1e3a8a' : 'var(--text-dim)',
-              border: isRunning ? '1px solid #bfdbfe' : '1px solid var(--border-subtle)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <HardDrive size={28} />
+      {/* Header Summary */}
+      <div className="glass-panel" style={{ padding: '18px 20px', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+                {vm.name}
+              </h1>
+              <span className={`status-pill ${isRunning ? 'running' : 'stopped'}`}>
+                <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} aria-hidden="true" />
+                {vm.status}
+              </span>
+              <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
+                {vm.hypervisor_type}
+              </span>
+              {vm.vmid && (
+                <span className="tag-neutral">VMID {vm.vmid}</span>
+              )}
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <h1 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
-                  {vm.name}
-                </h1>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`}></span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: isRunning ? '#059669' : 'var(--text-dim)' }}>
-                    {vm.status}
-                  </span>
-                </div>
-                <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
-                  {vm.hypervisor_type}
-                </span>
-                {vm.vmid && (
-                  <span style={{ fontSize: '0.74rem', background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#475569', padding: '2px 8px', borderRadius: '6px', fontWeight: 700 }}>
-                    VMID: {vm.vmid}
-                  </span>
-                )}
-              </div>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginTop: '6px', margin: 0 }}>
-                OS: <strong style={{ color: 'var(--text-main)' }}>{vm.os_type}</strong> • Divisi/Tenant: <strong>{vm.tenant_name || 'PT PAL Cloud'}</strong>
-              </p>
-            </div>
+            <p style={{ color: 'var(--text-dim)', fontSize: '0.84rem', marginTop: '6px', marginBottom: 0 }}>
+              OS: <strong style={{ color: 'var(--text-main)' }}>{vm.os_type}</strong>, Tenant: <strong style={{ color: 'var(--text-main)' }}>{vm.tenant_name || 'PT PAL Cloud'}</strong>
+            </p>
           </div>
 
-          {/* Quick Specs Badges */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{ background: '#f8fafc', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Compute Cores</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1e3a8a' }}>{vm.cpu_cores} vCPU</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500 }}>vCPU</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>{vm.cpu_cores} Core</div>
             </div>
-            <div style={{ background: '#f8fafc', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Memori RAM</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)' }}>{Math.round(vm.ram_mb / 1024)} GB</div>
+            <div style={{ borderLeft: '1px solid var(--border-subtle)', paddingLeft: '20px' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500 }}>Memori RAM</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>{Math.round(vm.ram_mb / 1024)} GB</div>
             </div>
-            <div style={{ background: '#f8fafc', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Volume Disk</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#b45309' }}>{vm.disk_gb} GB</div>
+            <div style={{ borderLeft: '1px solid var(--border-subtle)', paddingLeft: '20px' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500 }}>Volume Disk</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>{vm.disk_gb} GB</div>
             </div>
           </div>
         </div>
@@ -442,17 +425,16 @@ export default function VMDetail({
         gap: '4px', 
         borderBottom: '1px solid var(--border-subtle)', 
         marginBottom: '20px',
-        overflowX: 'auto',
-        paddingBottom: '2px'
+        overflowX: 'auto'
       }}>
         {[
-          { id: 'overview', label: 'Ikhtisar Hardware & Metrik', icon: Cpu },
+          { id: 'overview', label: 'Hardware & Metrik', icon: Cpu },
           { id: 'backups', label: `Backup & Restore (${backups.length})`, icon: Database },
           { id: 'network', label: 'Jaringan & Akses', icon: Wifi },
-          { id: 'placement', label: 'Infrastruktur Host & Cluster', icon: Server },
-          { id: 'audit', label: 'Riwayat Aktivitas Audit', icon: ShieldCheck },
+          { id: 'placement', label: 'Host & Cluster', icon: Server },
+          { id: 'audit', label: 'Log Audit', icon: ShieldCheck },
           ...(isAdmin ? [
-            { id: 'billing', label: 'Estimasi Billing & Biaya', icon: Receipt },
+            { id: 'billing', label: 'Estimasi Biaya', icon: Receipt },
           ] : []),
         ].map(({ id, label, icon: Icon }) => (
           <button
@@ -460,22 +442,20 @@ export default function VMDetail({
             type="button"
             onClick={() => setActiveTab(id)}
             style={{
-              padding: '10px 18px',
+              padding: '9px 14px',
               border: 'none',
               background: 'transparent',
-              fontSize: '0.86rem',
-              fontWeight: activeTab === id ? 800 : 600,
-              color: activeTab === id ? 'var(--ocean-blue)' : 'var(--text-muted)',
-              borderBottom: activeTab === id ? '2px solid var(--ocean-blue)' : '2px solid transparent',
-              cursor: 'pointer',
+              fontSize: '0.84rem',
+              fontWeight: activeTab === id ? 600 : 500,
+              color: activeTab === id ? 'var(--navy-primary)' : 'var(--text-dim)',
+              borderBottom: activeTab === id ? '2px solid var(--navy-primary)' : '2px solid transparent',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              whiteSpace: 'nowrap',
-              transition: 'all 0.15s ease'
+              gap: '7px',
+              whiteSpace: 'nowrap'
             }}
           >
-            <Icon size={16} />
+            <Icon size={15} aria-hidden="true" />
             <span>{label}</span>
           </button>
         ))}
@@ -483,41 +463,37 @@ export default function VMDetail({
 
       {/* Tab 1: Ikhtisar Hardware & Telemetri */}
       {activeTab === 'overview' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Telemetry Live Meters */}
-          <div className="glass-panel" style={{ padding: '22px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Activity size={18} style={{ color: 'var(--ocean-blue)' }} />
-                <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                  Telemetri Real-Time & Penggunaan Sumber Daya
-                </h2>
-              </div>
+          <div className="glass-panel" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+              <h2 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+                Penggunaan Sumber Daya
+              </h2>
               <button 
                 type="button" 
                 className="btn btn-secondary btn-sm"
                 onClick={loadVMData}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
               >
-                <RefreshCw size={13} />
+                <RefreshCw size={12} aria-hidden="true" />
                 <span>Segarkan Metrik</span>
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '18px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '16px' }}>
               {/* CPU Meter */}
-              <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: 'var(--bg-dark)', padding: '14px 16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)' }}>Beban CPU (vCPU)</span>
-                  <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#1e3a8a' }}>
-                    {isRunning ? `${telemetry?.cpu_usage_pct || 14.5}%` : '0%'}
+                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>Beban CPU</span>
+                  <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--navy-primary)' }}>
+                    {isRunning ? `${telemetry?.cpu_usage_pct ?? 0}%` : '0%'}
                   </span>
                 </div>
-                <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
+                <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
                   <div style={{ 
-                    width: isRunning ? `${Math.min(telemetry?.cpu_usage_pct || 14.5, 100)}%` : '0%', 
+                    width: isRunning ? `${Math.min(telemetry?.cpu_usage_pct ?? 0, 100)}%` : '0%', 
                     height: '100%', 
-                    background: (telemetry?.cpu_usage_pct || 14.5) > 80 ? '#dc2626' : 'linear-gradient(90deg, #1e3a8a, #3b82f6)' 
+                    background: (telemetry?.cpu_usage_pct ?? 0) > 80 ? '#dc2626' : '#0b3d91' 
                   }}></div>
                 </div>
                 <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '6px' }}>
@@ -526,18 +502,18 @@ export default function VMDetail({
               </div>
 
               {/* RAM Meter */}
-              <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: '#f7f8fa', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)' }}>Memori RAM Terpakai</span>
-                  <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#059669' }}>
-                    {isRunning ? `${telemetry?.ram_usage_pct || 38.2}%` : '0%'}
+                  <span style={{ fontSize: '1.02rem', fontWeight: 700, color: '#166534', fontFamily: 'var(--font-mono)' }}>
+                    {isRunning ? `${telemetry?.ram_usage_pct ?? 0}%` : '0%'}
                   </span>
                 </div>
-                <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
+                <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
                   <div style={{ 
-                    width: isRunning ? `${Math.min(telemetry?.ram_usage_pct || 38.2, 100)}%` : '0%', 
+                    width: isRunning ? `${Math.min(telemetry?.ram_usage_pct ?? 0, 100)}%` : '0%', 
                     height: '100%', 
-                    background: (telemetry?.ram_usage_pct || 38.2) > 85 ? '#dc2626' : 'linear-gradient(90deg, #059669, #10b981)' 
+                    background: (telemetry?.ram_usage_pct ?? 0) > 85 ? '#dc2626' : '#0b3d91' 
                   }}></div>
                 </div>
                 <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '6px' }}>
@@ -546,18 +522,15 @@ export default function VMDetail({
               </div>
 
               {/* Storage Meter */}
-              <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: '#f7f8fa', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)' }}>Volume Penyimpanan Virtual</span>
-                  <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#b45309' }}>
+                  <span style={{ fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
                     {vm.disk_gb} GB
                   </span>
                 </div>
-                <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{ width: '45%', height: '100%', background: 'linear-gradient(90deg, #b45309, #f59e0b)' }}></div>
-                </div>
                 <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '6px' }}>
-                  Tipe: SAN / High-Speed NVMe Storage Pool
+                  Kapasitas virtual disk teralokasi pada storage pool
                 </div>
               </div>
             </div>
@@ -565,17 +538,17 @@ export default function VMDetail({
 
           {/* Hardware Specifications Table */}
           <div className="glass-panel" style={{ padding: '22px' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px' }}>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px' }}>
               Spesifikasi Hardware & Profil Virtual
             </h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
-              <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Arsitektur CPU</span>
                 <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>x86_64 64-bit Virtualized CPU</div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginTop: '2px' }}>{vm.cpu_cores} Cores assigned</div>
               </div>
 
-              <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Hypervisor Engine</span>
                 <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
                   {vm.hypervisor_type === 'VMWARE' ? 'VMware ESXi / vSphere 8' : 'Proxmox VE KVM (Kernel-based VM)'}
@@ -583,13 +556,13 @@ export default function VMDetail({
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginTop: '2px' }}>QEMU/KVM Hardware Virtualization</div>
               </div>
 
-              <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Operating System</span>
                 <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>{vm.os_type}</div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginTop: '2px' }}>Linux / Standard Enterprise Distribution</div>
               </div>
 
-              <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Waktu Dibuat</span>
                 <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
                   {new Date(vm.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
@@ -607,7 +580,7 @@ export default function VMDetail({
           <div className="glass-panel" style={{ padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
               <div>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                   Daftar Snapshot Backup Tersedia ({backups.length})
                 </h3>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
@@ -629,13 +602,13 @@ export default function VMDetail({
               <div style={{
                 background: '#fffbeb',
                 border: '2px solid #f59e0b',
-                borderRadius: '12px',
+                borderRadius: '6px',
                 padding: '16px 18px',
                 marginBottom: '16px'
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
                   <div>
-                    <div style={{ fontWeight: 800, color: '#b45309', fontSize: '0.94rem', marginBottom: '4px' }}>
+                    <div style={{ fontWeight: 700, color: '#b45309', fontSize: '0.94rem', marginBottom: '4px' }}>
                       Konfirmasi Restore VM '{vm.name}'
                     </div>
                     <div style={{ fontSize: '0.82rem', color: '#78350f', marginBottom: '8px' }}>
@@ -676,13 +649,13 @@ export default function VMDetail({
             )}
 
             {backups.length === 0 ? (
-              <div style={{ padding: '32px', textAlign: 'center', background: '#f8fafc', borderRadius: '12px', border: '1px dashed var(--border-subtle)' }}>
+              <div style={{ padding: '32px', textAlign: 'center', background: '#f8fafc', borderRadius: '6px', border: '1px dashed var(--border-subtle)' }}>
                 <Database size={32} color="#94a3b8" style={{ margin: '0 auto 8px auto' }} />
                 <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.95rem' }}>
                   Belum Ada Arsip Backup untuk VM Ini
                 </div>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Pilih <strong>WARM</strong> atau <strong>COLD</strong> di atas — restore point pertama dibuat otomatis.
+                  Pilih <strong>WARM</strong> atau <strong>COLD</strong> di atas. Restore point pertama dibuat otomatis.
                 </div>
               </div>
             ) : (
@@ -715,7 +688,7 @@ export default function VMDetail({
                             padding: '3px 9px',
                             borderRadius: '4px',
                             fontSize: '0.72rem',
-                            fontWeight: 800,
+                            fontWeight: 700,
                             background: b.backup_mode === 'WARM' ? '#fffbeb' : '#f0f9ff',
                             color: b.backup_mode === 'WARM' ? '#b45309' : '#0369a1',
                             border: b.backup_mode === 'WARM' ? '1px solid #fde68a' : '1px solid #bae6fd'
@@ -784,18 +757,18 @@ export default function VMDetail({
       {/* Tab 2: Jaringan & Akses */}
       {activeTab === 'network' && (
         <div className="glass-panel" style={{ padding: '24px' }}>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Wifi size={20} style={{ color: 'var(--ocean-blue)' }} />
             <span>Konfigurasi Jaringan & Alamat Akses</span>
           </h2>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
-            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', marginBottom: '8px' }}>
                 Alamat IP Virtual (Private IP)
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '1.25rem', fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--text-main)' }}>
+                <span style={{ fontSize: '1.25rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)' }}>
                   {vm.ip_address || 'Unassigned'}
                 </span>
                 {vm.ip_address && (
@@ -815,7 +788,7 @@ export default function VMDetail({
               </p>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', marginBottom: '8px' }}>
                 Hardware MAC Address
               </div>
@@ -827,7 +800,7 @@ export default function VMDetail({
               </p>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', marginBottom: '8px' }}>
                 Port Konsol Interaktif (VNC / WebSocket)
               </div>
@@ -846,7 +819,7 @@ export default function VMDetail({
       {activeTab === 'placement' && (
         <div className="glass-panel" style={{ padding: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Server size={20} style={{ color: 'var(--ocean-blue)' }} />
               <span>Lokasi Penempatan Host Fisik & Cluster</span>
             </h2>
@@ -864,9 +837,9 @@ export default function VMDetail({
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
-            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Target Cluster</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#1e3a8a', marginTop: '4px' }}>
+              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#1e3a8a', marginTop: '4px' }}>
                 {vm.cluster_name || vm.cluster_id}
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '4px' }}>
@@ -874,9 +847,9 @@ export default function VMDetail({
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Host Fisik / Compute Node</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
+              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
                 {vm.node_name || vm.node_id || 'Auto-Scheduled'}
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '4px' }}>
@@ -884,9 +857,9 @@ export default function VMDetail({
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Tenant / Organisasi Pemilik</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
+              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
                 {vm.tenant_name || 'PT PAL Indonesia (Corporate)'}
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '4px' }}>
@@ -900,7 +873,7 @@ export default function VMDetail({
       {/* Tab 4: Riwayat Aktivitas Audit */}
       {activeTab === 'audit' && (
         <div className="glass-panel" style={{ padding: '24px' }}>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ShieldCheck size={20} style={{ color: 'var(--ocean-blue)' }} />
             <span>Riwayat Aktivitas & Jejak Audit VM Ini</span>
           </h2>
@@ -929,7 +902,7 @@ export default function VMDetail({
                       <td>
                         <span style={{ 
                           fontSize: '0.75rem', 
-                          fontWeight: 800, 
+                          fontWeight: 700, 
                           background: '#eff6ff', 
                           color: '#1e3a8a', 
                           border: '1px solid #bfdbfe', 
@@ -969,7 +942,7 @@ export default function VMDetail({
       {/* Tab 5: Estimasi Billing & Biaya (Admin Only) */}
       {activeTab === 'billing' && isAdmin && (
         <div className="glass-panel" style={{ padding: '24px' }}>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Receipt size={20} style={{ color: 'var(--ocean-blue)' }} />
             <span>Kalkulasi Tagihan Berbasis Pemakaian (Metering)</span>
           </h2>
@@ -977,39 +950,39 @@ export default function VMDetail({
           {vmBilling ? (
             <div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px', marginBottom: '22px' }}>
-                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Compute ({vm.cpu_cores} vCPU)</div>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#1e3a8a', marginTop: '4px' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#1e3a8a', marginTop: '4px' }}>
                     {formatPrice(vmBilling.cpu_cost_hourly * 730)} <span style={{ fontSize: '0.72rem', fontWeight: 500 }}>/ bln</span>
                   </div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Rp {vmBilling.cpu_cost_hourly?.toFixed(2)}/jam</div>
                 </div>
 
-                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Memory ({Math.round(vm.ram_mb / 1024)} GB)</div>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#059669', marginTop: '4px' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#059669', marginTop: '4px' }}>
                     {formatPrice(vmBilling.ram_cost_hourly * 730)} <span style={{ fontSize: '0.72rem', fontWeight: 500 }}>/ bln</span>
                   </div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Rp {vmBilling.ram_cost_hourly?.toFixed(2)}/jam</div>
                 </div>
 
-                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Storage ({vm.disk_gb} GB)</div>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#b45309', marginTop: '4px' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#b45309', marginTop: '4px' }}>
                     {formatPrice(vmBilling.storage_cost_hourly * 730)} <span style={{ fontSize: '0.72rem', fontWeight: 500 }}>/ bln</span>
                   </div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Rp {vmBilling.storage_cost_hourly?.toFixed(2)}/jam</div>
                 </div>
 
-                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Virtualisasi & Ops</div>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#7c3aed', marginTop: '4px' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
                     {formatPrice(((vmBilling.virt_cost_hourly || 0) + (vmBilling.man_cost_hourly || 0) + (vmBilling.bandwidth_cost_hourly || 0)) * 730)} <span style={{ fontSize: '0.72rem', fontWeight: 500 }}>/ bln</span>
                   </div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>VRT, Man Cost & Bandwidth</div>
                 </div>
 
-                <div style={{ background: '#eff6ff', padding: '16px', borderRadius: '10px', border: '1px solid #bfdbfe' }}>
+                <div style={{ background: '#eff6ff', padding: '16px', borderRadius: '6px', border: '1px solid #bfdbfe' }}>
                   <div style={{ fontSize: '0.78rem', color: '#1e3a8a', fontWeight: 700, textTransform: 'uppercase' }}>Total Estimasi (730 jam)</div>
                   <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>
                     {formatPrice(vmBilling.total_monthly)}
@@ -1021,7 +994,7 @@ export default function VMDetail({
               </div>
             </div>
           ) : (
-            <div style={{ background: '#f8fafc', padding: '24px', borderRadius: '12px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
+            <div style={{ background: '#f8fafc', padding: '24px', borderRadius: '6px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
               <Receipt size={32} style={{ color: 'var(--text-dim)', margin: '0 auto 8px auto' }} />
               <div style={{ fontWeight: 700, color: 'var(--text-main)', marginBottom: '4px' }}>
                 Kalkulasi Tarif Standar

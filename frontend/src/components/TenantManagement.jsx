@@ -71,7 +71,7 @@ export default function TenantManagement({ tenants, onRefresh }) {
                     <Building2 size={24} />
                   </div>
                   <div>
-                    <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>{tenant.name}</h2>
+                    <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>{tenant.name}</h2>
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
                       Identifier: <code style={{ color: '#1e3a8a', fontFamily: 'var(--font-mono)' }}>{tenant.slug}</code> • Status: <span style={{ color: '#059669', fontWeight: 700 }}>{tenant.status}</span>
                     </div>
@@ -108,8 +108,8 @@ export default function TenantManagement({ tenants, onRefresh }) {
                     <span style={{ color: 'var(--text-muted)' }}>Batas Alokasi Virtual Machine</span>
                     <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>{tenant.used_vms || 0} / {tenant.max_vms} VMs ({vmsPct}%)</span>
                   </div>
-                  <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.min(vmsPct, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #0f172a, #1e3a8a)' }}></div>
+                  <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
+                    <div style={{ width: `${Math.min(vmsPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
                   </div>
                 </div>
 
@@ -117,12 +117,12 @@ export default function TenantManagement({ tenants, onRefresh }) {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '5px' }}>
                     <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Cpu size={13} color="#1e3a8a" /> vCPU Compute Pool
+                      <Cpu size={13} color="#0b3d91" aria-hidden="true" /> vCPU Compute Pool
                     </span>
-                    <span style={{ color: '#1e3a8a', fontWeight: 700 }}>{tenant.used_cpu || 0} / {tenant.max_cpu} vCPU ({cpuPct}%)</span>
+                    <span style={{ color: '#0b3d91', fontWeight: 700 }}>{tenant.used_cpu || 0} / {tenant.max_cpu} vCPU ({cpuPct}%)</span>
                   </div>
-                  <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.min(cpuPct, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #1e3a8a, #2563eb)' }}></div>
+                  <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
+                    <div style={{ width: `${Math.min(cpuPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
                   </div>
                 </div>
 
@@ -130,12 +130,12 @@ export default function TenantManagement({ tenants, onRefresh }) {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '5px' }}>
                     <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Database size={13} color="#1e3a8a" /> RAM Allocation
+                      <Database size={13} color="#0b3d91" aria-hidden="true" /> RAM Allocation
                     </span>
                     <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>{tenant.used_ram_gb || 0} / {tenant.max_ram_gb} GB ({ramPct}%)</span>
                   </div>
-                  <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.min(ramPct, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #0f172a, #1e3a8a)' }}></div>
+                  <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
+                    <div style={{ width: `${Math.min(ramPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
                   </div>
                 </div>
 
@@ -143,12 +143,12 @@ export default function TenantManagement({ tenants, onRefresh }) {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '5px' }}>
                     <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <HardDrive size={13} color="#b45309" /> Storage Pool Limit
+                      <HardDrive size={13} color="#4b5563" aria-hidden="true" /> Storage Pool Limit
                     </span>
-                    <span style={{ color: '#b45309', fontWeight: 700 }}>{tenant.used_storage_gb || 0} / {tenant.max_storage_gb} GB ({storagePct}%)</span>
+                    <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>{tenant.used_storage_gb || 0} / {tenant.max_storage_gb} GB ({storagePct}%)</span>
                   </div>
-                  <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.min(storagePct, 100)}%`, height: '100%', background: 'linear-gradient(90deg, #b45309, #d97706)' }}></div>
+                  <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
+                    <div style={{ width: `${Math.min(storagePct, 100)}%`, height: '100%', background: '#4b5563' }}></div>
                   </div>
                 </div>
               </div>
@@ -163,7 +163,7 @@ export default function TenantManagement({ tenants, onRefresh }) {
           <div className="modal-content" style={{ maxWidth: '490px' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>Modify Tenant Quotas</h2>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>Modify Tenant Quotas</h2>
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                   {editingTenant.name}
                 </p>

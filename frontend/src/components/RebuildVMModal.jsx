@@ -140,7 +140,7 @@ export default function RebuildVMModal({ vm, onClose, onRebuildSuccess }) {
               <Disc size={18} />
             </div>
             <div>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 800 }}>Instalasi Ulang OS (Rebuild)</h2>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 700 }}>Instalasi Ulang OS (Rebuild)</h2>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                 Target VM: <strong style={{ color: 'var(--text-main)' }}>{vm?.name}</strong> (Node: {vm?.node_name || vm?.node_id})
               </div>
@@ -219,7 +219,7 @@ export default function RebuildVMModal({ vm, onClose, onRebuildSuccess }) {
           {/* ISO Image Selection */}
           <div className="form-group">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <label className="form-label" style={{ marginBottom: 0 }}>ISO Installation Media — Pilih Versi</label>
+              <label className="form-label" style={{ marginBottom: 0 }}>ISO Installation Media (Pilih Versi)</label>
               {isLoadingIsos && (
                 <span style={{ fontSize: '0.75rem', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <RefreshCw size={12} className="spin" /> Memuat ISO cluster...

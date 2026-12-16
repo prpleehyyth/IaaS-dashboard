@@ -103,34 +103,21 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
 
   return (
     <div>
-      {/* Page Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '26px', flexWrap: 'wrap', gap: '16px' }}>
+      {/* Clean Page Header */}
+      <div className="page-header">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <h1 style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-main)' }}>Manajemen Pengguna & Akses VM</h1>
-            <span style={{ 
-              fontSize: '0.82rem', 
-              background: '#eff6ff', 
-              color: '#1e3a8a', 
-              border: '1px solid #bfdbfe', 
-              padding: '4px 12px', 
-              borderRadius: '8px', 
-              fontWeight: 700 
-            }}>
-              {users.length} Registered Accounts
-            </span>
-          </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
-            Kelola akun Administrator dan delegasikan izin kontrol VM kepada VM Operator pada dashboard.
+          <h1 className="page-title">Pengguna &amp; Akses VM</h1>
+          <p className="page-subtitle">
+            Kelola {users.length} akun terdaftar dan delegasikan izin kontrol virtual machine untuk operator.
           </p>
         </div>
 
         <button 
+          type="button"
           className="btn btn-primary"
           onClick={() => setIsCreateModalOpen(true)}
-          style={{ padding: '10px 20px' }}
         >
-          <UserPlus size={17} strokeWidth={2.4} />
+          <UserPlus size={15} aria-hidden="true" />
           <span>Tambah Pengguna Baru</span>
         </button>
       </div>
@@ -156,24 +143,11 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                 <tr key={u.id}>
                   {/* User info */}
                   <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <div style={{ 
-                        width: '38px', 
-                        height: '38px', 
-                        borderRadius: '10px', 
-                        background: isAdmin ? '#fef3c7' : '#eff6ff',
-                        color: isAdmin ? '#b45309' : '#1e3a8a',
-                        border: isAdmin ? '1px solid #fde68a' : '1px solid #bfdbfe',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}>
-                        {isAdmin ? <ShieldCheck size={19} /> : <UserCheck size={19} />}
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '0.95rem' }}>{u.full_name || u.username}</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>@{u.username} • {u.email}</div>
-                      </div>
+                    <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.88rem' }}>
+                      {u.full_name || u.username}
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-dim)', marginTop: '1px' }}>
+                      <span style={{ fontFamily: 'var(--font-mono)' }}>@{u.username}</span>{u.email ? ` (${u.email})` : ''}
                     </div>
                   </td>
 
@@ -185,31 +159,23 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                   </td>
 
                   {/* Tenant */}
-                  <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
                     {u.tenant_name || 'Organisasi Utama'}
                   </td>
 
                   {/* Accessible VMs */}
                   <td>
                     {isAdmin ? (
-                      <span style={{ fontSize: '0.84rem', color: '#b45309', fontWeight: 700 }}>
-                        Semua Virtual Machine ({vms.length} VM)
+                      <span style={{ fontSize: '0.82rem', color: 'var(--text-main)', fontWeight: 600 }}>
+                        Semua VM ({vms.length})
                       </span>
                     ) : (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ 
-                          fontSize: '0.82rem', 
-                          fontWeight: 700, 
-                          color: u.assigned_vm_count > 0 ? '#059669' : 'var(--text-dim)',
-                          background: u.assigned_vm_count > 0 ? '#ecfdf5' : '#ffffff',
-                          border: u.assigned_vm_count > 0 ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid var(--border-subtle)',
-                          padding: '3px 10px',
-                          borderRadius: '6px'
-                        }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span className="tag-neutral">
                           {u.assigned_vm_count || 0} VM Ditugaskan
                         </span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                          (Power, Backup &amp; Console)
+                          Power, Backup, Konsol
                         </span>
                       </div>
                     )}
@@ -217,33 +183,36 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
 
                   {/* Status */}
                   <td>
-                    <span style={{ fontSize: '0.82rem', color: '#059669', fontWeight: 700 }}>
-                      ● Active Duty
+                    <span className="status-pill online">
+                      <span className="status-dot online" aria-hidden="true" />
+                      Aktif
                     </span>
                   </td>
 
                   {/* Actions */}
                   <td style={{ textAlign: 'right' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
+                    <div className="action-btn-group">
                       {!isAdmin && (
                         <button 
+                          type="button"
                           className="btn btn-secondary btn-sm"
                           onClick={() => openAssignModal(u)}
                           title="Tugaskan Virtual Machine ke Operator"
-                          style={{ color: 'var(--text-main)' }}
                         >
-                          <HardDrive size={13} color="#1e3a8a" />
+                          <HardDrive size={12} aria-hidden="true" />
                           <span>Tugaskan VM</span>
                         </button>
                       )}
 
                       {u.username !== 'admin' && (
                         <button 
+                          type="button"
                           className="btn btn-danger btn-sm"
                           onClick={() => handleDeleteUser(u)}
-                          title="Decommission Account"
+                          title="Hapus akun"
+                          aria-label={`Hapus akun ${u.username}`}
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={12} aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -261,13 +230,13 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
           <div className="modal-content" style={{ maxWidth: '640px' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>Tambah Pengguna Baru</h2>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  Daftarkan akun Administrator atau VM Operator baru untuk akses dashboard
+                <h2 style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)' }}>Tambah Pengguna Baru</h2>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '2px' }}>
+                  Daftarkan akun Administrator atau VM Operator baru untuk akses konsol.
                 </p>
               </div>
-              <button className="btn btn-secondary btn-sm" onClick={() => setIsCreateModalOpen(false)} style={{ padding: '6px' }}>
-                <X size={16} />
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setIsCreateModalOpen(false)} aria-label="Tutup form tambah pengguna" style={{ padding: '6px' }}>
+                <X size={15} aria-hidden="true" />
               </button>
             </div>
 
@@ -286,7 +255,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                     <input 
                       type="text" 
                       className="form-input" 
-                      placeholder="e.g. operator-john"
+                      placeholder="mis. operator-divisi"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       required
@@ -298,7 +267,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                     <input 
                       type="text" 
                       className="form-input" 
-                      placeholder="e.g. John Doe"
+                      placeholder="Masukkan nama lengkap"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       required
@@ -427,7 +396,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
           <div className="modal-content" style={{ maxWidth: '620px' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>Tugaskan Virtual Machine (VM)</h2>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>Tugaskan Virtual Machine (VM)</h2>
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                   Operator: <strong style={{ color: 'var(--text-main)' }}>@{assigningUser.username}</strong>
                 </p>

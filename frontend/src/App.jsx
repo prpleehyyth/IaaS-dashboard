@@ -33,6 +33,7 @@ export default function App() {
   const [users, setUsers] = useState([]);
   const [fleetTelemetry, setFleetTelemetry] = useState({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
@@ -65,6 +66,7 @@ export default function App() {
     }
 
     try {
+      setLoadError('');
       const isAdmin = api.isAdmin();
       // Fetch VMs first so backend reconciles live hypervisor power states before summary counts are read
       const vmData = await api.getVMs();
@@ -119,6 +121,7 @@ export default function App() {
       setLastSyncedAt(new Date());
     } catch (err) {
       console.error("Failed to load cloud state:", err);
+      setLoadError(err.message || 'Gagal memuat status infrastruktur dari server.');
       showToast(err.message, 'error');
     } finally {
       setLoading(false);
@@ -293,24 +296,27 @@ export default function App() {
     return (
       <>
         {toast && (
-          <div style={{
-            position: 'fixed',
-            top: '24px',
-            right: '24px',
-            zIndex: 1000,
-            background: toast.type === 'error' 
-              ? '#b91c1c' 
-              : '#0f172a',
-            border: toast.type === 'error' ? '1px solid #991b1b' : '1px solid #1e3a8a',
-            color: '#ffffff',
-            padding: '12px 22px',
-            borderRadius: '10px',
-            boxShadow: '0 10px 30px rgba(15, 23, 42, 0.25)',
-            fontSize: '0.88rem',
-            fontWeight: 700,
-            animation: 'fadeIn 0.2s ease-out'
-          }}>
-            {toast.message}
+          <div className={`toast-banner ${toast.type === 'error' ? 'error' : 'success'}`} role="status">
+            {toast.type === 'error' ? (
+              <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
+            ) : (
+              <CheckCircle2 size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
+            )}
+            <span style={{ flex: 1, lineHeight: 1.4 }}>{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Tutup notifikasi"
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: '#f9fafb',
+                padding: '2px',
+                display: 'inline-flex',
+              }}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
           </div>
         )}
         <LoginModal onLoginSuccess={handleLoginSuccess} />
@@ -334,9 +340,9 @@ export default function App() {
       {toast && (
         <div className={`toast-banner ${toast.type === 'error' ? 'error' : 'success'}`} role="status">
           {toast.type === 'error' ? (
-            <AlertCircle size={16} color="#fca5a5" style={{ flexShrink: 0 }} />
+            <AlertCircle size={16} color="#fecaca" aria-hidden="true" style={{ flexShrink: 0 }} />
           ) : (
-            <CheckCircle2 size={16} color="#34d399" style={{ flexShrink: 0 }} />
+            <CheckCircle2 size={16} color="#86efac" aria-hidden="true" style={{ flexShrink: 0 }} />
           )}
           <span style={{ flex: 1, lineHeight: 1.4 }}>{toast.message}</span>
           <button
@@ -346,13 +352,12 @@ export default function App() {
             style={{
               border: 'none',
               background: 'transparent',
-              color: 'rgba(248, 250, 252, 0.72)',
-              cursor: 'pointer',
+              color: '#f9fafb',
               padding: '2px',
               display: 'inline-flex',
             }}
           >
-            <X size={14} />
+            <X size={14} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -386,7 +391,7 @@ export default function App() {
             >
               PT PAL Private Cloud
             </button>
-            <ChevronRight size={14} color="#94a3b8" />
+            <ChevronRight size={14} color="#4b5563" aria-hidden="true" />
             {(selectedVMId || selectedClusterId) ? (
               <>
                 <button
@@ -399,7 +404,7 @@ export default function App() {
                 >
                   {selectedVMId ? 'Virtual Machines' : 'Cluster & Host'}
                 </button>
-                <ChevronRight size={14} color="#94a3b8" />
+                <ChevronRight size={14} color="#4b5563" aria-hidden="true" />
                 <strong>{selectedVMId ? 'Detail Instance VM' : 'Detail Cluster'}</strong>
               </>
             ) : (
@@ -414,7 +419,7 @@ export default function App() {
               disabled={isRefreshing}
               title="Muat ulang data real-time dari hypervisor"
             >
-              <RefreshCw size={12} className={isRefreshing ? 'spin' : ''} />
+              <RefreshCw size={12} className={isRefreshing ? 'spin' : ''} aria-hidden="true" />
               <span>{isRefreshing ? 'Menyinkronkan...' : 'Refresh'}</span>
             </button>
 
@@ -422,8 +427,8 @@ export default function App() {
               <span
                 style={{
                   fontFamily: 'var(--font-mono)',
-                  fontSize: '0.72rem',
-                  color: '#64748b',
+                  fontSize: '0.74rem',
+                  color: 'var(--text-dim)',
                 }}
                 title="Terakhir diperbarui"
               >
@@ -431,13 +436,13 @@ export default function App() {
               </span>
             )}
 
-            <span style={{ color: '#e2e8f0' }}>|</span>
+            <span style={{ color: 'var(--border-subtle)' }} aria-hidden="true">|</span>
 
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 500 }}>
-              <span className={`status-dot ${(vms.length > 0 || clusters.length > 0) ? 'online' : 'stopped'}`} />
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 500, color: 'var(--text-muted)' }}>
+              <span className={`status-dot ${(vms.length > 0 || clusters.length > 0) ? 'online' : 'stopped'}`} aria-hidden="true" />
               <span>
                 {user?.role === 'ADMIN'
-                  ? `${clusters.length} Cluster • ${vms.length} VM`
+                  ? `${clusters.length} Cluster, ${vms.length} VM`
                   : `${vms.length} VM Ditugaskan`}
               </span>
             </span>
@@ -490,6 +495,8 @@ export default function App() {
             {activeTab === 'overview' && (
               <DashboardOverview 
                 summary={summary} 
+                loadError={loadError}
+                onRetryLoad={handleManualRefresh}
                 vms={vms}
                 fleetTelemetry={fleetTelemetry}
                 user={user}

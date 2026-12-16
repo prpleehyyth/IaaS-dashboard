@@ -80,9 +80,9 @@ const SIZING_OPTIONS = [
     name: 'Full Custom',
     badge: 'Kustom Bebas',
     desc: 'Konfigurasi mandiri alokasi vCPU, RAM, dan Storage disk dengan Master Rate Card.',
-    color: '#7c3aed',
-    bg: '#f5f3ff',
-    border: '#ddd6fe',
+    color: '#0b3d91',
+    bg: '#eef4fc',
+    border: '#c5d9f5',
     isCustom: true,
     cpu: 4,
     ram: 8,
@@ -134,7 +134,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
   const [firewall, setFirewall] = useState(true);
   const [macAddress, setMacAddress] = useState('');
 
-  // Backup Add-On (Warm / Cold — Proxmox PBS / VMware NetApp or Veeam)
+  // Backup Add-On (Warm / Cold: Proxmox PBS / VMware NetApp or Veeam)
   const [backupMode, setBackupMode] = useState('NONE'); // 'NONE' | 'WARM' | 'COLD'
   const [backupProvider, setBackupProvider] = useState('NETAPP'); // 'NETAPP' | 'VEEAM' (for VMware; Proxmox always PBS)
   const [backupQuotaGB, setBackupQuotaGB] = useState(50);
@@ -158,9 +158,9 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
         name: 'Full Customization',
         badge: 'Kustomisasi Penuh',
         desc: 'Konfigurasi spesifikasi hardware (vCPU, RAM, Disk) secara fleksibel sesuai Master Rate Card.',
-        color: '#7c3aed',
-        bg: '#f5f3ff',
-        border: '#ddd6fe',
+        color: '#0b3d91',
+        bg: '#eef4fc',
+        border: '#c5d9f5',
         rates: baseRates,
       };
     }
@@ -452,19 +452,19 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <div style={{
-                background: 'linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%)',
-                color: '#fff',
+                background: '#eef4fc',
+                color: '#0b3d91',
+                border: '1px solid #c5d9f5',
                 width: '32px',
                 height: '32px',
-                borderRadius: '8px',
+                borderRadius: '4px',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 2px 6px rgba(30, 58, 138, 0.25)'
+                justifyContent: 'center'
               }}>
-                <Server size={18} />
+                <Server size={17} aria-hidden="true" />
               </div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                 Deploy Virtual Machine
               </h2>
             </div>
@@ -549,7 +549,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                         : isPassed 
                           ? '2px solid #3b82f6' 
                           : '2px solid #cbd5e1',
-                      boxShadow: isActive ? '0 0 0 3px rgba(30, 58, 138, 0.15)' : 'none'
+                      boxShadow: 'none'
                     }}>
                       {isPassed ? <Check size={14} strokeWidth={3} /> : step.id}
                     </div>
@@ -623,7 +623,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                   <Layers size={18} style={{ color: '#1e3a8a' }} />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                     Pilih Paket Spesifikasi VM (4 Pilihan):
                   </h3>
                 </div>
@@ -648,14 +648,10 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       onClick={() => handleSelectTier(option.key)}
                       style={{
                         padding: '14px',
-                        borderRadius: '12px',
-                        border: isSelected ? `2px solid ${option.color}` : '1px solid var(--border-subtle)',
-                        background: isSelected ? option.bg : '#ffffff',
-                        boxShadow: isSelected 
-                          ? `0 4px 14px ${option.color}26` 
-                          : '0 1px 3px rgba(0,0,0,0.03)',
+                        borderRadius: '6px',
+                        border: isSelected ? '2px solid var(--navy-primary)' : '1px solid var(--border-subtle)',
+                        background: isSelected ? 'var(--navy-light)' : '#ffffff',
                         cursor: 'pointer',
-                        transition: 'all 0.18s cubic-bezier(0.4, 0, 0.2, 1)',
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between',
@@ -663,21 +659,19 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       }}
                       onMouseEnter={(e) => {
                         if (!isSelected) {
-                          e.currentTarget.style.borderColor = option.color;
-                          e.currentTarget.style.transform = 'translateY(-2px)';
+                          e.currentTarget.style.borderColor = 'var(--border-medium)';
                         }
                       }}
                       onMouseLeave={(e) => {
                         if (!isSelected) {
                           e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                          e.currentTarget.style.transform = 'none';
                         }
                       }}
                     >
                       <div>
                         {/* Title and Active Badge */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px', gap: '6px' }}>
-                          <h4 style={{ fontSize: '0.92rem', fontWeight: 800, color: option.color, margin: 0, lineHeight: 1.25 }}>
+                          <h4 style={{ fontSize: '0.92rem', fontWeight: 700, color: option.color, margin: 0, lineHeight: 1.25 }}>
                             {option.name}
                           </h4>
                           {isSelected && (
@@ -740,15 +734,15 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                             <>
                               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <span style={{ color: 'var(--text-muted)' }}>vCPU:</span>
-                                <strong style={{ color: '#7c3aed' }}>1 - 32 Core</strong>
+                                <strong style={{ color: '#0b3d91' }}>1 - 32 Core</strong>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <span style={{ color: 'var(--text-muted)' }}>RAM:</span>
-                                <strong style={{ color: '#7c3aed' }}>1 - 64 GB</strong>
+                                <strong style={{ color: '#0b3d91' }}>1 - 64 GB</strong>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <span style={{ color: 'var(--text-muted)' }}>Storage:</span>
-                                <strong style={{ color: '#7c3aed' }}>10 - 500 GB</strong>
+                                <strong style={{ color: '#0b3d91' }}>10 - 500 GB</strong>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <span style={{ color: 'var(--text-muted)' }}>Alokasi:</span>
@@ -892,10 +886,9 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                 /* Full Customization Specification Panel */
                 <div style={{
                   background: '#ffffff',
-                  border: '1px solid #ddd6fe',
-                  borderRadius: '12px',
-                  padding: '16px 18px',
-                  boxShadow: '0 2px 12px rgba(124, 58, 237, 0.07)'
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '6px',
+                  padding: '16px 18px'
                 }}>
                   <div style={{ 
                     display: 'flex', 
@@ -903,19 +896,19 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                     alignItems: 'center',
                     marginBottom: '16px',
                     paddingBottom: '12px',
-                    borderBottom: '1px solid #f3e8ff',
+                    borderBottom: '1px solid var(--border-subtle)',
                     flexWrap: 'wrap',
                     gap: '8px'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Sliders size={16} style={{ color: '#7c3aed' }} />
-                      <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#4c1d95' }}>
+                      <Sliders size={15} style={{ color: 'var(--navy-primary)' }} aria-hidden="true" />
+                      <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
                         Konfigurasi Spesifikasi Full Customization
                       </span>
                       <span style={{ 
                         fontSize: '0.7rem', 
                         background: '#f5f3ff', 
-                        color: '#7c3aed', 
+                        color: '#0b3d91', 
                         padding: '2px 8px', 
                         borderRadius: '6px',
                         fontWeight: 600,
@@ -1002,7 +995,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                           <span>RAM Memory (GB):</span>
                         </span>
                         <span style={{ color: '#0284c7', fontWeight: 700, fontSize: '0.88rem' }}>
-                          {ramGB} GB ({ramGB * 1024} MB) — {formatCurrencyIDR(ramGB * activeTierDef.rates.ramMonthly)} / bln
+                          {ramGB} GB ({ramGB * 1024} MB) ({formatCurrencyIDR(ramGB * activeTierDef.rates.ramMonthly)} / bln)
                         </span>
                       </div>
                       <input 
@@ -1144,7 +1137,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Shield size={16} style={{ color: '#0284c7' }} />
-                    <span style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                    <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-main)' }}>
                       Add-On Backup &amp; Restore Mandiri (Warm &amp; Cold):
                     </span>
                   </div>
@@ -1188,7 +1181,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       style={{
                         padding: '5px 10px',
                         fontSize: '0.75rem',
-                        fontWeight: 800,
+                        fontWeight: 700,
                         borderRadius: '6px',
                         border: backupProvider === 'NETAPP' ? '2px solid #0284c7' : '1px solid #cbd5e1',
                         background: backupProvider === 'NETAPP' ? '#f0f9ff' : '#ffffff',
@@ -1204,7 +1197,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       style={{
                         padding: '5px 10px',
                         fontSize: '0.75rem',
-                        fontWeight: 800,
+                        fontWeight: 700,
                         borderRadius: '6px',
                         border: backupProvider === 'VEEAM' ? '2px solid #059669' : '1px solid #cbd5e1',
                         background: backupProvider === 'VEEAM' ? '#ecfdf5' : '#ffffff',
@@ -1255,7 +1248,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                           cursor: 'pointer'
                         }}
                       >
-                        <div style={{ fontSize: '0.8rem', fontWeight: 800, color: isAct ? '#1e3a8a' : 'var(--text-main)' }}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: 700, color: isAct ? '#1e3a8a' : 'var(--text-main)' }}>
                           {isAct ? '✓ ' : ''}{opt.label}
                         </div>
                         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -1277,7 +1270,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                   <Server size={18} style={{ color: '#1e3a8a' }} />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                     Langkah 2: Identitas & Penempatan Cluster Node
                   </h3>
                 </div>
@@ -1324,7 +1317,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                     ) : (
                       clusters.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name} — ({c.type})
+                          {c.name} ({c.type})
                         </option>
                       ))
                     )}
@@ -1414,7 +1407,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                   <Disc size={18} style={{ color: '#1e3a8a' }} />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                     Langkah 3: Sistem Operasi & Media Boot
                   </h3>
                 </div>
@@ -1447,7 +1440,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                   <label className="form-label" style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
                     <Disc size={15} style={{ color: 'var(--ocean-blue)' }} />
-                    <span>Boot / Installer ISO — Pilih Versi (CD-ROM Virtual)</span>
+                    <span>Boot / Installer ISO: Pilih Versi (CD-ROM Virtual)</span>
                   </label>
                   <button
                     type="button"
@@ -1561,7 +1554,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                   <Network size={18} style={{ color: '#1e3a8a' }} />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                     Langkah 4: Konfigurasi Jaringan & VLAN 802.1Q
                   </h3>
                 </div>
@@ -1686,7 +1679,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                         <span>Hypervisor Hardware Firewall</span>
                       </label>
 
-                      <div style={{ fontSize: '0.74rem', background: '#e0e7ff', color: '#1e3a8a', padding: '4px 10px', borderRadius: '6px', fontFamily: 'monospace', fontWeight: 600 }}>
+                      <div style={{ fontSize: '0.74rem', background: '#e0e7ff', color: '#1e3a8a', padding: '4px 10px', borderRadius: '6px', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
                         net0: {networkModel},bridge={networkBridge || 'vmbr0'}{vlanTag && parseInt(vlanTag, 10) > 0 ? `,tag=${vlanTag}` : ''}{firewall ? ',firewall=1' : ',firewall=0'}
                       </div>
                     </div>
@@ -1698,7 +1691,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                 )}
               </div>
 
-              {/* Add-On Backup & Disaster Recovery (Warm / Cold — Proxmox PBS / VMware NetApp) */}
+              {/* Add-On Backup & Disaster Recovery (Warm / Cold: Proxmox PBS / VMware NetApp) */}
               <div style={{
                 background: '#f8fafc',
                 padding: '16px 18px',
@@ -1709,7 +1702,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Shield size={16} style={{ color: selectedCluster?.type === 'VMWARE' ? '#0284c7' : '#c2410c' }} />
-                    <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                    <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
                       Add-On Backup &amp; Disaster Recovery (Warm &amp; Cold)
                     </span>
                   </div>
@@ -1731,7 +1724,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                         border: backupProvider === 'NETAPP' ? '2px solid #0284c7' : '1px solid var(--border-subtle)',
                         background: backupProvider === 'NETAPP' ? '#f0f9ff' : '#ffffff',
                         color: backupProvider === 'NETAPP' ? '#0284c7' : 'var(--text-muted)',
-                        fontWeight: 800,
+                        fontWeight: 700,
                         fontSize: '0.78rem',
                         cursor: 'pointer'
                       }}
@@ -1747,7 +1740,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                         border: backupProvider === 'VEEAM' ? '2px solid #059669' : '1px solid var(--border-subtle)',
                         background: backupProvider === 'VEEAM' ? '#ecfdf5' : '#ffffff',
                         color: backupProvider === 'VEEAM' ? '#059669' : 'var(--text-muted)',
-                        fontWeight: 800,
+                        fontWeight: 700,
                         fontSize: '0.78rem',
                         cursor: 'pointer'
                       }}
@@ -1815,7 +1808,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                          <span style={{ fontSize: '0.82rem', fontWeight: 800, color: isAct ? opt.color : 'var(--text-main)' }}>
+                          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: isAct ? opt.color : 'var(--text-main)' }}>
                             {opt.title}
                           </span>
                           <span style={{ fontSize: '0.68rem', fontWeight: 700, background: isAct ? opt.color : '#e2e8f0', color: isAct ? '#fff' : '#475569', padding: '1px 6px', borderRadius: '6px' }}>
@@ -1898,7 +1891,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                   <CheckCircle2 size={18} style={{ color: '#059669' }} />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                     Langkah 5: Ringkasan & Konfirmasi Provisioning
                   </h3>
                 </div>
@@ -1911,21 +1904,13 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
               <div style={{
                 background: '#ffffff',
                 border: '1px solid var(--border-subtle)',
-                borderRadius: '12px',
+                borderRadius: '6px',
                 overflow: 'hidden',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
                 marginBottom: '16px'
               }}>
-                <div style={{ 
-                  background: '#0f172a', 
-                  color: '#ffffff', 
-                  padding: '12px 18px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
-                }}>
+                <div className="section-header-bar">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Server size={16} />
+                    <Server size={15} aria-hidden="true" />
                     <span style={{ fontSize: '0.9rem', fontWeight: 700 }}>
                       {name || 'vm-untitled'}
                     </span>
@@ -2008,7 +1993,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                     <div>
                       {!noNetwork ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                          <span style={{ background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px', fontFamily: 'monospace', fontSize: '0.76rem' }}>
+                          <span style={{ background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px', fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>
                             Bridge: {networkBridge || 'vmbr0'}
                           </span>
                           <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '2px 6px', borderRadius: '4px', fontSize: '0.76rem', fontWeight: 600 }}>
@@ -2144,10 +2129,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                   display: 'flex', 
                   alignItems: 'center', 
                   gap: '6px', 
-                  fontSize: '0.84rem',
-                  background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-                  borderColor: '#047857',
-                  boxShadow: '0 2px 8px rgba(5, 150, 105, 0.25)'
+                  fontSize: '0.84rem'
                 }}
               >
                 {isSubmitting ? (

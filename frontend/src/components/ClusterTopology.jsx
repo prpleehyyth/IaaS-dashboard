@@ -279,29 +279,33 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
 
   return (
     <div>
-      {/* Header and Filter */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '26px', flexWrap: 'wrap', gap: '16px' }}>
+      {/* Clean Page Header */}
+      <div className="page-header">
         <div>
-          <h1 style={{ fontSize: '1.3rem', fontWeight: 600 }}>Clusters & Compute Nodes</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
-            Controlling {clusters.length} Cluster{clusters.length !== 1 ? 's' : ''} • {totalNodesCount} Bare-Metal Compute Node{totalNodesCount !== 1 ? 's' : ''} ({vmwareCount} VMware + {proxmoxCount} Proxmox)
+          <h1 className="page-title">Cluster &amp; Host Fisik</h1>
+          <p className="page-subtitle">
+            Mengelola {clusters.length} cluster dan {totalNodesCount} host fisik ({vmwareCount} VMware vSphere, {proxmoxCount} Proxmox VE).
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          {/* Cluster Filter Buttons */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           {clusters.length > 0 && (
-            <div style={{ display: 'flex', background: 'rgba(240, 244, 248, 0.9)', padding: '4px', borderRadius: '10px', border: '1px solid var(--border-subtle)', gap: '4px' }}>
+            <div className="filter-chip-group" role="group" aria-label="Filter cluster">
               <button
-                className={`btn btn-sm ${selectedClusterFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'}`}
+                type="button"
+                className={`filter-chip ${selectedClusterFilter === 'ALL' ? 'active' : ''}`}
+                aria-pressed={selectedClusterFilter === 'ALL'}
                 onClick={() => setSelectedClusterFilter('ALL')}
               >
-                All ({clusters.length})
+                <span>Semua</span>
+                <span className="filter-chip-count">{clusters.length}</span>
               </button>
               {clusters.map(c => (
                 <button
                   key={c.id}
-                  className={`btn btn-sm ${selectedClusterFilter === c.id ? 'btn-primary' : 'btn-secondary'}`}
+                  type="button"
+                  className={`filter-chip ${selectedClusterFilter === c.id ? 'active' : ''}`}
+                  aria-pressed={selectedClusterFilter === c.id}
                   onClick={() => setSelectedClusterFilter(c.id)}
                 >
                   {c.name.split(' ')[0]} {c.name.split(' ')[1] || ''}
@@ -311,240 +315,191 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
           )}
 
           <button 
+            type="button"
             className="btn btn-secondary btn-sm"
             onClick={handleRefresh}
-            title="Refresh Node Telemetry"
-            style={{ padding: '7px 14px' }}
+            title="Muat ulang telemetri host"
           >
-            <RefreshCw size={14} className={isRefreshing ? 'spin' : ''} />
-            <span>Poll Telemetry</span>
+            <RefreshCw size={13} className={isRefreshing ? 'spin' : ''} aria-hidden="true" />
+            <span>Segarkan</span>
           </button>
 
           {isAdmin && (
             <>
               <button
+                type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => setIsAddClusterOpen(true)}
-                style={{ padding: '7px 14px' }}
               >
-                <Plus size={14} strokeWidth={2.5} />
-                <span>Connect Cluster</span>
+                <Plus size={14} aria-hidden="true" />
+                <span>Hubungkan Cluster</span>
               </button>
 
               <button
-                className="btn btn-secondary btn-sm"
+                type="button"
+                className="btn btn-danger btn-sm"
                 onClick={handleResetVirgin}
-                title="Wipe database back to 100% clean/virgin state"
-                style={{ padding: '7px 12px', color: '#b91c1c' }}
+                title="Bersihkan seluruh data cluster dan VM"
               >
-                <RotateCcw size={13} />
-                <span>Reset to Virgin</span>
+                <RotateCcw size={13} aria-hidden="true" />
+                <span>Reset Data</span>
               </button>
             </>
           )}
         </div>
       </div>
 
-      {/* Empty State: Virgin Environment */}
+      {/* Empty State */}
       {clusters.length === 0 ? (
-        <div className="glass-panel" style={{ padding: '60px 30px', textAlign: 'center' }}>
-          <div style={{
-            width: '64px',
-            height: '64px',
-            borderRadius: '16px',
-            background: '#eff6ff',
-            color: '#1e3a8a',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 18px auto',
-            border: '1px solid #bfdbfe'
-          }}>
-            <Layers size={32} />
-          </div>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '8px' }}>
-            No Hypervisor Clusters Registered (Virgin Environment)
+        <div className="glass-panel empty-state" style={{ padding: '44px 24px' }}>
+          <span className="empty-state-icon">
+            <Layers size={20} aria-hidden="true" />
+          </span>
+          <h2 style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-main)' }}>
+            Belum ada cluster hypervisor terdaftar
           </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', maxWidth: '560px', margin: '0 auto 24px auto', lineHeight: 1.6 }}>
-            The database is currently clean and virgin with 0 mock clusters and 0 virtual machines. Register your Proxmox VE or VMware vSphere endpoint below to start orchestrating real hardware nodes.
+          <p style={{ color: 'var(--text-dim)', fontSize: '0.84rem', maxWidth: '480px', lineHeight: 1.55 }}>
+            Daftarkan endpoint Proxmox VE atau VMware vSphere untuk memindai host fisik dan mulai mengelola virtual machine.
           </p>
           {isAdmin && (
             <button 
+              type="button"
               className="btn btn-primary"
               onClick={() => setIsAddClusterOpen(true)}
-              style={{ padding: '10px 22px' }}
+              style={{ marginTop: '6px' }}
             >
-              <Plus size={16} strokeWidth={2.5} />
-              <span>Connect First Hypervisor Cluster</span>
+              <Plus size={15} aria-hidden="true" />
+              <span>Hubungkan Cluster Pertama</span>
             </button>
           )}
         </div>
       ) : (
         /* Cluster Sections */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {filteredClusters.map((cluster) => {
             const isVMware = cluster.type === 'VMWARE';
             const nodes = cluster.nodes || [];
 
             return (
-              <div key={cluster.id} className="glass-panel" style={{ padding: '26px' }}>
-                {/* Cluster Title Banner */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '22px', paddingBottom: '18px', borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap', gap: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                    <div style={{ 
-                      width: '44px', 
-                      height: '44px', 
-                      borderRadius: '12px', 
-                      background: isVMware ? '#eff6ff' : '#fff7ed',
-                      color: isVMware ? '#1e3a8a' : '#c2410c',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      border: `1px solid ${isVMware ? '#bfdbfe' : '#fed7aa'}`
-                    }}>
-                      <Layers size={24} />
-                    </div>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <h2 
-                          onClick={() => onNavigateCluster && onNavigateCluster(cluster.id)}
-                          style={{ 
-                            fontSize: '1.3rem', 
-                            fontWeight: 800, 
-                            cursor: onNavigateCluster ? 'pointer' : 'default',
-                            textDecoration: onNavigateCluster ? 'underline dotted' : 'none'
-                          }}
-                          title="Buka Halaman Detail Cluster & Host"
-                        >
-                          {cluster.name}
-                        </h2>
-                        <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>{cluster.type}</span>
-                        {cluster.version && (
-                          <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '2px 8px', borderRadius: '6px', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0' }}>
-                            {cluster.version}
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span>Endpoint: <code style={{ color: '#1e3a8a', fontFamily: 'var(--font-mono)' }}>{cluster.endpoint}</code></span>
-                        <span>• Datacenter: <strong style={{ color: 'var(--text-main)' }}>{cluster.datacenter}</strong></span>
-                        {cluster.auth_user && (
-                          <span>• Auth: <code style={{ fontSize: '0.74rem', background: '#f1f5f9', padding: '1px 5px', borderRadius: '4px', color: '#334155' }}>{cluster.auth_user}</code></span>
-                        )}
-                        <span style={{ 
-                          fontSize: '0.72rem', 
-                          fontWeight: 600, 
-                          padding: '1px 6px', 
-                          borderRadius: '4px', 
-                          background: cluster.insecure_ssl ? '#fef3c7' : '#f0fdf4', 
-                          color: cluster.insecure_ssl ? '#b45309' : '#15803d',
-                          border: `1px solid ${cluster.insecure_ssl ? '#fde68a' : '#bbf7d0'}`
-                        }}>
-                          {cluster.insecure_ssl ? 'SSL: Insecure (Self-Signed)' : 'SSL: Verified'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 600 }}>STATUS CLUSTER</div>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)' }}>{nodes.length} Physical Node{nodes.length !== 1 ? 's' : ''}</div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: nodes.length > 0 ? 'rgba(16, 185, 129, 0.08)' : 'rgba(100, 116, 139, 0.08)', padding: '6px 14px', borderRadius: '4px', border: nodes.length > 0 ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid rgba(100, 116, 139, 0.25)' }}>
-                      <span className={`status-dot ${nodes.length > 0 ? 'online' : 'stopped'}`}></span>
-                      <span style={{ fontSize: '0.78rem', color: nodes.length > 0 ? '#059669' : 'var(--text-muted)', fontWeight: 700 }}>
-                        {nodes.length > 0 ? 'Cluster Ready' : 'Awaiting Nodes'}
+              <div key={cluster.id} className="glass-panel" style={{ padding: '20px' }}>
+                {/* Cluster Header */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap', gap: '12px' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="vm-link-title"
+                        onClick={() => onNavigateCluster && onNavigateCluster(cluster.id)}
+                        style={{ fontSize: '1.08rem', fontWeight: 700 }}
+                        title="Buka halaman detail cluster"
+                      >
+                        {cluster.name}
+                      </button>
+                      <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>{cluster.type}</span>
+                      {cluster.version && (
+                        <span className="tag-neutral">{cluster.version}</span>
+                      )}
+                      <span className={`status-pill ${nodes.length > 0 ? 'online' : 'stopped'}`}>
+                        <span className={`status-dot ${nodes.length > 0 ? 'online' : 'stopped'}`} aria-hidden="true" />
+                        {nodes.length > 0 ? `${nodes.length} Host Aktif` : 'Menunggu Host'}
                       </span>
                     </div>
-
-                    {isAdmin && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '6px' }}>
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => onNavigateCluster && onNavigateCluster(cluster.id)}
-                          title="Buka Halaman Detail Cluster & Host"
-                          style={{ padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '5px' }}
-                        >
-                          <ExternalLink size={13} />
-                          <span>Detail Cluster</span>
-                        </button>
-
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => handleSyncCluster(cluster)}
-                          disabled={syncingClusterId === cluster.id}
-                          title="Query Hypervisor API and auto-discover bare-metal nodes & existing VMs"
-                          style={{ padding: '6px 12px' }}
-                        >
-                          <RefreshCw size={13} className={syncingClusterId === cluster.id ? 'spin' : ''} />
-                          <span>{syncingClusterId === cluster.id ? 'Syncing...' : 'Sync Cluster'}</span>
-                        </button>
-
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => {
-                            setActiveClusterForNode(cluster);
-                            setNodeName(`${cluster.id}-node-${(cluster.nodes?.length || 0) + 1}`);
-                            setNodeIP('192.168.1.' + (100 + (cluster.nodes?.length || 0) + 1));
-                          }}
-                          title="Add Bare-Metal Node Manually"
-                          style={{ padding: '6px 12px' }}
-                        >
-                          <Plus size={13} />
-                          <span>Add Node</span>
-                        </button>
-
-                        <button
-                          className="btn btn-danger btn-sm"
-                          onClick={() => handleDeleteCluster(cluster)}
-                          title="Delete Cluster"
-                          style={{ padding: '6px 9px' }}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    )}
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '5px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      <span>Endpoint: <code style={{ color: 'var(--text-main)', fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>{cluster.endpoint}</code></span>
+                      <span>Datacenter: <strong style={{ color: 'var(--text-main)' }}>{cluster.datacenter}</strong></span>
+                      {cluster.auth_user && (
+                        <span>Auth: <code style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{cluster.auth_user}</code></span>
+                      )}
+                      <span className={cluster.insecure_ssl ? 'tag-warm' : 'tag-neutral'}>
+                        {cluster.insecure_ssl ? 'SSL: Self-Signed' : 'SSL: Verified'}
+                      </span>
+                    </div>
                   </div>
+
+                  {isAdmin && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onNavigateCluster && onNavigateCluster(cluster.id)}
+                      >
+                        Detail Cluster
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => handleSyncCluster(cluster)}
+                        disabled={syncingClusterId === cluster.id}
+                        title="Pindai host dan VM dari API hypervisor"
+                      >
+                        <RefreshCw size={12} className={syncingClusterId === cluster.id ? 'spin' : ''} aria-hidden="true" />
+                        <span>{syncingClusterId === cluster.id ? 'Menyinkronkan...' : 'Sync Cluster'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setActiveClusterForNode(cluster);
+                          setNodeName(`${cluster.id}-node-${(cluster.nodes?.length || 0) + 1}`);
+                          setNodeIP('192.168.1.' + (100 + (cluster.nodes?.length || 0) + 1));
+                        }}
+                        title="Tambah host fisik secara manual"
+                      >
+                        <Plus size={12} aria-hidden="true" />
+                        <span>Tambah Host</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => handleDeleteCluster(cluster)}
+                        title="Hapus Cluster"
+                        aria-label={`Hapus cluster ${cluster.name}`}
+                        style={{ padding: '5px 8px' }}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Nodes Grid */}
                 {nodes.length === 0 ? (
-                  <div style={{ padding: '36px 20px', textAlign: 'center', background: '#f8fafc', borderRadius: '12px', border: '1px dashed var(--border-subtle)' }}>
-                    <Server size={30} color="var(--text-dim)" style={{ margin: '0 auto 8px auto' }} />
-                    <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>No Physical Nodes Registered</div>
-                    <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '4px', maxWidth: '520px', margin: '4px auto 16px auto', lineHeight: 1.5 }}>
-                      Click <strong>Sync Cluster</strong> to query the hypervisor endpoint (<code style={{ fontSize: '0.78rem' }}>{cluster.endpoint}</code>) and automatically discover all compute hosts and VMs, or add bare-metal nodes manually.
+                  <div style={{ padding: '28px 20px', textAlign: 'center', background: 'var(--bg-dark)', borderRadius: '6px', border: '1px dashed var(--border-medium)' }}>
+                    <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-main)' }}>Belum ada host fisik terdaftar</div>
+                    <p style={{ fontSize: '0.82rem', color: 'var(--text-dim)', maxWidth: '480px', margin: '4px auto 14px auto', lineHeight: 1.5 }}>
+                      Klik <strong>Sync Cluster</strong> untuk memindai host dari endpoint (<code style={{ fontSize: '0.78rem' }}>{cluster.endpoint}</code>) atau tambahkan host fisik secara manual.
                     </p>
                     {isAdmin && (
-                      <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: '8px' }}>
                         <button
+                          type="button"
                           className="btn btn-primary btn-sm"
                           onClick={() => handleSyncCluster(cluster)}
                           disabled={syncingClusterId === cluster.id}
-                          style={{ padding: '7px 16px' }}
                         >
-                          <RefreshCw size={13} className={syncingClusterId === cluster.id ? 'spin' : ''} />
-                          <span>{syncingClusterId === cluster.id ? 'Discovering...' : 'Sync Cluster'}</span>
+                          <RefreshCw size={12} className={syncingClusterId === cluster.id ? 'spin' : ''} aria-hidden="true" />
+                          <span>{syncingClusterId === cluster.id ? 'Memindai...' : 'Sync Cluster'}</span>
                         </button>
                         <button
+                          type="button"
                           className="btn btn-secondary btn-sm"
                           onClick={() => {
                             setActiveClusterForNode(cluster);
                             setNodeName(`${cluster.id}-node-01`);
                             setNodeIP('192.168.1.101');
                           }}
-                          style={{ padding: '7px 14px' }}
                         >
-                          <Plus size={13} />
-                          <span>Add Manually</span>
+                          <Plus size={12} aria-hidden="true" />
+                          <span>Tambah Manual</span>
                         </button>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '16px' }}>
                     {nodes.map((node) => {
                       const ramPct = node.ram_total_gb > 0 ? Math.round((node.ram_usage_gb / node.ram_total_gb) * 100) : 0;
                       const storagePct = node.storage_total_gb > 0 ? Math.round((node.storage_usage_gb / node.storage_total_gb) * 100) : 0;
@@ -554,25 +509,16 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                         <div 
                           key={node.id} 
                           style={{ 
-                            background: 'rgba(240, 244, 248, 0.7)', 
+                            background: '#ffffff', 
                             border: '1px solid var(--border-subtle)', 
-                            borderRadius: '14px', 
-                            padding: '20px',
-                            transition: 'all 0.25s ease'
-                          }}
-                          onMouseEnter={(e) => { 
-                            e.currentTarget.style.borderColor = '#eff6ff'; 
-                            e.currentTarget.style.boxShadow = '0 4px 16px rgba(2, 132, 199, 0.08)';
-                          }}
-                          onMouseLeave={(e) => { 
-                            e.currentTarget.style.borderColor = 'var(--border-subtle)'; 
-                            e.currentTarget.style.boxShadow = 'none';
+                            borderRadius: '6px', 
+                            padding: '16px',
                           }}
                         >
                           {/* Node Header */}
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                             <div>
-                              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <Server size={17} color="#1e3a8a" />
                                 <span>{node.name}</span>
                               </div>
@@ -623,7 +569,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                                 <div style={{ 
                                   width: `${Math.min(node.cpu_usage_pct, 100)}%`, 
                                   height: '100%', 
-                                  background: node.cpu_usage_pct > 80 ? 'var(--accent-rose)' : 'linear-gradient(90deg, #0f172a, #1e3a8a)' 
+                                  background: node.cpu_usage_pct > 80 ? 'var(--accent-rose)' : '#0b3d91' 
                                 }}></div>
                               </div>
                             </div>
@@ -632,15 +578,15 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                             <div>
                               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
                                 <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                                  <Database size={13} color="#1e3a8a" /> RAM Usage
+                                  <Database size={13} color="#0b3d91" aria-hidden="true" /> RAM Usage
                                 </span>
                                 <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>{node.ram_usage_gb} / {node.ram_total_gb} GB ({ramPct}%)</span>
                               </div>
-                              <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
+                              <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
                                 <div style={{ 
                                   width: `${Math.min(ramPct, 100)}%`, 
                                   height: '100%', 
-                                  background: 'linear-gradient(90deg, #1e3a8a, #2563eb)' 
+                                  background: '#0b3d91' 
                                 }}></div>
                               </div>
                             </div>
@@ -649,15 +595,15 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                             <div>
                               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
                                 <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                                  <HardDrive size={13} color="#0f172a" /> Local / SAN Pool
+                                  <HardDrive size={13} color="#4b5563" aria-hidden="true" /> Local / SAN Pool
                                 </span>
                                 <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>{node.storage_usage_gb} / {node.storage_total_gb} GB ({storagePct}%)</span>
                               </div>
-                              <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
+                              <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
                                 <div style={{ 
                                   width: `${Math.min(storagePct, 100)}%`, 
                                   height: '100%', 
-                                  background: 'linear-gradient(90deg, #0f172a, #1e3a8a)' 
+                                  background: '#4b5563' 
                                 }}></div>
                               </div>
                             </div>
@@ -679,7 +625,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
           <div className="modal-content" style={{ maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-main)' }}>Connect Hypervisor Cluster</h2>
+                <h2 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-main)' }}>Connect Hypervisor Cluster</h2>
                 <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                   Establish real-time API connection to Proxmox VE or VMware vSphere cluster
                 </p>
@@ -692,7 +638,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
             <form onSubmit={handleCreateCluster}>
               <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {clusterError && (
-                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '12px 14px', borderRadius: '10px', color: '#dc2626', fontSize: '0.86rem', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '12px 14px', borderRadius: '6px', color: '#dc2626', fontSize: '0.86rem', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                     <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
                     <div>
                       <div style={{ fontWeight: 700 }}>Connection / Registration Error</div>
@@ -709,7 +655,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                       onClick={() => handleTypeChange('PROXMOX')}
                       style={{
                         padding: '14px 16px',
-                        borderRadius: '12px',
+                        borderRadius: '6px',
                         cursor: 'pointer',
                         border: clusterType === 'PROXMOX' ? '2px solid #ea580c' : '1px solid var(--border-subtle)',
                         background: clusterType === 'PROXMOX' ? 'rgba(234, 88, 12, 0.06)' : '#f8fafc',
@@ -717,7 +663,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                        <span style={{ fontSize: '0.95rem', fontWeight: 800, color: clusterType === 'PROXMOX' ? '#c2410c' : 'var(--text-main)' }}>
+                        <span style={{ fontSize: '0.95rem', fontWeight: 700, color: clusterType === 'PROXMOX' ? '#c2410c' : 'var(--text-main)' }}>
                           Proxmox VE
                         </span>
                         <span className="badge-proxmox" style={{ fontSize: '0.7rem' }}>PVE 7 / 8</span>
@@ -731,7 +677,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                       onClick={() => handleTypeChange('VMWARE')}
                       style={{
                         padding: '14px 16px',
-                        borderRadius: '12px',
+                        borderRadius: '6px',
                         cursor: 'pointer',
                         border: clusterType === 'VMWARE' ? '2px solid #1e3a8a' : '1px solid var(--border-subtle)',
                         background: clusterType === 'VMWARE' ? 'rgba(30, 58, 138, 0.06)' : '#f8fafc',
@@ -739,7 +685,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                        <span style={{ fontSize: '0.95rem', fontWeight: 800, color: clusterType === 'VMWARE' ? '#1e3a8a' : 'var(--text-main)' }}>
+                        <span style={{ fontSize: '0.95rem', fontWeight: 700, color: clusterType === 'VMWARE' ? '#1e3a8a' : 'var(--text-main)' }}>
                           VMware vSphere
                         </span>
                         <span className="badge-vmware" style={{ fontSize: '0.7rem' }}>vCenter 7 / 8</span>
@@ -808,11 +754,11 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                   background: 'rgba(241, 245, 249, 0.7)', 
                   border: '1px solid var(--border-subtle)', 
                   padding: '16px', 
-                  borderRadius: '12px' 
+                  borderRadius: '6px' 
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                     <Key size={16} color="#1e3a8a" />
-                    <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                    <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
                       {clusterType === 'PROXMOX' ? 'Proxmox API Token Credentials' : 'vCenter Server Credentials'}
                     </span>
                   </div>
@@ -853,7 +799,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                 </div>
 
                 {/* Security and Auto-Discovery Options */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                   <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer' }}>
                     <input 
                       type="checkbox" 
@@ -908,7 +854,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                   </div>
 
                   {isTesting && (
-                    <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: '12px 14px', borderRadius: '10px', color: '#15803d', fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: '12px 14px', borderRadius: '6px', color: '#15803d', fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <RefreshCw size={16} className="spin" />
                       <span>Connecting to {clusterType} API endpoint at <strong>{endpoint}</strong>...</span>
                     </div>
@@ -919,9 +865,9 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                       background: testResult.success ? '#f0fdf4' : '#fef2f2', 
                       border: `1px solid ${testResult.success ? '#bbf7d0' : '#fecaca'}`, 
                       padding: '14px', 
-                      borderRadius: '10px' 
+                      borderRadius: '6px' 
                     }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: testResult.success ? '#15803d' : '#dc2626', fontWeight: 800, fontSize: '0.9rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: testResult.success ? '#15803d' : '#dc2626', fontWeight: 700, fontSize: '0.9rem' }}>
                         {testResult.success ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
                         <span>{testResult.success ? 'Hypervisor Connection Verified!' : 'Connection Attempt Failed'}</span>
                       </div>
@@ -987,7 +933,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
           <div className="modal-content" style={{ maxWidth: '580px' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>Add Compute Node</h2>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>Add Compute Node</h2>
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                   Register physical host to cluster: <strong style={{ color: '#1e3a8a' }}>{activeClusterForNode.name}</strong>
                 </p>

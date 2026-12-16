@@ -145,27 +145,12 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
 
   return (
     <div>
-      {/* Header */}
-      <div style={{ marginBottom: '26px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
+      {/* Clean Page Header */}
+      <div className="page-header">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-main)' }}>Konfigurasi Master Rate Card</h1>
-            <span
-              style={{
-                fontSize: '0.8rem',
-                background: '#eff6ff',
-                color: '#1e3a8a',
-                border: '1px solid #bfdbfe',
-                padding: '3px 10px',
-                borderRadius: '6px',
-                fontWeight: 700,
-              }}
-            >
-              Netto • 730 Jam / Bulan
-            </span>
-          </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
-            Sesuaikan tarif satuan Master Rate Card &amp; paket jaringan aktif yang digunakan dalam perhitungan tagihan VM.
+          <h1 className="page-title">Konfigurasi Master Rate Card</h1>
+          <p className="page-subtitle">
+            Sesuaikan tarif satuan netto (730 jam/bulan) dan paket jaringan aktif untuk perhitungan tagihan VM.
           </p>
         </div>
 
@@ -174,9 +159,8 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={onNavigateBilling}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <Receipt size={14} />
+            <Receipt size={13} aria-hidden="true" />
             <span>Lihat Laporan &amp; Kalkulator</span>
           </button>
         )}
@@ -198,93 +182,73 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
 
       {/* Scheme / Tier Preset Cards */}
       <div style={{ marginBottom: '28px' }}>
-        <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px' }}>
+        <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>
           Pilih Skema Master Rate / Tier Aktif:
         </div>
         <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
           Klik salah satu skema di bawah untuk memuat nilai tarif resmi Master Rate Card secara otomatis.
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '14px' }}>
           {Object.entries(TIER_DEFINITIONS).map(([key, tier]) => {
             const isSelected = activeTier === key;
             return (
               <div
                 key={key}
-                onClick={() => selectTier(key)}
                 className="glass-panel"
                 style={{
-                  padding: '20px',
-                  cursor: 'pointer',
-                  border: isSelected ? `2px solid ${tier.color}` : '1px solid var(--border-subtle)',
-                  background: isSelected ? tier.bg : '#ffffff',
-                  boxShadow: isSelected ? '0 8px 24px rgba(30, 58, 138, 0.12)' : 'none',
-                  transition: 'all 0.2s ease',
+                  padding: '16px',
+                  border: isSelected ? '2px solid var(--navy-primary)' : '1px solid var(--border-subtle)',
+                  background: isSelected ? 'var(--navy-light)' : '#ffffff',
                   position: 'relative',
                 }}
               >
                 {isSelected && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: '12px',
-                      right: '12px',
-                      background: tier.color,
-                      color: '#fff',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: '12px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                    }}
+                  <span
+                    className="badge-vmware"
+                    style={{ position: 'absolute', top: '12px', right: '12px' }}
                   >
-                    <CheckCircle2 size={12} />
-                    <span>Aktif</span>
-                  </div>
+                    Aktif
+                  </span>
                 )}
 
-                <div style={{ fontSize: '1rem', fontWeight: 800, color: tier.color, marginBottom: '4px', paddingRight: '64px' }}>
+                <div style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '4px', paddingRight: '56px' }}>
                   {tier.name}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '14px', minHeight: '38px' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginBottom: '12px', minHeight: '36px' }}>
                   {tier.desc}
                 </div>
 
-                <div style={{ background: '#ffffff', padding: '12px', borderRadius: '8px', border: '1px solid rgba(0,0,0,0.06)', fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: '4px', border: '1px solid var(--border-subtle)', fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '5px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>vCPU (CMP-CPU):</span>
-                    <strong style={{ color: '#1e3a8a' }}>{formatCurrencyIDR(tier.rates.cpuMonthly)} / bln</strong>
+                    <span style={{ color: 'var(--text-dim)' }}>vCPU (CMP-CPU)</span>
+                    <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(tier.rates.cpuMonthly)} / bln</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>RAM (CMP-RAM):</span>
-                    <strong style={{ color: '#059669' }}>{formatCurrencyIDR(tier.rates.ramMonthly)} / GB / bln</strong>
+                    <span style={{ color: 'var(--text-dim)' }}>RAM (CMP-RAM)</span>
+                    <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(tier.rates.ramMonthly)} / GB / bln</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>SSD SATA (STR-SSATA):</span>
-                    <strong style={{ color: '#b45309' }}>{formatCurrencyIDR(tier.rates.storageRates['STR-SSATA'].monthly)} / GB / bln</strong>
+                    <span style={{ color: 'var(--text-dim)' }}>SSD SATA (STR-SSATA)</span>
+                    <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(tier.rates.storageRates['STR-SSATA'].monthly)} / GB / bln</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Paket Jaringan ({tier.networkPackage}):</span>
-                    <strong style={{ color: '#0f766e' }}>{formatCurrencyIDR(tier.rates.bandwidthMonthly)} / VM</strong>
+                    <span style={{ color: 'var(--text-dim)' }}>Jaringan ({tier.networkPackage})</span>
+                    <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(tier.rates.bandwidthMonthly)} / VM</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Setup (OTC-STP):</span>
-                    <strong style={{ color: '#64748b' }}>{formatCurrencyIDR(tier.rates.setupFeeOTC)} (1x)</strong>
+                    <span style={{ color: 'var(--text-dim)' }}>Setup (OTC-STP)</span>
+                    <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(tier.rates.setupFeeOTC)} (1x)</strong>
                   </div>
                 </div>
 
                 <button
                   type="button"
                   className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ width: '100%', marginTop: '14px' }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    selectTier(key);
-                  }}
+                  style={{ width: '100%', marginTop: '12px' }}
+                  onClick={() => selectTier(key)}
                 >
-                  {isSelected ? '✓ Skema Terpilih' : 'Terapkan Skema Ini'}
+                  {isSelected ? 'Skema Aktif' : 'Terapkan Skema Ini'}
                 </button>
               </div>
             );
@@ -332,10 +296,10 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
             <div className="form-group" style={{ marginBottom: '16px' }}>
               <label className="form-label">Tipe Storage Bawaan (Default Disk)</label>
               <select className="form-select" value={storageType} onChange={(e) => handleStorageTypeChange(e.target.value)}>
-                <option value="STR-HSATA">STR-HSATA: HDD SATA 7.2K RPM — Rp 500/GB/bln (Rp 500rb/TB)</option>
-                <option value="STR-HSAS">STR-HSAS: HDD SAS 10K/15K RPM — Rp 800/GB/bln (Rp 800rb/TB)</option>
-                <option value="STR-SSATA">STR-SSATA: SSD SATA Enterprise 6Gbps — Rp 1.100/GB/bln (Rp 1,1jt/TB)</option>
-                <option value="STR-SSAS">STR-SSAS: SSD SAS Enterprise 12Gbps — Rp 1.400/GB/bln (Rp 1,4jt/TB)</option>
+                <option value="STR-HSATA">STR-HSATA: HDD SATA 7.2K RPM (Rp 500/GB/bln, Rp 500rb/TB)</option>
+                <option value="STR-HSAS">STR-HSAS: HDD SAS 10K/15K RPM (Rp 800/GB/bln, Rp 800rb/TB)</option>
+                <option value="STR-SSATA">STR-SSATA: SSD SATA Enterprise 6Gbps (Rp 1.100/GB/bln, Rp 1,1jt/TB)</option>
+                <option value="STR-SSAS">STR-SSAS: SSD SAS Enterprise 12Gbps (Rp 1.400/GB/bln, Rp 1,4jt/TB)</option>
               </select>
             </div>
 
@@ -426,38 +390,38 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
           </div>
         </div>
 
-        {/* Benchmark Simulation Card */}
-        <div className="glass-panel" style={{ padding: '20px 24px', background: '#f8fafc', marginBottom: '24px', borderLeft: '4px solid var(--ocean-blue)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-            <span style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-main)' }}>
-              Simulasi Benchmark VM RAB (4 vCPU, 8 GB RAM, 250 GB {storageType})
+        {/* Benchmark Simulation Panel */}
+        <div className="glass-panel" style={{ padding: '16px 20px', marginBottom: '20px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-main)' }}>
+              Simulasi Benchmark VM (4 vCPU, 8 GB RAM, 250 GB {storageType})
             </span>
-            <span style={{ fontSize: '0.8rem', background: '#e0e7ff', color: '#1e3a8a', padding: '3px 10px', borderRadius: '6px', fontWeight: 700 }}>
+            <span className="badge-vmware">
               {getTierDefinition(activeTier).name}
             </span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '14px', fontSize: '0.82rem' }}>
             <div>
-              <div style={{ color: 'var(--text-muted)' }}>Compute (4 vCPU):</div>
-              <div style={{ fontWeight: 700, color: '#1e3a8a' }}>{formatCurrencyIDR(simCpuMonthly)}/bln</div>
+              <div style={{ color: 'var(--text-dim)' }}>Compute (4 vCPU)</div>
+              <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(simCpuMonthly)}/bln</div>
             </div>
             <div>
-              <div style={{ color: 'var(--text-muted)' }}>Memory (8 GB):</div>
-              <div style={{ fontWeight: 700, color: '#059669' }}>{formatCurrencyIDR(simRamMonthly)}/bln</div>
+              <div style={{ color: 'var(--text-dim)' }}>Memory (8 GB)</div>
+              <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(simRamMonthly)}/bln</div>
             </div>
             <div>
-              <div style={{ color: 'var(--text-muted)' }}>Primary Storage (250 GB):</div>
-              <div style={{ fontWeight: 700, color: '#b45309' }}>{formatCurrencyIDR(simStorageMonthly)}/bln</div>
+              <div style={{ color: 'var(--text-dim)' }}>Primary Storage (250 GB)</div>
+              <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(simStorageMonthly)}/bln</div>
             </div>
             <div>
-              <div style={{ color: 'var(--text-muted)' }}>VRT + Man Cost + Net:</div>
-              <div style={{ fontWeight: 700, color: '#7c3aed' }}>{formatCurrencyIDR(simVirtMonthly + simManMonthly + simNetMonthly)}/bln</div>
+              <div style={{ color: 'var(--text-dim)' }}>VRT + Man Cost + Net</div>
+              <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(simVirtMonthly + simManMonthly + simNetMonthly)}/bln</div>
             </div>
-            <div style={{ borderLeft: '2px solid #cbd5e1', paddingLeft: '12px' }}>
-              <div style={{ color: 'var(--text-muted)' }}>Total Bulanan (Tanpa Sec/Backup):</div>
-              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>{formatCurrencyIDR(simTotalMonthly)}</div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>≈ Rp {formatNumber(simTotalHourly, 2)} / jam</div>
+            <div style={{ borderLeft: '1px solid var(--border-subtle)', paddingLeft: '14px' }}>
+              <div style={{ color: 'var(--text-dim)' }}>Total Bulanan</div>
+              <div style={{ fontSize: '1.04rem', fontWeight: 700, color: 'var(--navy-primary)' }}>{formatCurrencyIDR(simTotalMonthly)}</div>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)' }}>Sekitar Rp {formatNumber(simTotalHourly, 2)} / jam</div>
             </div>
           </div>
         </div>

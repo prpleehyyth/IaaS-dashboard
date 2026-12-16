@@ -308,24 +308,23 @@ export default function VMResourceModal({ vm, onClose }) {
         <div className="modal-header" style={{ borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ 
-              width: '40px', 
-              height: '40px', 
-              borderRadius: '10px', 
-              background: isRunning ? 'linear-gradient(135deg, #ecfdf5, #d1fae5)' : '#f1f5f9', 
-              border: `1px solid ${isRunning ? '#a7f3d0' : 'var(--border-subtle)'}`,
-              color: isRunning ? '#059669' : 'var(--text-dim)',
+              width: '36px', 
+              height: '36px', 
+              borderRadius: '4px', 
+              background: isRunning ? '#ecfdf5' : '#f3f5f8', 
+              border: `1px solid ${isRunning ? '#bbf7d0' : 'var(--border-subtle)'}`,
+              color: isRunning ? '#166534' : 'var(--text-dim)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: isRunning ? '0 2px 8px rgba(16, 185, 129, 0.15)' : 'none'
+              justifyContent: 'center'
             }}>
-              <Activity size={20} className={isRunning ? 'spin' : ''} style={{ animationDuration: '6s' }} />
+              <Activity size={18} aria-hidden="true" />
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)' }}>Live Resource Telemetry Diagram</h2>
+                <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)' }}>Live Resource Telemetry Diagram</h2>
                 <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`}></span>
-                <span style={{ fontSize: '0.78rem', fontWeight: 800, color: isRunning ? '#059669' : 'var(--text-dim)', letterSpacing: '0.04em' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: isRunning ? '#059669' : 'var(--text-dim)', letterSpacing: '0.04em' }}>
                   {vm?.status}
                 </span>
               </div>
@@ -334,8 +333,8 @@ export default function VMResourceModal({ vm, onClose }) {
               </div>
             </div>
           </div>
-          <button className="btn btn-secondary btn-sm" onClick={onClose} style={{ padding: '6px' }} title="Tutup Monitor">
-            <X size={16} />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} style={{ padding: '6px' }} title="Tutup Monitor" aria-label="Tutup monitor resource">
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
@@ -433,16 +432,16 @@ export default function VMResourceModal({ vm, onClose }) {
                   <strong style={{ fontSize: '0.85rem', color: '#b45309' }}>{diskPct}%</strong>
                 </div>
 
-                <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '4px', overflow: 'hidden', marginBottom: '6px' }}>
+                <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden', marginBottom: '6px' }}>
                   <div style={{ 
                     width: `${Math.min(diskPct, 100)}%`, 
                     height: '100%', 
-                    background: 'linear-gradient(90deg, #d97706, #f59e0b)',
-                    borderRadius: '4px'
+                    background: '#4b5563',
+                    borderRadius: '2px'
                   }} />
                 </div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', marginBottom: '14px' }}>
-                  {telemetry?.disk_usage_gb || (vm?.disk_gb ? (vm.disk_gb * 0.35).toFixed(1) : 0)} GB terpakai dari {vm?.disk_gb} GB
+                  {telemetry?.disk_usage_gb !== undefined ? `${telemetry.disk_usage_gb} GB terpakai dari ${vm?.disk_gb} GB` : `Alokasi disk ${vm?.disk_gb} GB`}
                 </div>
               </div>
 
@@ -463,7 +462,7 @@ export default function VMResourceModal({ vm, onClose }) {
                     <div style={{ fontSize: '0.66rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '3px' }}>
                       <ArrowDown size={10} color="#0284c7" /> RX Inbound
                     </div>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', fontFamily: 'var(--font-mono)' }}>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', fontFamily: 'var(--font-mono)' }}>
                       {formatBytes(telemetry?.net_in_bytes)}
                     </div>
                   </div>
@@ -471,7 +470,7 @@ export default function VMResourceModal({ vm, onClose }) {
                     <div style={{ fontSize: '0.66rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '3px' }}>
                       <ArrowUp size={10} color="#16a34a" /> TX Outbound
                     </div>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', fontFamily: 'var(--font-mono)' }}>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', fontFamily: 'var(--font-mono)' }}>
                       {formatBytes(telemetry?.net_out_bytes)}
                     </div>
                   </div>
@@ -485,7 +484,7 @@ export default function VMResourceModal({ vm, onClose }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <TrendingUp size={18} color="#1e3a8a" />
-                <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                   Diagram Tren Real-Time (Live Wave Timeline)
                 </h3>
               </div>
@@ -504,7 +503,7 @@ export default function VMResourceModal({ vm, onClose }) {
                     cursor: 'pointer',
                     background: activeMetricTab === 'all' ? '#ffffff' : 'transparent',
                     color: activeMetricTab === 'all' ? '#1e3a8a' : '#64748b',
-                    boxShadow: activeMetricTab === 'all' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                    boxShadow: 'none'
                   }}
                 >
                   CPU & RAM
@@ -521,7 +520,7 @@ export default function VMResourceModal({ vm, onClose }) {
                     cursor: 'pointer',
                     background: activeMetricTab === 'cpu' ? '#ffffff' : 'transparent',
                     color: activeMetricTab === 'cpu' ? '#2563eb' : '#64748b',
-                    boxShadow: activeMetricTab === 'cpu' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                    boxShadow: 'none'
                   }}
                 >
                   CPU Only
@@ -538,7 +537,7 @@ export default function VMResourceModal({ vm, onClose }) {
                     cursor: 'pointer',
                     background: activeMetricTab === 'ram' ? '#ffffff' : 'transparent',
                     color: activeMetricTab === 'ram' ? '#059669' : '#64748b',
-                    boxShadow: activeMetricTab === 'ram' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                    boxShadow: 'none'
                   }}
                 >
                   RAM Only

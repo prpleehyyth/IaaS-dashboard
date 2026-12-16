@@ -1,6 +1,6 @@
 /**
  * DAFTAR HARGA SATUAN SEWA SERVER (MASTER RATE CARD) & SKEMA TIER
- * Acuan Tarif Bulanan & Per Jam (730 Jam/Bulan) — Harga Netto (Bebas Pajak)
+ * Acuan Tarif Bulanan & Per Jam (730 Jam/Bulan), Harga Netto (Bebas Pajak)
  */
 
 export const HOURS_PER_MONTH = 730;
@@ -221,9 +221,9 @@ export const TIER_DEFINITIONS = {
     name: 'Tier Kecil',
     badge: '2 Core • 4 GB • 260 GB',
     desc: 'Paket VM Kecil (2 vCPU, 4 GB RAM, 260 GB Storage) untuk aplikasi ringan, web service, & utility.',
-    color: '#0284c7',
-    bg: '#f0f9ff',
-    border: '#bae6fd',
+    color: '#0b3d91',
+    bg: '#eef4fc',
+    border: '#c5d9f5',
     networkPackage: 'NET-VLAN',
     spec: { cpu: 2, ram: 4, disk: 260 },
     rates: {
@@ -237,9 +237,9 @@ export const TIER_DEFINITIONS = {
     name: 'Tier Besar',
     badge: '8 Core • 64 GB • 700 GB',
     desc: 'Paket VM Besar (8 vCPU, 64 GB RAM, 700 GB Storage) untuk database produksi, ERP, & beban tinggi.',
-    color: '#b45309',
-    bg: '#fffbeb',
-    border: '#fde68a',
+    color: '#0b3d91',
+    bg: '#eef4fc',
+    border: '#c5d9f5',
     networkPackage: 'NET-VLAN',
     spec: { cpu: 8, ram: 64, disk: 700 },
     rates: {
@@ -253,9 +253,9 @@ export const TIER_DEFINITIONS = {
     name: 'Full Custom',
     badge: 'Master Rate Card',
     desc: 'Konfigurasi bebas vCPU, RAM, Storage & Paket Jaringan (NET-VLAN / NET-PUB) sesuai Master Rate Card.',
-    color: '#1e3a8a',
-    bg: '#eff6ff',
-    border: '#bfdbfe',
+    color: '#0b3d91',
+    bg: '#eef4fc',
+    border: '#c5d9f5',
     networkPackage: 'NET-VLAN',
     spec: { cpu: 4, ram: 8, disk: 250 },
     rates: {
@@ -287,7 +287,7 @@ export const RAB_CUSTOM_DEFAULTS = {
   networkPkg: 'NET-VLAN', // 'NET-VLAN' | 'NET-PUB'
 };
 
-// Default Skenario Kalkulator Penawaran Khusus — Host Fisik vs Alokasi VM
+// Default Skenario Kalkulator Penawaran Khusus: Host Fisik vs Alokasi VM
 export const HOST_VS_VM_SCENARIO = {
   host: {
     cpu: 52,

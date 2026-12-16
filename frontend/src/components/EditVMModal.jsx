@@ -53,7 +53,7 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
       <div className="modal-content" style={{ maxWidth: '580px' }}>
         <div className="modal-header">
           <div>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>Ubah Spesifikasi & Add-On Backup VM</h2>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>Ubah Spesifikasi & Add-On Backup VM</h2>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
               Atur ulang vCPU, Memory, Storage, dan Add-On Backup ({engineName}) untuk {vm.name}
             </p>
@@ -148,7 +148,7 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Shield size={16} color={isVMware ? '#0284c7' : '#c2410c'} />
-                  <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                  <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
                     Add-On Backup &amp; Disaster Recovery
                   </span>
                 </div>
@@ -168,7 +168,7 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
                       border: backupProvider === 'NETAPP' ? '2px solid #0284c7' : '1px solid var(--border-subtle)',
                       background: backupProvider === 'NETAPP' ? '#f0f9ff' : '#ffffff',
                       color: backupProvider === 'NETAPP' ? '#0284c7' : 'var(--text-muted)',
-                      fontWeight: 800,
+                      fontWeight: 700,
                       fontSize: '0.75rem',
                       cursor: 'pointer'
                     }}
@@ -184,7 +184,7 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
                       border: backupProvider === 'VEEAM' ? '2px solid #059669' : '1px solid var(--border-subtle)',
                       background: backupProvider === 'VEEAM' ? '#ecfdf5' : '#ffffff',
                       color: backupProvider === 'VEEAM' ? '#059669' : 'var(--text-muted)',
-                      fontWeight: 800,
+                      fontWeight: 700,
                       fontSize: '0.75rem',
                       cursor: 'pointer'
                     }}
@@ -219,7 +219,7 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
                         textAlign: 'left'
                       }}
                     >
-                      <div style={{ fontSize: '0.8rem', fontWeight: 800, color: active ? '#1e3a8a' : 'var(--text-main)' }}>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: active ? '#1e3a8a' : 'var(--text-main)' }}>
                         {opt.label}
                       </div>
                       <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>

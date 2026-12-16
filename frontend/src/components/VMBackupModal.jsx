@@ -197,20 +197,20 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <div style={{
-                background: isVMware ? '#0369a1' : '#c2410c',
-                color: '#ffffff',
+                background: isVMware ? '#eef4fc' : '#fff7ed',
+                color: isVMware ? '#0b3d91' : '#9a3412',
+                border: `1px solid ${isVMware ? '#c5d9f5' : '#fed7aa'}`,
                 width: '34px',
                 height: '34px',
-                borderRadius: '9px',
+                borderRadius: '4px',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 2px 8px rgba(15, 23, 42, 0.18)'
+                justifyContent: 'center'
               }}>
-                <Database size={18} />
+                <Database size={17} aria-hidden="true" />
               </div>
-              <h2 style={{ fontSize: '1.22rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                {isAdmin ? `Backup & Restore Center — ${vm.name}` : `Self-Service Restore Center (Warm & Cold) — ${vm.name}`}
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+                {isAdmin ? `Backup & Restore Center: ${vm.name}` : `Self-Service Restore Center (Warm & Cold): ${vm.name}`}
               </h2>
               <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
                 {vm.hypervisor_type}
@@ -222,8 +222,8 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                 : 'Operator: Lokasi penyimpanan & jadwal backup ditentukan oleh Administrator. Anda dapat melihat dan melakukan Restore (Warm maupun Cold) secara mandiri.'}
             </p>
           </div>
-          <button className="btn btn-secondary btn-sm" onClick={onClose} style={{ padding: '6px' }}>
-            <X size={16} />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} style={{ padding: '6px' }} aria-label="Tutup jendela backup">
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
@@ -254,11 +254,11 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
             gap: '12px',
             marginBottom: '18px'
           }}>
-            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
                 Status Backup Lingkungan
               </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: selectedMode !== 'NONE' || backups.length > 0 ? '#059669' : '#64748b', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: selectedMode !== 'NONE' || backups.length > 0 ? '#059669' : '#64748b', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Shield size={15} />
                 <span>{selectedMode !== 'NONE' || backups.length > 0 ? `Aktif (Warm & Cold)` : 'Auto-Backup Nonaktif'}</span>
               </div>
@@ -267,11 +267,11 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
                 Lokasi Storage &amp; Engine
               </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#1e3a8a', marginTop: '4px' }}>
+              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1e3a8a', marginTop: '4px' }}>
                 {!isVMware
                   ? 'Proxmox PBS'
                   : (selectedProvider === 'VEEAM' ? 'Veeam B&R (VUL)' : 'NetApp ONTAP')}
@@ -281,11 +281,11 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
                 Arsip Warm &amp; Cold Tersedia
               </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#b45309', marginTop: '4px' }}>
+              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#b45309', marginTop: '4px' }}>
                 {backups.length} Restore Point ({warmCount} Warm • {coldCount} Cold)
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '2px' }}>
@@ -293,11 +293,11 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
                 Backup Terakhir Terbaca
               </div>
-              <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
+              <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
                 {backups[0]?.created_at
                   ? new Date(backups[0].created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
                   : (vm.last_backup_at ? new Date(vm.last_backup_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : 'Belum ada snapshot')}
@@ -313,16 +313,16 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
             <div style={{
               background: '#fffbeb',
               border: '2px solid #f59e0b',
-              borderRadius: '12px',
+              borderRadius: '6px',
               padding: '16px 18px',
               marginBottom: '18px',
               animation: 'fadeIn 0.2s ease-out'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309', fontWeight: 800, fontSize: '0.95rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309', fontWeight: 700, fontSize: '0.95rem' }}>
                     <RotateCcw size={18} />
-                    <span>Konfirmasi Restore Virtual Machine — {vm.name}</span>
+                    <span>Konfirmasi Restore Virtual Machine: {vm.name}</span>
                   </div>
                   <p style={{ fontSize: '0.82rem', color: '#78350f', margin: '6px 0 10px 0' }}>
                     Anda akan mengembalikan state disk &amp; konfigurasi VM <strong>{vm.name}</strong> ke titik backup{' '}
@@ -380,7 +380,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                   Daftar Restore Point Warm &amp; Cold ({filteredBackups.length})
                 </h3>
                 <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '8px', gap: '4px' }}>
@@ -402,7 +402,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                         cursor: 'pointer',
                         background: filterModeTab === tab.id ? '#ffffff' : 'transparent',
                         color: filterModeTab === tab.id ? '#1e3a8a' : '#64748b',
-                        boxShadow: filterModeTab === tab.id ? '0 1px 3px rgba(15,23,42,0.1)' : 'none'
+                        boxShadow: 'none'
                       }}
                     >
                       {tab.label}
@@ -477,7 +477,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
                               <span style={{
                                 fontSize: '0.7rem',
-                                fontWeight: 800,
+                                fontWeight: 700,
                                 padding: '2px 8px',
                                 borderRadius: '5px',
                                 background: isWarm ? '#fffbeb' : '#f0f9ff',
