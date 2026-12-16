@@ -80,29 +80,7 @@ func (h *UserHandler) AssignVMs(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "VM access permissions updated and synced to Proxmox ACLs"})
-}
-
-func (h *UserHandler) SyncUserToProxmox(c *gin.Context) {
-	idStr := c.Param("id")
-	targetUserID, err := uuid.Parse(idStr)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user UUID format"})
-		return
-	}
-
-	var req struct {
-		Password string `json:"password"`
-	}
-	_ = c.ShouldBindJSON(&req)
-
-	msg, err := h.userService.SyncUserToProxmox(c.Request.Context(), targetUserID, req.Password)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": msg})
+	c.JSON(http.StatusOK, gin.H{"message": "VM access permissions updated"})
 }
 
 func (h *UserHandler) DeleteUser(c *gin.Context) {
@@ -120,5 +98,5 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "User deleted from dashboard and Proxmox VE"})
+	c.JSON(http.StatusOK, gin.H{"message": "User deleted from dashboard"})
 }

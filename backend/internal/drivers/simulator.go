@@ -216,18 +216,6 @@ func (s *SimulatorDriver) ListISOs(ctx context.Context, cluster *models.Cluster,
 	}, nil
 }
 
-func (s *SimulatorDriver) SyncUser(ctx context.Context, cluster *models.Cluster, user models.User, password string) error {
-	return nil
-}
-
-func (s *SimulatorDriver) DeleteHypervisorUser(ctx context.Context, cluster *models.Cluster, username string) error {
-	return nil
-}
-
-func (s *SimulatorDriver) SyncUserVMAccess(ctx context.Context, cluster *models.Cluster, user models.User, assignVMIDs []int, revokeVMIDs []int) error {
-	return nil
-}
-
 func (s *SimulatorDriver) TriggerBackup(ctx context.Context, cluster *models.Cluster, node *models.Node, vmid int, vmName string, backupMode string) (string, error) {
 	raw := strings.ToUpper(strings.TrimSpace(backupMode))
 	provider := "NETAPP"

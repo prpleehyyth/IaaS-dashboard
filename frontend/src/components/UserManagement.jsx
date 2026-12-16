@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { Users, UserPlus, ShieldCheck, UserCheck, Trash2, Key, HardDrive, Check, X, AlertCircle, RefreshCw } from 'lucide-react';
+import { Users, UserPlus, ShieldCheck, UserCheck, Trash2, Key, HardDrive, Check, X, AlertCircle } from 'lucide-react';
 import { api } from '../api/client';
 
 export default function UserManagement({ users, vms, tenants, onRefresh, showToast }) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [assigningUser, setAssigningUser] = useState(null);
   const [selectedVMs, setSelectedVMs] = useState([]);
-  const [syncingUserId, setSyncingUserId] = useState(null);
 
   // Form State for User Creation
   const [username, setUsername] = useState('');
@@ -48,24 +47,11 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
   const handleSaveAssignments = async () => {
     try {
       const res = await api.assignVMsToUser(assigningUser.id, selectedVMs);
-      showToast(res.message || `Updated VM access & Proxmox ACLs for ${assigningUser.username}@pve`);
+      showToast(res.message || `Updated VM access for @${assigningUser.username}`);
       setAssigningUser(null);
       await onRefresh();
     } catch (err) {
       showToast("Failed to assign VMs: " + err.message, 'error');
-    }
-  };
-
-  const handleSyncProxmox = async (targetUser) => {
-    setSyncingUserId(targetUser.id);
-    try {
-      const res = await api.syncUserToProxmox(targetUser.id);
-      showToast(res.message || `Synced ${targetUser.username}@pve to Proxmox VE`);
-      await onRefresh();
-    } catch (err) {
-      showToast("Proxmox sync error: " + err.message, 'error');
-    } finally {
-      setSyncingUserId(null);
     }
   };
 
@@ -86,8 +72,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
         assigned_vms: role === 'OPERATOR' ? initialVMs : [],
       });
 
-      const syncInfo = newUser.proxmox_sync_msg ? ` (${newUser.proxmox_sync_msg})` : '';
-      showToast(`User '${newUser.username}' created${syncInfo}`);
+      showToast(`User '${newUser.username}' created`);
       setIsCreateModalOpen(false);
       setUsername('');
       setFullName('');
@@ -103,13 +88,13 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
   };
 
   const handleDeleteUser = async (targetUser) => {
-    if (!window.confirm(`Permanently revoke and delete account '${targetUser.username}' (including '${targetUser.proxmox_user_id || targetUser.username + '@pve'}' on Proxmox VE)?`)) {
+    if (!window.confirm(`Permanently revoke and delete account '${targetUser.username}'?`)) {
       return;
     }
 
     try {
       await api.deleteUser(targetUser.id);
-      showToast(`Account '${targetUser.username}' removed from dashboard & Proxmox VE`);
+      showToast(`Account '${targetUser.username}' removed from dashboard`);
       await onRefresh();
     } catch (err) {
       showToast("Failed to delete user: " + err.message, 'error');
@@ -136,7 +121,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
             </span>
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
-            Kelola akun Administrator dan delegasikan izin kontrol VM kepada VM Operator (tersinkronisasi otomatis dengan Proxmox VE <code>@pve</code> realm &amp; <code>/vms/&lt;vmid&gt;</code> ACL).
+            Kelola akun Administrator dan delegasikan izin kontrol VM kepada VM Operator pada dashboard.
           </p>
         </div>
 
@@ -156,9 +141,9 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
           <thead>
             <tr>
               <th>Nama &amp; Username</th>
-              <th>Role &amp; Proxmox Realm</th>
+              <th>Role</th>
               <th>Organisasi / Tenant</th>
-              <th>Akses Virtual Machine (VM) &amp; ACL</th>
+              <th>Akses Virtual Machine (VM)</th>
               <th>Status</th>
               <th style={{ textAlign: 'right' }}>Aksi</th>
             </tr>
@@ -166,7 +151,6 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
           <tbody>
             {users.map((u) => {
               const isAdmin = u.role === 'ADMIN';
-              const pveUser = u.proxmox_user_id || `${u.username}@pve`;
 
               return (
                 <tr key={u.id}>
@@ -193,25 +177,11 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                     </div>
                   </td>
 
-                  {/* Role & Proxmox UserID */}
+                  {/* Role */}
                   <td>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
-                      <span className={`role-pill ${isAdmin ? 'admin' : 'operator'}`}>
-                        {u.role}
-                      </span>
-                      <span style={{
-                        fontSize: '0.73rem',
-                        fontFamily: 'monospace',
-                        background: '#fff7ed',
-                        color: '#c2410c',
-                        border: '1px solid #fed7aa',
-                        padding: '1px 7px',
-                        borderRadius: '5px',
-                        fontWeight: 700
-                      }}>
-                        PVE: {pveUser}
-                      </span>
-                    </div>
+                    <span className={`role-pill ${isAdmin ? 'admin' : 'operator'}`}>
+                      {u.role}
+                    </span>
                   </td>
 
                   {/* Tenant */}
@@ -222,34 +192,24 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                   {/* Accessible VMs */}
                   <td>
                     {isAdmin ? (
-                      <div>
-                        <span style={{ fontSize: '0.84rem', color: '#b45309', fontWeight: 700 }}>
-                          Semua Virtual Machine ({vms.length} VM)
-                        </span>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontFamily: 'monospace', marginTop: '2px' }}>
-                          ACL: path=/ • role=PVEAdmin
-                        </div>
-                      </div>
+                      <span style={{ fontSize: '0.84rem', color: '#b45309', fontWeight: 700 }}>
+                        Semua Virtual Machine ({vms.length} VM)
+                      </span>
                     ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ 
-                            fontSize: '0.82rem', 
-                            fontWeight: 700, 
-                            color: u.assigned_vm_count > 0 ? '#059669' : 'var(--text-dim)',
-                            background: u.assigned_vm_count > 0 ? '#ecfdf5' : '#ffffff',
-                            border: u.assigned_vm_count > 0 ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid var(--border-subtle)',
-                            padding: '3px 10px',
-                            borderRadius: '6px'
-                          }}>
-                            {u.assigned_vm_count || 0} VM Ditugaskan
-                          </span>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                            (Power, Backup &amp; Console)
-                          </span>
-                        </div>
-                        <span style={{ fontSize: '0.73rem', color: 'var(--text-dim)', fontFamily: 'monospace' }}>
-                          ACL: path=/vms/&lt;vmid&gt; • role=PVEVMUser
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ 
+                          fontSize: '0.82rem', 
+                          fontWeight: 700, 
+                          color: u.assigned_vm_count > 0 ? '#059669' : 'var(--text-dim)',
+                          background: u.assigned_vm_count > 0 ? '#ecfdf5' : '#ffffff',
+                          border: u.assigned_vm_count > 0 ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid var(--border-subtle)',
+                          padding: '3px 10px',
+                          borderRadius: '6px'
+                        }}>
+                          {u.assigned_vm_count || 0} VM Ditugaskan
+                        </span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                          (Power, Backup &amp; Console)
                         </span>
                       </div>
                     )}
@@ -265,17 +225,6 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                   {/* Actions */}
                   <td style={{ textAlign: 'right' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => handleSyncProxmox(u)}
-                        disabled={syncingUserId === u.id}
-                        title={`Sync ${pveUser} & VM ACLs to Proxmox VE`}
-                        style={{ color: '#c2410c', borderColor: '#fed7aa', background: '#fff7ed' }}
-                      >
-                        <RefreshCw size={13} className={syncingUserId === u.id ? 'spin' : ''} />
-                        <span>{syncingUserId === u.id ? 'Syncing...' : 'Sync PVE'}</span>
-                      </button>
-
                       {!isAdmin && (
                         <button 
                           className="btn btn-secondary btn-sm"
@@ -314,7 +263,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
               <div>
                 <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>Tambah Pengguna Baru</h2>
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  Daftarkan Administrator atau VM Operator dan sinkronkan <code>{username ? `${username}@pve` : '<username>@pve'}</code> ke Proxmox VE
+                  Daftarkan akun Administrator atau VM Operator baru untuk akses dashboard
                 </p>
               </div>
               <button className="btn btn-secondary btn-sm" onClick={() => setIsCreateModalOpen(false)} style={{ padding: '6px' }}>
@@ -333,7 +282,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
                   <div className="form-group">
-                    <label className="form-label">Username (Proxmox <code>@pve</code> ID)</label>
+                    <label className="form-label">Username</label>
                     <input 
                       type="text" 
                       className="form-input" 
@@ -371,7 +320,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Security Password (Dashboard &amp; Proxmox)</label>
+                    <label className="form-label">Security Password</label>
                     <input 
                       type="password" 
                       className="form-input" 
@@ -392,8 +341,8 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                       value={role}
                       onChange={(e) => setRole(e.target.value)}
                     >
-                      <option value="OPERATOR">VM Operator (Power, Backup &amp; Console • Proxmox Role: PVEVMUser)</option>
-                      <option value="ADMIN">Administrator (Full Access • Proxmox Role: PVEAdmin)</option>
+                      <option value="OPERATOR">VM Operator (Power, Backup &amp; Console)</option>
+                      <option value="ADMIN">Administrator (Full Access)</option>
                     </select>
                   </div>
 
@@ -416,7 +365,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                   <div style={{ marginTop: '10px', background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                       <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                        Penugasan Awal Virtual Machine &amp; Proxmox ACL ({initialVMs.length} dipilih):
+                        Penugasan Awal Virtual Machine ({initialVMs.length} dipilih):
                       </span>
                     </div>
 
@@ -445,7 +394,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                             <div>
                               <span style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.85rem' }}>{vm.name}</span>
                               <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginLeft: '8px' }}>
-                                ({vm.ip_address}{vm.hypervisor_type === 'PROXMOX' && vm.vmid ? ` • ACL: /vms/${vm.vmid}` : ''})
+                                ({vm.ip_address})
                               </span>
                             </div>
                           </div>
@@ -464,7 +413,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                  {isSubmitting ? 'Mendaftarkan & Sync...' : 'Buat Akun & Sync ke Proxmox'}
+                  {isSubmitting ? 'Mendaftarkan...' : 'Buat Akun'}
                 </button>
               </div>
             </form>
@@ -478,9 +427,9 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
           <div className="modal-content" style={{ maxWidth: '620px' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>Tugaskan Virtual Machine (VM) &amp; Proxmox ACL</h2>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>Tugaskan Virtual Machine (VM)</h2>
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  Operator: <strong style={{ color: 'var(--text-main)' }}>@{assigningUser.username}</strong> • Proxmox ID: <code>{assigningUser.proxmox_user_id || `${assigningUser.username}@pve`}</code> (Role: <code>PVEVMUser</code>)
+                  Operator: <strong style={{ color: 'var(--text-main)' }}>@{assigningUser.username}</strong>
                 </p>
               </div>
               <button className="btn btn-secondary btn-sm" onClick={() => setAssigningUser(null)} style={{ padding: '6px' }}>
@@ -549,11 +498,6 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                           </div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '2px' }}>
                             Node: {vm.node_id} • IP: {vm.ip_address} • {vm.cpu_cores} vCPU, {Math.round(vm.ram_mb / 1024)}GB
-                            {!isVMware && vm.vmid > 0 && (
-                              <span style={{ marginLeft: '6px', color: '#c2410c', fontFamily: 'monospace', fontWeight: 700 }}>
-                                • PVE ACL: /vms/{vm.vmid}
-                              </span>
-                            )}
                           </div>
                         </div>
                       </div>
@@ -575,7 +519,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                 Batal
               </button>
               <button type="button" className="btn btn-primary" onClick={handleSaveAssignments}>
-                Simpan Penugasan &amp; Sync Proxmox ACL
+                Simpan Penugasan
               </button>
             </div>
           </div>

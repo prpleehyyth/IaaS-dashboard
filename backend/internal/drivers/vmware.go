@@ -816,18 +816,6 @@ func (v *VMwareDriver) ListISOs(ctx context.Context, cluster *models.Cluster, no
 	return isos, nil
 }
 
-func (v *VMwareDriver) SyncUser(ctx context.Context, cluster *models.Cluster, user models.User, password string) error {
-	return nil
-}
-
-func (v *VMwareDriver) DeleteHypervisorUser(ctx context.Context, cluster *models.Cluster, username string) error {
-	return nil
-}
-
-func (v *VMwareDriver) SyncUserVMAccess(ctx context.Context, cluster *models.Cluster, user models.User, assignVMIDs []int, revokeVMIDs []int) error {
-	return nil
-}
-
 func (v *VMwareDriver) TriggerBackup(ctx context.Context, cluster *models.Cluster, node *models.Node, vmid int, vmName string, backupMode string) (string, error) {
 	raw := strings.ToUpper(strings.TrimSpace(backupMode))
 	provider := "NETAPP"
