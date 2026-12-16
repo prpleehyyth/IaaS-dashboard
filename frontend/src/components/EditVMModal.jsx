@@ -53,20 +53,26 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
       <div className="modal-content" style={{ maxWidth: '580px' }}>
         <div className="modal-header">
           <div>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>Ubah Spesifikasi & Add-On Backup VM</h2>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-              Atur ulang vCPU, Memory, Storage, dan Add-On Backup ({engineName}) untuk {vm.name}
+            <h2 style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)' }}>Ubah Spesifikasi &amp; Backup VM</h2>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '2px' }}>
+              {vm.name} ({engineName})
             </p>
           </div>
-          <button className="btn btn-secondary btn-sm" onClick={onClose} style={{ padding: '6px' }}>
-            <X size={16} />
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onClose}
+            style={{ padding: '6px' }}
+            aria-label="Tutup dialog ubah spesifikasi VM"
+          >
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             {error && (
-              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: '8px', color: '#dc2626', fontSize: '0.85rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: '4px', color: '#dc2626', fontSize: '0.85rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <AlertCircle size={16} />
                 <span>{error}</span>
               </div>
@@ -84,12 +90,12 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
             </div>
 
             {/* Spec Sliders */}
-            <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
+            <div style={{ background: 'var(--bg-dark)', padding: '14px 16px', borderRadius: '6px', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
               {/* CPU Cores */}
               <div className="form-group">
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '6px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>vCPU Compute Cores:</span>
-                  <span style={{ color: '#1e3a8a', fontWeight: 700 }}>{cpuCores} vCPU</span>
+                  <span style={{ color: 'var(--text-muted)' }}>vCPU Compute Cores</span>
+                  <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>{cpuCores} vCPU</span>
                 </div>
                 <input 
                   type="range" 
@@ -97,15 +103,15 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
                   max="32" 
                   value={cpuCores} 
                   onChange={(e) => setCpuCores(e.target.value)}
-                  style={{ width: '100%', accentColor: 'var(--ocean-blue)' }}
+                  style={{ width: '100%' }}
                 />
               </div>
 
               {/* RAM (GB) */}
               <div className="form-group">
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '6px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>RAM Allocation:</span>
-                  <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>{ramGB} GB ({ramGB * 1024} MB)</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Alokasi RAM</span>
+                  <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>{ramGB} GB ({ramGB * 1024} MB)</span>
                 </div>
                 <input 
                   type="range" 
@@ -113,15 +119,15 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
                   max="64" 
                   value={ramGB} 
                   onChange={(e) => setRamGB(e.target.value)}
-                  style={{ width: '100%', accentColor: '#1e3a8a' }}
+                  style={{ width: '100%' }}
                 />
               </div>
 
               {/* Disk (GB) */}
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '6px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Disk Capacity:</span>
-                  <span style={{ color: '#b45309', fontWeight: 700 }}>{diskGB} GB</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Kapasitas Disk</span>
+                  <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>{diskGB} GB</span>
                 </div>
                 <input 
                   type="range" 
@@ -135,70 +141,49 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
                       setBackupQuotaGB(parseInt(e.target.value, 10));
                     }
                   }}
-                  style={{ width: '100%', accentColor: 'var(--accent-gold)' }}
+                  style={{ width: '100%' }}
                 />
                 <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '4px' }}>
-                  * Hypervisor allows dynamic disk expansion (cannot shrink below current {vm.disk_gb} GB).
+                  Kapasitas disk hanya dapat diperbesar (minimal {vm.disk_gb} GB saat ini).
                 </div>
               </div>
             </div>
 
             {/* Backup Add-On Section */}
-            <div style={{ background: '#f8fafc', padding: '16px 18px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ paddingTop: '14px', borderTop: '1px solid var(--border-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Shield size={16} color={isVMware ? '#0284c7' : '#c2410c'} />
-                  <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                    Add-On Backup &amp; Disaster Recovery
-                  </span>
-                </div>
-                <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'} style={{ fontSize: '0.7rem' }}>
-                  {isVMware ? (backupProvider === 'VEEAM' ? 'VMware • Veeam B&R' : 'VMware • NetApp ONTAP') : 'Proxmox • PBS'}
+                <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                  Add-On Backup &amp; Restore
+                </span>
+                <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
+                  {isVMware ? (backupProvider === 'VEEAM' ? 'VMware, Veeam B&R' : 'VMware, NetApp ONTAP') : 'Proxmox, PBS'}
                 </span>
               </div>
 
               {isVMware && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
                   <button
                     type="button"
+                    className={`btn btn-sm ${backupProvider === 'NETAPP' ? 'btn-primary' : 'btn-secondary'}`}
                     onClick={() => setBackupProvider('NETAPP')}
-                    style={{
-                      padding: '7px 10px',
-                      borderRadius: '8px',
-                      border: backupProvider === 'NETAPP' ? '2px solid #0284c7' : '1px solid var(--border-subtle)',
-                      background: backupProvider === 'NETAPP' ? '#f0f9ff' : '#ffffff',
-                      color: backupProvider === 'NETAPP' ? '#0284c7' : 'var(--text-muted)',
-                      fontWeight: 700,
-                      fontSize: '0.75rem',
-                      cursor: 'pointer'
-                    }}
                   >
-                    NetApp ONTAP / SnapCenter
+                    NetApp ONTAP
                   </button>
                   <button
                     type="button"
+                    className={`btn btn-sm ${backupProvider === 'VEEAM' ? 'btn-primary' : 'btn-secondary'}`}
                     onClick={() => setBackupProvider('VEEAM')}
-                    style={{
-                      padding: '7px 10px',
-                      borderRadius: '8px',
-                      border: backupProvider === 'VEEAM' ? '2px solid #059669' : '1px solid var(--border-subtle)',
-                      background: backupProvider === 'VEEAM' ? '#ecfdf5' : '#ffffff',
-                      color: backupProvider === 'VEEAM' ? '#059669' : 'var(--text-muted)',
-                      fontWeight: 700,
-                      fontSize: '0.75rem',
-                      cursor: 'pointer'
-                    }}
                   >
-                    Veeam Backup &amp; Replication
+                    Veeam B&amp;R
                   </button>
                 </div>
               )}
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: backupMode !== 'NONE' ? '12px' : 0 }}>
                 {[
-                  { id: 'NONE', label: 'Tanpa Backup', sub: 'Manual / Off' },
-                  { id: 'WARM', label: 'Warm Backup', sub: isVMware ? (backupProvider === 'VEEAM' ? 'Veeam CBT Live' : 'NetApp Live Snap') : 'PBS Snapshot (Live)' },
-                  { id: 'COLD', label: 'Cold Backup', sub: isVMware ? (backupProvider === 'VEEAM' ? 'Veeam Archive' : 'NetApp SnapVault') : 'PBS Stop Archive' }
+                  { id: 'NONE', label: 'Tanpa Backup', sub: 'Manual' },
+                  { id: 'WARM', label: 'Warm Backup', sub: isVMware ? (backupProvider === 'VEEAM' ? 'Veeam Live' : 'NetApp Live') : 'PBS Live' },
+                  { id: 'COLD', label: 'Cold Backup', sub: isVMware ? (backupProvider === 'VEEAM' ? 'Veeam Archive' : 'NetApp Vault') : 'PBS Archive' }
                 ].map(opt => {
                   const active = backupMode === opt.id;
                   return (
@@ -211,18 +196,18 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
                         if (opt.id === 'COLD') setBackupSchedule('WEEKLY');
                       }}
                       style={{
-                        padding: '10px 8px',
-                        borderRadius: '8px',
-                        border: active ? '2px solid #1e3a8a' : '1px solid var(--border-subtle)',
-                        background: active ? '#eff6ff' : '#ffffff',
-                        cursor: 'pointer',
+                        padding: '9px 10px',
+                        borderRadius: '4px',
+                        border: active ? '1px solid var(--navy-primary)' : '1px solid var(--border-subtle)',
+                        background: active ? 'var(--navy-light)' : '#ffffff',
+                        boxShadow: active ? 'inset 2px 0 0 var(--navy-primary)' : 'none',
                         textAlign: 'left'
                       }}
                     >
-                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: active ? '#1e3a8a' : 'var(--text-main)' }}>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 600, color: active ? 'var(--navy-primary)' : 'var(--text-main)' }}>
                         {opt.label}
                       </div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', marginTop: '2px' }}>
                         {opt.sub}
                       </div>
                     </button>
@@ -231,7 +216,7 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
               </div>
 
               {backupMode !== 'NONE' && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', paddingTop: '8px', borderTop: '1px dashed #cbd5e1' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
                   <div>
                     <label className="form-label" style={{ fontSize: '0.76rem' }}>Kuota Repository Backup (GB)</label>
                     <input
@@ -257,7 +242,7 @@ export default function EditVMModal({ vm, onClose, onUpdate }) {
                       <option value="WEEKLY">Mingguan (Weekly Archive)</option>
                     </select>
                   </div>
-                  <div style={{ gridColumn: '1 / -1', fontSize: '0.76rem', color: '#059669', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
+                  <div style={{ gridColumn: '1 / -1', fontSize: '0.76rem', color: 'var(--navy-primary)', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
                     <span>Engine: {engineName} ({backupMode})</span>
                     <span>+{formatCurrencyIDR(backupCalc.totalMonthly)}/bln</span>
                   </div>

@@ -306,7 +306,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
       </div>
 
       {error && (
-        <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '12px 16px', borderRadius: '10px', color: '#dc2626', fontSize: '0.88rem', marginBottom: '22px' }}>
+        <div className="error-banner" role="alert" style={{ marginBottom: '20px' }}>
           {error}
         </div>
       )}
@@ -694,7 +694,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
                     </td>
                     <td>GB</td>
                     <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabPriRate)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#b45309' }}>{formatCurrencyIDR(rabPriSub)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabPriSub)}</td>
                   </tr>
 
                   {/* 4. Secondary Storage */}
@@ -716,7 +716,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
                     </td>
                     <td>GB</td>
                     <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabSecRate)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#b45309' }}>{formatCurrencyIDR(rabSecSub)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabSecSub)}</td>
                   </tr>
 
                   {/* 5. Cost Virtualization */}
@@ -777,7 +777,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
                     </td>
                     <td>GB</td>
                     <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabBackupRate)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#0284c7' }}>{formatCurrencyIDR(rabBackupSub)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabBackupSub)}</td>
                   </tr>
 
                   {/* 9. Paket Jaringan */}
@@ -794,52 +794,44 @@ export default function BillingPreview({ user, onNavigateRates }) {
                     <td style={{ textAlign: 'right', fontWeight: 700 }}>1</td>
                     <td>Paket</td>
                     <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabNetUnit)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#0f766e' }}>{formatCurrencyIDR(rabNetSub)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabNetSub)}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </div>
 
-          {/* Summary Cards matching spreadsheet footer */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: '16px' }}>
-            <div className="glass-panel" style={{ padding: '18px', borderTop: '3px solid #1e3a8a' }}>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
-                TOTAL BIAYA SEWA BULANAN
-              </div>
-              <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#1e3a8a' }}>{formatCurrencyIDR(rabTotalMonthly)}</div>
-              <div style={{ fontSize: '0.74rem', color: '#059669', marginTop: '4px', fontWeight: 600 }}>
-                ≈ Rp {formatNumber(rabHourly, 2)} / jam (730 jam)
+          {/* Unified Summary Strip */}
+          <div className="stat-grid" style={{ marginBottom: 0 }}>
+            <div className="stat-card">
+              <div className="stat-lbl">Total Biaya Sewa Bulanan</div>
+              <div className="stat-val" style={{ color: 'var(--navy-primary)' }}>{formatCurrencyIDR(rabTotalMonthly)}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                Sekitar Rp {formatNumber(rabHourly, 2)} / jam (730 jam)
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '18px', borderTop: '3px solid #d97706' }}>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
-                BIAYA INSTALASI, SETUP &amp; HARDENING (OTC)
-              </div>
-              <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#b45309' }}>{formatCurrencyIDR(rabSetupOTC)}</div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Sekali bayar di Bulan ke-1 (OTC-STP)
+            <div className="stat-card">
+              <div className="stat-lbl">Setup &amp; Hardening (OTC)</div>
+              <div className="stat-val">{formatCurrencyIDR(rabSetupOTC)}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                Sekali bayar di bulan ke-1 (OTC-STP)
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '18px', borderTop: '3px solid #0284c7' }}>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
-                TOTAL PEMBAYARAN BULAN PERTAMA
-              </div>
-              <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#0284c7' }}>{formatCurrencyIDR(rabFirstMonth)}</div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Sewa Bulan ke-1 + Biaya Setup
+            <div className="stat-card">
+              <div className="stat-lbl">Total Bulan Pertama</div>
+              <div className="stat-val">{formatCurrencyIDR(rabFirstMonth)}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                Sewa bulan ke-1 + biaya setup
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '18px', borderTop: '3px solid #059669', background: '#f0fdf4' }}>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#065f46', marginBottom: '6px' }}>
-                TOTAL ESTIMASI BIAYA 1 TAHUN
-              </div>
-              <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#059669' }}>{formatCurrencyIDR(rabOneYear)}</div>
-              <div style={{ fontSize: '0.74rem', color: '#047857', marginTop: '4px' }}>
-                12 Bulan Sewa Rutin + Biaya Setup
+            <div className="stat-card">
+              <div className="stat-lbl">Estimasi Biaya 1 Tahun</div>
+              <div className="stat-val">{formatCurrencyIDR(rabOneYear)}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                12 bulan sewa rutin + biaya setup
               </div>
             </div>
           </div>
@@ -976,29 +968,29 @@ export default function BillingPreview({ user, onNavigateRates }) {
                       <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e3a8a' }}>{formatCurrencyIDR(r.sub)}</td>
                     </tr>
                   ))}
-                  <tr style={{ background: '#eff6ff', fontWeight: 700 }}>
+                  <tr style={{ background: 'var(--bg-surface)', fontWeight: 600 }}>
                     <td colSpan="7">Total Biaya Sewa Host / Bulan</td>
-                    <td style={{ textAlign: 'right', color: '#1e3a8a', fontSize: '0.95rem' }}>{formatCurrencyIDR(hostTotalMonthly)}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--navy-primary)', fontSize: '0.92rem' }}>{formatCurrencyIDR(hostTotalMonthly)}</td>
                   </tr>
                   <tr>
-                    <td colSpan="7" style={{ color: '#92400e', fontWeight: 600 }}>Biaya Instalasi &amp; Setup Awal (8 VM), Sekali Bayar di Bulan ke-1</td>
-                    <td style={{ textAlign: 'right', color: '#92400e', fontWeight: 700 }}>{formatCurrencyIDR(hostSetupOTC)}</td>
+                    <td colSpan="7" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Biaya Instalasi &amp; Setup Awal (8 VM), Sekali Bayar di Bulan ke-1</td>
+                    <td style={{ textAlign: 'right', color: 'var(--text-main)', fontWeight: 600 }}>{formatCurrencyIDR(hostSetupOTC)}</td>
                   </tr>
                   <tr>
                     <td colSpan="7">Total Biaya Sewa Host 1 Tahun (12 Bulan Sewa Rutin)</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatCurrencyIDR(host1YrRoutine)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatCurrencyIDR(host1YrRoutine)}</td>
                   </tr>
-                  <tr style={{ background: '#f8fafc' }}>
-                    <td colSpan="7" style={{ fontWeight: 700 }}>Total Biaya Host Tahun Pertama (12 Bulan Sewa + Biaya Setup 8 VM)</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#0284c7' }}>{formatCurrencyIDR(host1YrWithSetup)}</td>
+                  <tr style={{ background: 'var(--bg-dark)' }}>
+                    <td colSpan="7" style={{ fontWeight: 600 }}>Total Biaya Host Tahun Pertama (12 Bulan Sewa + Biaya Setup 8 VM)</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--text-main)' }}>{formatCurrencyIDR(host1YrWithSetup)}</td>
                   </tr>
                   <tr>
                     <td colSpan="7">Total Biaya Sewa Host 5 Tahun (60 Bulan Sewa Rutin)</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatCurrencyIDR(host5YrRoutine)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatCurrencyIDR(host5YrRoutine)}</td>
                   </tr>
-                  <tr style={{ background: '#ecfdf5' }}>
-                    <td colSpan="7" style={{ fontWeight: 700, color: '#065f46' }}>Total Kontrak Host 5 Tahun (60 Bulan Sewa + Biaya Setup 8 VM)</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#059669', fontSize: '0.98rem' }}>{formatCurrencyIDR(host5YrWithSetup)}</td>
+                  <tr style={{ background: 'var(--bg-surface)' }}>
+                    <td colSpan="7" style={{ fontWeight: 700, color: 'var(--text-main)' }}>Total Kontrak Host 5 Tahun (60 Bulan Sewa + Biaya Setup 8 VM)</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--navy-primary)', fontSize: '0.94rem' }}>{formatCurrencyIDR(host5YrWithSetup)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1040,21 +1032,21 @@ export default function BillingPreview({ user, onNavigateRates }) {
                       <td style={{ textAlign: 'right', fontWeight: 700, color: '#0f172a' }}>{formatCurrencyIDR(row.subtotalAllUnits)}</td>
                     </tr>
                   ))}
-                  <tr style={{ background: '#fffbeb', fontWeight: 700 }}>
+                  <tr style={{ background: 'var(--bg-surface)', fontWeight: 600 }}>
                     <td colSpan="7">Total Estimasi Biaya per Alokasi VM / Bulan (8 VM)</td>
-                    <td style={{ textAlign: 'right', color: '#b45309', fontSize: '0.95rem' }}>{formatCurrencyIDR(vmAllocTotalMonthly)}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--navy-primary)', fontSize: '0.92rem' }}>{formatCurrencyIDR(vmAllocTotalMonthly)}</td>
                   </tr>
                   <tr>
-                    <td colSpan="7" style={{ color: '#92400e', fontWeight: 600 }}>Biaya Instalasi &amp; Setup Awal (8 VM), Sekali Bayar di Bulan ke-1</td>
-                    <td style={{ textAlign: 'right', color: '#92400e', fontWeight: 700 }}>{formatCurrencyIDR(vmAllocSetupOTC)}</td>
+                    <td colSpan="7" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Biaya Instalasi &amp; Setup Awal (8 VM), Sekali Bayar di Bulan ke-1</td>
+                    <td style={{ textAlign: 'right', color: 'var(--text-main)', fontWeight: 600 }}>{formatCurrencyIDR(vmAllocSetupOTC)}</td>
                   </tr>
                   <tr>
                     <td colSpan="7">Total Biaya per Alokasi VM 1 Tahun (12 Bulan Sewa Rutin)</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatCurrencyIDR(vmAlloc1YrRoutine)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatCurrencyIDR(vmAlloc1YrRoutine)}</td>
                   </tr>
-                  <tr style={{ background: '#f8fafc' }}>
-                    <td colSpan="7" style={{ fontWeight: 700 }}>Total Biaya per Alokasi VM Tahun Pertama (12 Bulan Sewa + Setup 8 VM)</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#0284c7' }}>{formatCurrencyIDR(vmAlloc1YrWithSetup)}</td>
+                  <tr style={{ background: 'var(--bg-dark)' }}>
+                    <td colSpan="7" style={{ fontWeight: 600 }}>Total Biaya per Alokasi VM Tahun Pertama (12 Bulan Sewa + Setup 8 VM)</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--text-main)' }}>{formatCurrencyIDR(vmAlloc1YrWithSetup)}</td>
                   </tr>
                   <tr>
                     <td colSpan="7">Total Biaya per Alokasi VM 5 Tahun (60 Bulan Sewa Rutin)</td>

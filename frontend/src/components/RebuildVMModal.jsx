@@ -129,8 +129,8 @@ export default function RebuildVMModal({ vm, onClose, onRebuildSuccess }) {
             <div style={{ 
               width: '36px', 
               height: '36px', 
-              borderRadius: '9px', 
-              background: '#eff6ff', 
+              borderRadius: '4px', 
+              background: 'var(--navy-light)', 
               border: '1px solid #bfdbfe',
               color: '#1e3a8a',
               display: 'flex',
@@ -157,7 +157,7 @@ export default function RebuildVMModal({ vm, onClose, onRebuildSuccess }) {
             <div style={{ 
               background: 'rgba(245, 158, 11, 0.08)', 
               border: '1px solid rgba(245, 158, 11, 0.3)', 
-              borderRadius: '10px', 
+              borderRadius: '6px', 
               padding: '12px 14px', 
               marginBottom: '16px',
               display: 'flex',
@@ -177,7 +177,7 @@ export default function RebuildVMModal({ vm, onClose, onRebuildSuccess }) {
               gap: '8px', 
               background: '#f8fafc', 
               padding: '12px', 
-              borderRadius: '10px', 
+              borderRadius: '6px', 
               border: '1px solid var(--border-subtle)',
               marginBottom: '16px',
               textAlign: 'center'
@@ -252,7 +252,7 @@ export default function RebuildVMModal({ vm, onClose, onRebuildSuccess }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px' }}>
               <div style={{ fontSize: '0.75rem', color: selectedIso ? '#059669' : 'var(--text-dim)' }}>
                 {selectedIso
-                  ? `✓ Media installer ISO khusus ${osType} siap di-boot.`
+                  ? `Media installer ISO khusus ${osType} siap di-boot.`
                   : (filteredIsoList.length === 0
                       ? `Tidak ditemukan ISO khusus ${osType}.`
                       : 'Pilih file ISO untuk menentukan versi sistem operasi yang akan di-reinstall.')}
@@ -283,7 +283,7 @@ export default function RebuildVMModal({ vm, onClose, onRebuildSuccess }) {
             background: '#ffffff', 
             border: '1px solid var(--border-subtle)', 
             padding: '12px 14px', 
-            borderRadius: '9px', 
+            borderRadius: '4px', 
             marginBottom: '24px',
             display: 'flex',
             alignItems: 'center',

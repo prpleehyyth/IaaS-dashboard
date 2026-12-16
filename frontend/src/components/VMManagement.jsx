@@ -361,7 +361,7 @@ export default function VMManagement({
                           <span style={{ color: cpuVal > 80 ? '#dc2626' : 'var(--text-muted)' }}>
                             CPU <strong>{cpuVal}%</strong>
                           </span>
-                          <span style={{ color: '#cbd5e1' }}>•</span>
+                          <span style={{ color: 'var(--text-dim)' }}>/</span>
                           <span style={{ color: ramVal > 85 ? '#dc2626' : 'var(--text-muted)' }}>
                             RAM <strong>{ramVal}%</strong>
                           </span>

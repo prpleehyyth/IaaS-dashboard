@@ -60,8 +60,8 @@ export default function TenantManagement({ tenants, onRefresh }) {
                   <div style={{ 
                     width: '44px', 
                     height: '44px', 
-                    borderRadius: '12px', 
-                    background: '#eff6ff', 
+                    borderRadius: '6px', 
+                    background: 'var(--navy-light)', 
                     color: '#1e3a8a', 
                     display: 'flex', 
                     alignItems: 'center', 
@@ -73,7 +73,7 @@ export default function TenantManagement({ tenants, onRefresh }) {
                   <div>
                     <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>{tenant.name}</h2>
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
-                      Identifier: <code style={{ color: '#1e3a8a', fontFamily: 'var(--font-mono)' }}>{tenant.slug}</code> • Status: <span style={{ color: '#059669', fontWeight: 700 }}>{tenant.status}</span>
+                      Identifier: <code style={{ color: 'var(--navy-primary)' }}>{tenant.slug}</code>, Status: <span style={{ color: '#166534', fontWeight: 600 }}>{tenant.status}</span>
                     </div>
                   </div>
                 </div>
@@ -99,7 +99,7 @@ export default function TenantManagement({ tenants, onRefresh }) {
                 gap: '14px', 
                 background: '#f8fafc', 
                 padding: '18px', 
-                borderRadius: '12px', 
+                borderRadius: '6px', 
                 border: '1px solid var(--border-subtle)' 
               }}>
                 {/* VM Count */}

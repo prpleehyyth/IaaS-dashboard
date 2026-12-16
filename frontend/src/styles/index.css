@@ -1131,8 +1131,9 @@ tbody tr:last-child td {
 }
 
 .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 20px;
-  max-height: calc(90vh - 120px);
   overflow-y: auto;
 }
 
@@ -1281,7 +1282,9 @@ tbody tr:last-child td {
   box-shadow: 0 0 0 2px rgba(11, 61, 145, 0.16);
 }
 
-input[type="range"] {
+input[type="range"],
+input[type="checkbox"],
+input[type="radio"] {
   accent-color: var(--navy-primary);
 }
 

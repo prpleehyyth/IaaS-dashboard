@@ -234,7 +234,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
               background: '#fef2f2',
               border: '1px solid #fecaca',
               padding: '10px 14px',
-              borderRadius: '8px',
+              borderRadius: '4px',
               color: '#dc2626',
               fontSize: '0.84rem',
               marginBottom: '16px',
@@ -255,7 +255,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
             marginBottom: '18px'
           }}>
             <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'none' }}>
                 Status Backup Lingkungan
               </div>
               <div style={{ fontSize: '0.95rem', fontWeight: 700, color: selectedMode !== 'NONE' || backups.length > 0 ? '#059669' : '#64748b', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -268,7 +268,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
             </div>
 
             <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'none' }}>
                 Lokasi Storage &amp; Engine
               </div>
               <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1e3a8a', marginTop: '4px' }}>
@@ -282,10 +282,10 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
             </div>
 
             <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'none' }}>
                 Arsip Warm &amp; Cold Tersedia
               </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#b45309', marginTop: '4px' }}>
+              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
                 {backups.length} Restore Point ({warmCount} Warm • {coldCount} Cold)
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '2px' }}>
@@ -294,7 +294,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
             </div>
 
             <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'none' }}>
                 Backup Terakhir Terbaca
               </div>
               <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
@@ -320,7 +320,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309', fontWeight: 700, fontSize: '0.95rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#92400e', fontWeight: 700, fontSize: '0.95rem' }}>
                     <RotateCcw size={18} />
                     <span>Konfirmasi Restore Virtual Machine: {vm.name}</span>
                   </div>
@@ -337,7 +337,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                       type="checkbox"
                       checked={startAfterRestore}
                       onChange={(e) => setStartAfterRestore(e.target.checked)}
-                      style={{ accentColor: '#d97706', width: '15px', height: '15px' }}
+                      style={{ width: '15px', height: '15px' }}
                     />
                     <span>Nyalakan VM otomatis setelah proses Restore selesai (Auto-Start VM)</span>
                   </label>
@@ -357,7 +357,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                     className="btn btn-primary btn-sm"
                     onClick={handleConfirmRestore}
                     disabled={restoringId !== null}
-                    style={{ background: '#d97706', borderColor: '#b45309' }}
+                    style={{ background: 'var(--navy-primary)', borderColor: 'var(--navy-primary)' }}
                   >
                     {restoringId === confirmRestoreBackup.id ? (
                       <>
@@ -383,7 +383,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                 <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                   Daftar Restore Point Warm &amp; Cold ({filteredBackups.length})
                 </h3>
-                <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '8px', gap: '4px' }}>
+                <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: '3px', borderRadius: '4px', gap: '4px' }}>
                   {[
                     { id: 'ALL', label: `Semua (${backups.length})` },
                     { id: 'WARM', label: `Warm (${warmCount})` },
@@ -467,8 +467,8 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                               {b.notes || 'Snapshot Backup'}
                             </div>
                             {b.restore_count > 0 && (
-                              <div style={{ fontSize: '0.7rem', color: '#059669', fontWeight: 700, marginTop: '2px' }}>
-                                ✓ Telah di-restore {b.restore_count}x (terakhir: {b.restored_at ? new Date(b.restored_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '-'})
+                              <div style={{ fontSize: '0.7rem', color: '#166534', fontWeight: 700, marginTop: '2px' }}>
+                                Dipulihkan {b.restore_count}x (terakhir: {b.restored_at ? new Date(b.restored_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '-'})
                               </div>
                             )}
                           </td>
@@ -490,7 +490,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                                 fontSize: '0.7rem',
                                 fontWeight: 700,
                                 color: '#1e3a8a',
-                                background: '#eff6ff',
+                                background: 'var(--navy-light)',
                                 padding: '1px 7px',
                                 borderRadius: '4px'
                               }}>
@@ -527,7 +527,7 @@ export default function VMBackupModal({ vm, user, onClose, onBackupSuccess, show
                                 title={`Restore VM menggunakan ${b.backup_mode} Backup ini`}
                                 style={{
                                   background: '#ecfdf5',
-                                  color: '#059669',
+                                  color: '#166534',
                                   borderColor: '#a7f3d0',
                                   fontWeight: 700
                                 }}

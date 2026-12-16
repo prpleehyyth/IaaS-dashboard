@@ -438,7 +438,7 @@ export default function ClusterDetail({
                           fontSize: '0.72rem', 
                           fontWeight: 700, 
                           background: '#ecfdf5', 
-                          color: '#065f46', 
+                          color: '#166534', 
                           border: '1px solid #a7f3d0', 
                           padding: '2px 8px', 
                           borderRadius: '6px' 
@@ -460,7 +460,7 @@ export default function ClusterDetail({
                       </div>
                     </div>
 
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '14px', background: '#f8fafc', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '14px', background: '#f8fafc', padding: '8px 12px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
                       <div>CPU Model: <strong>{node.cpu_model || 'Intel Xeon / AMD EPYC'}</strong></div>
                       <div style={{ marginTop: '2px' }}>Kapasitas Fisik: <strong>{node.cpu_cores} Cores</strong> • Menjalankan <strong>{nodeVMCount} VM</strong></div>
                     </div>
@@ -558,7 +558,7 @@ export default function ClusterDetail({
                           <div style={{ fontSize: '0.82rem' }}>
                             <span style={{ fontWeight: 700, color: '#1e3a8a' }}>{vm.cpu_cores} vCPU</span> • 
                             <span style={{ fontWeight: 700, color: 'var(--text-main)', margin: '0 4px' }}>{Math.round(vm.ram_mb / 1024)}GB RAM</span> • 
-                            <span style={{ fontWeight: 700, color: '#b45309' }}>{vm.disk_gb}GB</span>
+                            <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{vm.disk_gb} GB</span>
                           </div>
                         </td>
                         <td>
@@ -659,7 +659,7 @@ export default function ClusterDetail({
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
             <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>API Endpoint URL</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'none' }}>API Endpoint URL</div>
               <div style={{ fontSize: '1rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
                 {cluster.endpoint}
               </div>
@@ -669,7 +669,7 @@ export default function ClusterDetail({
             </div>
 
             <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Username / Token ID</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'none' }}>Username / Token ID</div>
               <div style={{ fontSize: '1rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#1e3a8a', marginTop: '4px' }}>
                 {cluster.auth_user || 'root@pam!iaas-token'}
               </div>
@@ -679,7 +679,7 @@ export default function ClusterDetail({
             </div>
 
             <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Verifikasi SSL Certificate</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'none' }}>Verifikasi SSL Certificate</div>
               <div style={{ fontSize: '1rem', fontWeight: 700, color: cluster.insecure_ssl ? '#b45309' : '#059669', marginTop: '4px' }}>
                 {cluster.insecure_ssl ? 'Insecure (Self-Signed Allowed)' : 'Strict TLS Verified'}
               </div>
@@ -710,7 +710,7 @@ export default function ClusterDetail({
             <form onSubmit={handleCreateNode}>
               <div className="modal-body">
                 {nodeError && (
-                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: '8px', color: '#dc2626', fontSize: '0.85rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: '4px', color: '#dc2626', fontSize: '0.85rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <AlertCircle size={16} />
                     <span>{nodeError}</span>
                   </div>

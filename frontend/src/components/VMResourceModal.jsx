@@ -159,7 +159,7 @@ export default function VMResourceModal({ vm, onClose }) {
             {pct > 100 ? `${pct}%` : `${validPct.toFixed(1)}%`}
           </div>
           {label && (
-            <div style={{ fontSize: '0.66rem', color: 'var(--text-dim)', fontWeight: 700, textTransform: 'uppercase', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.66rem', color: 'var(--text-dim)', fontWeight: 700, textTransform: 'none', marginTop: '2px' }}>
               {label}
             </div>
           )}
@@ -181,7 +181,7 @@ export default function VMResourceModal({ vm, onClose }) {
 
     if (!data || data.length < 2) {
       return (
-        <div style={{ height: svgHeight, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: '0.85rem' }}>
+        <div style={{ height: svgHeight, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)', fontSize: '0.85rem' }}>
           Mengumpulkan data telemetri...
         </div>
       );
@@ -329,7 +329,7 @@ export default function VMResourceModal({ vm, onClose }) {
                 </span>
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                VM: <strong style={{ color: 'var(--text-main)' }}>{vm?.name}</strong> • Node: <strong style={{ color: '#1e3a8a' }}>{vm?.node_name || vm?.node_id}</strong> • Hypervisor: <span style={{ color: '#0284c7', fontWeight: 700 }}>{vm?.hypervisor_type}</span>
+                VM: <strong style={{ color: 'var(--text-main)' }}>{vm?.name}</strong> • Node: <strong style={{ color: '#1e3a8a' }}>{vm?.node_name || vm?.node_id}</strong> • Hypervisor: <span style={{ color: 'var(--navy-primary)', fontWeight: 600 }}>{vm?.hypervisor_type}</span>
               </div>
             </div>
           </div>
@@ -390,7 +390,7 @@ export default function VMResourceModal({ vm, onClose }) {
             {/* 2. RAM Gauge Card */}
             <div className="glass-panel" style={{ padding: '16px', textAlign: 'center', border: '1px solid var(--border-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 700, color: '#059669' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)' }}>
                   <Database size={15} />
                   <span>MEMORY (RAM)</span>
                 </div>
@@ -425,11 +425,11 @@ export default function VMResourceModal({ vm, onClose }) {
             <div className="glass-panel" style={{ padding: '16px', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 700, color: '#b45309' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)' }}>
                     <HardDrive size={15} />
                     <span>STORAGE DRIVE</span>
                   </div>
-                  <strong style={{ fontSize: '0.85rem', color: '#b45309' }}>{diskPct}%</strong>
+                  <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)' }}>{diskPct}%</strong>
                 </div>
 
                 <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden', marginBottom: '6px' }}>
@@ -448,7 +448,7 @@ export default function VMResourceModal({ vm, onClose }) {
               {/* Network Throughput Flow */}
               <div style={{ paddingTop: '10px', borderTop: '1px solid #f1f5f9' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.76rem', fontWeight: 700, color: '#0369a1' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-main)' }}>
                     <Wifi size={13} />
                     <span>NETWORK I/O</span>
                   </div>
@@ -480,7 +480,7 @@ export default function VMResourceModal({ vm, onClose }) {
           </div>
 
           {/* Main Interactive Live Diagram Chart Panel */}
-          <div className="glass-panel" style={{ padding: '18px 20px', border: '1px solid var(--border-subtle)', borderRadius: '12px', marginBottom: '18px' }}>
+          <div className="glass-panel" style={{ padding: '18px 20px', border: '1px solid var(--border-subtle)', borderRadius: '6px', marginBottom: '18px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <TrendingUp size={18} color="#1e3a8a" />
@@ -490,7 +490,7 @@ export default function VMResourceModal({ vm, onClose }) {
               </div>
 
               {/* Chart Tabs */}
-              <div style={{ display: 'flex', gap: '4px', background: '#f1f5f9', padding: '3px', borderRadius: '8px' }}>
+              <div style={{ display: 'flex', gap: '4px', background: '#f1f5f9', padding: '3px', borderRadius: '4px' }}>
                 <button
                   type="button"
                   onClick={() => setActiveMetricTab('all')}
@@ -551,17 +551,17 @@ export default function VMResourceModal({ vm, onClose }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span style={{ width: '12px', height: '3px', background: '#2563eb', borderRadius: '2px', display: 'inline-block' }}></span>
                   <span style={{ fontWeight: 600, color: '#334155' }}>CPU Load:</span>
-                  <strong style={{ color: '#2563eb' }}>{isRunning ? `${cpuPct}%` : '0%'}</strong>
+                  <strong style={{ color: 'var(--navy-primary)' }}>{isRunning ? `${cpuPct}%` : '0%'}</strong>
                 </div>
               )}
               {(activeMetricTab === 'all' || activeMetricTab === 'ram') && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span style={{ width: '12px', height: '3px', background: '#10b981', borderRadius: '2px', display: 'inline-block' }}></span>
                   <span style={{ fontWeight: 600, color: '#334155' }}>RAM Usage:</span>
-                  <strong style={{ color: '#10b981' }}>{isRunning ? `${ramPct}%` : '0%'}</strong>
+                  <strong style={{ color: '#166534' }}>{isRunning ? `${ramPct}%` : '0%'}</strong>
                 </div>
               )}
-              <span style={{ marginLeft: 'auto', fontSize: '0.7rem', color: '#94a3b8' }}>
+              <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: 'var(--text-dim)' }}>
                 Interval Sampling: 3.5 Detik
               </span>
             </div>
@@ -576,7 +576,7 @@ export default function VMResourceModal({ vm, onClose }) {
             {activeMetricTab === 'all' && (
               <div style={{ position: 'relative' }}>
                 {renderAreaChart(history, 'cpu', '#2563eb', '#3b82f6', 'cpuCombinedGrad', Math.max(100, Math.ceil(cpuPct * 1.1)), '%')}
-                <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px dashed #e2e8f0' }}>
+                <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
                   {renderAreaChart(history, 'ram', '#10b981', '#34d399', 'ramCombinedGrad', 100, '%')}
                 </div>
               </div>
@@ -588,7 +588,7 @@ export default function VMResourceModal({ vm, onClose }) {
             background: '#f8fafc', 
             border: '1px solid var(--border-subtle)', 
             padding: '12px 16px', 
-            borderRadius: '10px', 
+            borderRadius: '6px', 
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',

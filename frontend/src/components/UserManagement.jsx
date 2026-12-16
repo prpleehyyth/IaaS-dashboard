@@ -243,7 +243,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
             <form onSubmit={handleCreateUser}>
               <div className="modal-body">
                 {formError && (
-                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: '8px', color: '#dc2626', fontSize: '0.85rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: '4px', color: '#dc2626', fontSize: '0.85rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <AlertCircle size={16} />
                     <span>{formError}</span>
                   </div>
@@ -331,7 +331,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
 
                 {/* If role is OPERATOR, allow immediate VM assignment */}
                 {role === 'OPERATOR' && (
-                  <div style={{ marginTop: '10px', background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ marginTop: '10px', background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                       <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-main)' }}>
                         Penugasan Awal Virtual Machine ({initialVMs.length} dipilih):
@@ -347,7 +347,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                             alignItems: 'center', 
                             justifyContent: 'space-between', 
                             padding: '8px 12px', 
-                            borderRadius: '8px', 
+                            borderRadius: '4px', 
                             background: initialVMs.includes(vm.id) ? '#eff6ff' : '#ffffff',
                             border: `1px solid ${initialVMs.includes(vm.id) ? 'rgba(56, 189, 248, 0.45)' : 'transparent'}`,
                             cursor: 'pointer' 
@@ -358,7 +358,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                               type="checkbox" 
                               checked={initialVMs.includes(vm.id)} 
                               onChange={() => toggleInitialVM(vm.id)} 
-                              style={{ accentColor: 'var(--ocean-blue)' }}
+                              className="checkbox-input"
                             />
                             <div>
                               <span style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.85rem' }}>{vm.name}</span>
@@ -447,7 +447,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         padding: '10px 14px',
-                        borderRadius: '9px',
+                        borderRadius: '4px',
                         background: isChecked ? '#eff6ff' : '#ffffff',
                         border: `1px solid ${isChecked ? 'rgba(56, 189, 248, 0.45)' : 'var(--border-subtle)'}`,
                         cursor: 'pointer',
@@ -459,7 +459,7 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => toggleVMSelection(vm.id)}
-                          style={{ width: '16px', height: '16px', accentColor: 'var(--ocean-blue)' }}
+                          style={{ width: '16px', height: '16px' }}
                         />
                         <div>
                           <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.92rem' }}>

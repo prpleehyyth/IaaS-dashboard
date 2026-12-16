@@ -467,7 +467,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
 
                 {/* Nodes Grid */}
                 {nodes.length === 0 ? (
-                  <div style={{ padding: '28px 20px', textAlign: 'center', background: 'var(--bg-dark)', borderRadius: '6px', border: '1px dashed var(--border-medium)' }}>
+                  <div style={{ padding: '28px 20px', textAlign: 'center', background: 'var(--bg-dark)', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-main)' }}>Belum ada host fisik terdaftar</div>
                     <p style={{ fontSize: '0.82rem', color: 'var(--text-dim)', maxWidth: '480px', margin: '4px auto 14px auto', lineHeight: 1.5 }}>
                       Klik <strong>Sync Cluster</strong> untuk memindai host dari endpoint (<code style={{ fontSize: '0.78rem' }}>{cluster.endpoint}</code>) atau tambahkan host fisik secara manual.
@@ -547,7 +547,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
                           </div>
 
                           {/* CPU Model & Uptime */}
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '16px', background: '#f8fafc', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '16px', background: '#f8fafc', padding: '8px 12px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
                             <div style={{ color: 'var(--text-main)', fontWeight: 600 }}>{node.cpu_model || 'Xeon Platinum / AMD EPYC'}</div>
                             <div style={{ marginTop: '3px', display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--text-dim)' }}>
                               <Clock size={12} color="#1e3a8a" />
@@ -946,7 +946,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
             <form onSubmit={handleAddNode}>
               <div className="modal-body">
                 {nodeError && (
-                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: '8px', color: '#dc2626', fontSize: '0.85rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: '4px', color: '#dc2626', fontSize: '0.85rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <AlertCircle size={16} />
                     <span>{nodeError}</span>
                   </div>

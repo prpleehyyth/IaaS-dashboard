@@ -167,15 +167,15 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
       </div>
 
       {successMsg && (
-        <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '12px 18px', borderRadius: '10px', color: '#065f46', fontSize: '0.88rem', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <CheckCircle2 size={18} />
+        <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: '10px 14px', borderRadius: '4px', color: '#166534', fontSize: '0.84rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <CheckCircle2 size={16} aria-hidden="true" />
           <span>{successMsg}</span>
         </div>
       )}
 
       {errorMsg && (
-        <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '12px 18px', borderRadius: '10px', color: '#dc2626', fontSize: '0.88rem', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <AlertCircle size={18} />
+        <div className="error-banner" role="alert" style={{ marginBottom: '16px' }}>
+          <AlertCircle size={16} aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>
       )}
@@ -286,7 +286,7 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
             <div className="form-group" style={{ marginBottom: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <label className="form-label" style={{ marginBottom: 0 }}>Memory (CMP-RAM) / GB / Jam</label>
-                <span style={{ fontSize: '0.78rem', color: '#059669', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                   = {formatCurrencyIDR(Math.round(ramRateHourly * hoursPerMonth))} / GB / bln
                 </span>
               </div>
@@ -306,7 +306,7 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
             <div className="form-group" style={{ marginBottom: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <label className="form-label" style={{ marginBottom: 0 }}>Tarif Storage Aktif / GB / Jam</label>
-                <span style={{ fontSize: '0.78rem', color: '#b45309', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                   = {formatCurrencyIDR(Math.round(storageRateHourly * hoursPerMonth))} / GB / bln
                 </span>
               </div>
@@ -355,7 +355,7 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
             <div className="form-group" style={{ marginBottom: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <label className="form-label" style={{ marginBottom: 0 }}>Paket Jaringan Aktif (NET-VLAN / NET-PUB) / VM / Bulan</label>
-                <span style={{ fontSize: '0.78rem', color: '#0f766e', fontWeight: 600 }}>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                   {parseFloat(bandwidthMonthly) >= 150000 ? 'NET-PUB (Public IP)' : 'NET-VLAN (Internal)'}
                 </span>
               </div>
@@ -383,7 +383,7 @@ export default function BillingRatesConfig({ onRatesUpdated, onNavigateBilling }
             <div className="form-group" style={{ marginBottom: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <label className="form-label" style={{ marginBottom: 0 }}>Standar Jam Operasional per Bulan</label>
-                <span style={{ fontSize: '0.78rem', color: '#059669', fontWeight: 600 }}>Acuan Master Rate Card</span>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)', fontWeight: 500 }}>Acuan Master Rate Card</span>
               </div>
               <input type="number" step="1" className="form-input" value={hoursPerMonth} onChange={(e) => setHoursPerMonth(e.target.value)} required />
             </div>

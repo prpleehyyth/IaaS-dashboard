@@ -432,7 +432,7 @@ function VMConsoleModal({ vm, onClose }) {
               <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#ffffff' }}>
                 {vm.name}
               </span>
-              <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+              <span style={{ fontSize: '0.74rem', color: '#cbd5e1' }}>
                 ({vm.hypervisor_type} • {activeTab === 'novnc' ? 'NoVNC Proxy' : 'Web Shell'})
               </span>
             </div>
@@ -589,7 +589,7 @@ function VMConsoleModal({ vm, onClose }) {
                 background: 'rgba(16, 185, 129, 0.12)',
                 border: '1px solid rgba(16, 185, 129, 0.3)',
                 padding: '3px 9px',
-                borderRadius: '999px',
+                borderRadius: '4px',
               }}
             >
               <ShieldCheck size={12} />
@@ -669,7 +669,7 @@ function VMConsoleModal({ vm, onClose }) {
               <span>Hubungkan Ulang</span>
             </button>
 
-            <span style={{ fontSize: '0.72rem', color: '#94a3b8', marginLeft: 'auto' }}>
+            <span style={{ fontSize: '0.72rem', color: '#cbd5e1', marginLeft: 'auto' }}>
               Klik area layar monitor di bawah untuk mengetik / menggerakkan mouse VM
             </span>
           </div>
@@ -678,7 +678,7 @@ function VMConsoleModal({ vm, onClose }) {
         {/* Quick Commands Ribbon for Web Shell Mode */}
         {activeTab === 'terminal' && (
           <div style={{ background: '#051122', padding: '7px 16px', display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid rgba(255,255,255,0.08)', overflowX: 'auto' }}>
-            <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, letterSpacing: '0.04em' }}>QUICK COMMANDS:</span>
+            <span style={{ fontSize: '0.72rem', color: '#cbd5e1', fontWeight: 600, letterSpacing: '0.04em' }}>QUICK COMMANDS:</span>
             {['uname -a', 'uptime', 'free -h', 'ip a', 'df -h', 'top', 'clear'].map((cmd) => (
               <button
                 key={cmd}
@@ -770,7 +770,7 @@ function VMConsoleModal({ vm, onClose }) {
               <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#f8fafc', marginBottom: '6px', letterSpacing: '-0.01em' }}>
                 {activeTab === 'novnc' ? 'Menghubungkan ke Layar Grafis VM' : 'Menghubungkan ke Konsol VM'}
               </h3>
-              <p style={{ color: '#94a3b8', fontSize: '0.84rem', marginBottom: '22px', textAlign: 'center', maxWidth: '440px', lineHeight: 1.5 }}>
+              <p style={{ color: '#cbd5e1', fontSize: '0.84rem', marginBottom: '22px', textAlign: 'center', maxWidth: '440px', lineHeight: 1.5 }}>
                 Membangun koneksi tunnel terenkripsi ke instance <strong style={{ color: '#ffffff' }}>{vm.name}</strong> melalui Backend VNC Proxy
               </p>
 
@@ -782,7 +782,7 @@ function VMConsoleModal({ vm, onClose }) {
                   gap: '12px',
                   background: 'rgba(30, 41, 59, 0.65)',
                   border: '1px solid rgba(56, 189, 248, 0.25)',
-                  borderRadius: '12px',
+                  borderRadius: '6px',
                   padding: '12px 20px',
                   marginBottom: '20px',
                   width: '100%',
@@ -791,17 +791,17 @@ function VMConsoleModal({ vm, onClose }) {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase' }}>Hypervisor</div>
+                  <div style={{ fontSize: '0.68rem', color: '#cbd5e1', fontWeight: 600, textTransform: 'none' }}>Hypervisor</div>
                   <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#38bdf8', marginTop: '2px' }}>{vm.hypervisor_type}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase' }}>IP Address</div>
+                  <div style={{ fontSize: '0.68rem', color: '#cbd5e1', fontWeight: 600, textTransform: 'none' }}>IP Address</div>
                   <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#ffffff', marginTop: '2px', fontFamily: 'var(--font-mono)' }}>
                     {vm.ip_address || 'Belum diatur'}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase' }}>Sistem Operasi</div>
+                  <div style={{ fontSize: '0.68rem', color: '#cbd5e1', fontWeight: 600, textTransform: 'none' }}>Sistem Operasi</div>
                   <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#34d399', marginTop: '2px' }}>
                     {vm.os_type || 'Linux OS'}
                   </div>
@@ -847,7 +847,7 @@ function VMConsoleModal({ vm, onClose }) {
                       width: '100%',
                       background: 'rgba(15, 23, 42, 0.95)',
                       border: '1px solid rgba(244, 63, 94, 0.35)',
-                      borderRadius: '14px',
+                      borderRadius: '6px',
                       padding: '24px',
                       textAlign: 'center',
                     }}
@@ -856,7 +856,7 @@ function VMConsoleModal({ vm, onClose }) {
                       style={{
                         width: '48px',
                         height: '48px',
-                        borderRadius: '12px',
+                        borderRadius: '6px',
                         background: 'rgba(244, 63, 94, 0.14)',
                         border: '1px solid rgba(244, 63, 94, 0.3)',
                         display: 'inline-flex',
@@ -870,7 +870,7 @@ function VMConsoleModal({ vm, onClose }) {
                     <h4 style={{ color: '#f8fafc', fontSize: '1.05rem', fontWeight: 700, marginBottom: '6px' }}>
                       {vncStatus === 'ERROR' ? 'Gagal Terhubung ke Layar VNC' : 'Sesi Layar VNC Terputus'}
                     </h4>
-                    <p style={{ color: '#94a3b8', fontSize: '0.84rem', lineHeight: 1.5, marginBottom: '18px' }}>
+                    <p style={{ color: '#cbd5e1', fontSize: '0.84rem', lineHeight: 1.5, marginBottom: '18px' }}>
                       {vncError || 'Sesi VNC telah berakhir. Pastikan VM dalam kondisi RUNNING lalu coba hubungkan ulang.'}
                     </p>
                     <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
