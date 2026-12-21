@@ -1,16 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  Play,
-  Square,
-  RotateCw,
-  Search,
-  RefreshCw,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Monitor,
-  AlertCircle
-} from 'lucide-react';
+import { RotateCw, RefreshCw } from 'lucide-react';
 import { api } from '../api/client';
 
 export default function DashboardOverview({
@@ -72,6 +61,7 @@ export default function DashboardOverview({
 
   const handleExportCSV = async () => {
     setIsExporting(true);
+    setAuditError('');
     try {
       const resp = await api.getAuditLogs({
         export: true,
@@ -81,7 +71,7 @@ export default function DashboardOverview({
       });
       const logsToExport = resp.logs || [];
       if (logsToExport.length === 0) {
-        alert('Tidak ada data log aktivitas untuk diekspor.');
+        setAuditError('Tidak ada data log aktivitas untuk diekspor.');
         return;
       }
       const headers = ['Timestamp', 'Action', 'VM', 'User', 'Status', 'Details'];
@@ -102,8 +92,9 @@ export default function DashboardOverview({
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     } catch (err) {
-      alert('Gagal mengekspor CSV: ' + err.message);
+      setAuditError('Gagal mengekspor CSV: ' + err.message);
     } finally {
       setIsExporting(false);
     }
@@ -111,6 +102,7 @@ export default function DashboardOverview({
 
   const handleExportJSON = async () => {
     setIsExporting(true);
+    setAuditError('');
     try {
       const resp = await api.getAuditLogs({
         export: true,
@@ -120,7 +112,7 @@ export default function DashboardOverview({
       });
       const logsToExport = resp.logs || [];
       if (logsToExport.length === 0) {
-        alert('Tidak ada data log aktivitas untuk diekspor.');
+        setAuditError('Tidak ada data log aktivitas untuk diekspor.');
         return;
       }
       const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(logsToExport, null, 2))}`;
@@ -131,7 +123,7 @@ export default function DashboardOverview({
       link.click();
       document.body.removeChild(link);
     } catch (err) {
-      alert('Gagal mengekspor JSON: ' + err.message);
+      setAuditError('Gagal mengekspor JSON: ' + err.message);
     } finally {
       setIsExporting(false);
     }
@@ -151,38 +143,38 @@ export default function DashboardOverview({
   if (!summary) {
     if (loadError) {
       return (
-        <div className="glass-panel" style={{ padding: '28px 24px' }} role="alert">
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-            <AlertCircle size={18} color="#991b1b" aria-hidden="true" style={{ marginTop: '2px', flexShrink: 0 }} />
-            <div>
-              <h1 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                Gagal memuat ringkasan infrastruktur
-              </h1>
-              <p style={{ fontSize: '0.84rem', color: 'var(--text-dim)', marginTop: '4px' }}>
-                {loadError}
-              </p>
-              {onRetryLoad && (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  style={{ marginTop: '12px' }}
-                  onClick={onRetryLoad}
-                >
-                  Coba Muat Ulang
-                </button>
-              )}
-            </div>
-          </div>
+        <div
+          className="glass-panel"
+          style={{ padding: '24px', borderTop: '3px solid var(--accent-rose)' }}
+          role="alert"
+        >
+          <h1 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
+            Gagal memuat ringkasan infrastruktur
+          </h1>
+          <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '6px' }}>
+            {loadError}
+          </p>
+          {onRetryLoad && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={{ marginTop: '14px' }}
+              onClick={onRetryLoad}
+            >
+              Coba Muat Ulang
+            </button>
+          )}
         </div>
       );
     }
 
     return (
-      <div>
+      <div role="status" aria-label="Memuat ringkasan infrastruktur">
+        <span className="sr-only">Memuat data ringkasan infrastruktur...</span>
         <div className="page-header">
           <div>
             <div className="skeleton-block" style={{ width: '220px', height: '24px', marginBottom: '8px' }} />
-            <div className="skeleton-block" style={{ width: '340px', height: '14px' }} />
+            <div className="skeleton-block" style={{ width: '340px', maxWidth: '100%', height: '14px' }} />
           </div>
         </div>
         <div className="stat-grid">
@@ -224,24 +216,31 @@ export default function DashboardOverview({
   const totalPages = Math.ceil(auditTotal / auditLimit) || 1;
   const fromRecord = auditTotal > 0 ? (auditPage - 1) * auditLimit + 1 : 0;
   const toRecord = Math.min(auditPage * auditLimit, auditTotal);
+  const hasAuditFilters = auditSearch.trim() !== '' || auditAction !== 'ALL' || auditStatus !== 'ALL';
+
+  const formatUptimeShort = (secs) => {
+    if (!secs || secs <= 0) return '-';
+    const hrs = Math.floor(secs / 3600);
+    const mins = Math.floor((secs % 3600) / 60);
+    return hrs > 0 ? `${hrs}j ${mins}m` : `${mins}m`;
+  };
 
   return (
     <div>
-      {/* Clean Page Header */}
       <div className="page-header">
         <div>
           <h1 className="page-title">Ringkasan Infrastruktur</h1>
           <p className="page-subtitle">
             {isAdmin
-              ? `Kapasitas teragregasi ${clusters.length} cluster (${vmwareCount} VMware vSphere, ${proxmoxCount} Proxmox VE) dan ${total_nodes} host fisik.`
-              : `Status operasional ${vms.length} instance virtual machine yang ditugaskan (${running_vms} berjalan).`}
+              ? `Kapasitas ${clusters.length} cluster (${vmwareCount} VMware vSphere, ${proxmoxCount} Proxmox VE) dan ${total_nodes} host fisik.`
+              : `Status operasional ${vms.length} virtual machine yang ditugaskan (${running_vms} berjalan).`}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            onClick={() => onNavigateTab('vms')}
+            onClick={() => onNavigateTab && onNavigateTab('vms')}
           >
             Daftar VM
           </button>
@@ -249,7 +248,7 @@ export default function DashboardOverview({
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => onNavigateTab('clusters')}
+              onClick={() => onNavigateTab && onNavigateTab('clusters')}
             >
               Kelola Cluster
             </button>
@@ -257,7 +256,7 @@ export default function DashboardOverview({
         </div>
       </div>
 
-      {/* Unified Utilitarian Metric Strip */}
+      {/* Unified KPI Strip */}
       <div className="stat-grid">
         {isAdmin ? (
           <>
@@ -272,7 +271,7 @@ export default function DashboardOverview({
               <div className="stat-lbl">Host Fisik</div>
               <div className="stat-val">{total_nodes}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                Node aktif dalam pool
+                Host aktif terhubung
               </div>
             </div>
           </>
@@ -286,20 +285,20 @@ export default function DashboardOverview({
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-lbl">Instance Aktif</div>
-              <div className="stat-val" style={{ color: '#166534' }}>{running_vms}</div>
+              <div className="stat-lbl">VM Berjalan</div>
+              <div className="stat-val" style={{ color: 'var(--accent-emerald)' }}>{running_vms}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                {stopped_vms} dalam status mati
+                {stopped_vms} dalam status berhenti
               </div>
             </div>
           </>
         )}
 
         <div className="stat-card">
-          <div className="stat-lbl">Total Instance VM</div>
+          <div className="stat-lbl">Total Virtual Machine</div>
           <div className="stat-val">{isAdmin ? total_vms : vms.length}</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            <span style={{ color: '#166534', fontWeight: 600 }}>{running_vms} running</span> / {stopped_vms} stopped
+            <span style={{ color: 'var(--accent-emerald)', fontWeight: 600 }}>{running_vms} berjalan</span> / {stopped_vms} berhenti
           </div>
         </div>
 
@@ -313,14 +312,20 @@ export default function DashboardOverview({
               </span>
             </div>
             {isAdmin && (
-              <span style={{ fontSize: '0.72rem', fontWeight: 600, fontFamily: 'var(--font-mono)', color: cpuPct > 80 ? '#991b1b' : 'var(--navy-primary)' }}>
+              <span style={{ fontSize: '0.74rem', fontWeight: 600, color: cpuPct > 80 ? 'var(--accent-rose)' : 'var(--navy-primary)' }}>
                 {cpuPct}%
               </span>
             )}
           </div>
           {isAdmin && (
             <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${Math.min(cpuPct, 100)}%`, background: cpuPct > 80 ? '#dc2626' : '#0b3d91' }} />
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${Math.min(cpuPct, 100)}%`,
+                  background: cpuPct > 80 ? 'var(--accent-rose)' : 'var(--navy-primary)'
+                }}
+              />
             </div>
           )}
         </div>
@@ -335,14 +340,20 @@ export default function DashboardOverview({
               </span>
             </div>
             {isAdmin && (
-              <span style={{ fontSize: '0.72rem', fontWeight: 600, fontFamily: 'var(--font-mono)', color: ramPct > 85 ? '#991b1b' : 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.74rem', fontWeight: 600, color: ramPct > 85 ? 'var(--accent-rose)' : 'var(--text-muted)' }}>
                 {ramPct}%
               </span>
             )}
           </div>
           {isAdmin && (
             <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${Math.min(ramPct, 100)}%`, background: ramPct > 85 ? '#dc2626' : '#0b3d91' }} />
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${Math.min(ramPct, 100)}%`,
+                  background: ramPct > 85 ? 'var(--accent-rose)' : 'var(--navy-primary)'
+                }}
+              />
             </div>
           )}
         </div>
@@ -357,24 +368,30 @@ export default function DashboardOverview({
               </span>
             </div>
             {isAdmin && (
-              <span style={{ fontSize: '0.72rem', fontWeight: 600, fontFamily: 'var(--font-mono)', color: diskPct > 85 ? '#991b1b' : 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.74rem', fontWeight: 600, color: diskPct > 85 ? 'var(--accent-rose)' : 'var(--text-muted)' }}>
                 {diskPct}%
               </span>
             )}
           </div>
           {isAdmin && (
             <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${Math.min(diskPct, 100)}%`, background: diskPct > 85 ? '#dc2626' : '#4b5563' }} />
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${Math.min(diskPct, 100)}%`,
+                  background: diskPct > 85 ? 'var(--accent-rose)' : 'var(--text-dim)'
+                }}
+              />
             </div>
           )}
         </div>
       </div>
 
-      {/* Admin Cluster Summary Table/Grid */}
+      {/* Admin Cluster Summary Table */}
       {isAdmin && clusters.length > 0 && (
-        <div style={{ marginBottom: '24px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-            <h2 style={{ fontSize: '0.95rem', fontWeight: 600 }}>Daftar Cluster Hypervisor</h2>
+        <section style={{ marginBottom: '28px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+            <h2 style={{ fontSize: '0.96rem', fontWeight: 600 }}>Daftar Cluster Hypervisor</h2>
           </div>
 
           <div className="table-container">
@@ -385,7 +402,7 @@ export default function DashboardOverview({
                   <th>Platform</th>
                   <th>Datacenter</th>
                   <th>Endpoint API</th>
-                  <th>Node</th>
+                  <th>Host</th>
                   <th>Kapasitas Host</th>
                   <th>Status</th>
                 </tr>
@@ -393,6 +410,8 @@ export default function DashboardOverview({
               <tbody>
                 {clusters.map((cluster) => {
                   const isVMware = cluster.type === 'VMWARE';
+                  const statusUpper = (cluster.status || '').toUpperCase();
+                  const isOnline = statusUpper === 'ONLINE' || statusUpper === 'READY' || statusUpper === 'CONNECTED';
                   return (
                     <tr key={cluster.id}>
                       <td>
@@ -409,17 +428,17 @@ export default function DashboardOverview({
                           {cluster.type}
                         </span>
                       </td>
-                      <td>{cluster.datacenter}</td>
-                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      <td>{cluster.datacenter || '-'}</td>
+                      <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                         {cluster.endpoint}
                       </td>
-                      <td style={{ fontFamily: 'var(--font-mono)' }}>{cluster.nodes?.length || 0}</td>
-                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
+                      <td>{cluster.nodes?.length || 0}</td>
+                      <td style={{ fontSize: '0.8rem' }}>
                         {cluster.total_cpu_cores} Core / {cluster.total_ram_gb} GB RAM
                       </td>
                       <td>
-                        <span className="status-pill online">
-                          <span className="status-dot online" />
+                        <span className={`status-pill ${isOnline ? 'online' : 'stopped'}`}>
+                          <span className={`status-dot ${isOnline ? 'online' : 'stopped'}`} aria-hidden="true" />
                           {cluster.status}
                         </span>
                       </td>
@@ -429,17 +448,17 @@ export default function DashboardOverview({
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       )}
 
       {/* VM Telemetry & Quick Power Table */}
-      <div style={{ marginBottom: '26px' }}>
+      <section style={{ marginBottom: '28px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-          <h2 style={{ fontSize: '0.95rem', fontWeight: 600 }}>
-            {isAdmin ? 'Telemetri & Kontrol Cepat VM' : 'Instance Virtual Machine Anda'}
+          <h2 style={{ fontSize: '0.96rem', fontWeight: 600 }}>
+            {isAdmin ? 'Telemetri & Kontrol Cepat VM' : 'Virtual Machine Ditugaskan'}
           </h2>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
-            Pembaruan otomatis 15d
+          <span style={{ fontSize: '0.76rem', color: 'var(--text-dim)' }}>
+            Sinkronisasi otomatis setiap 15 detik
           </span>
         </div>
 
@@ -449,18 +468,18 @@ export default function DashboardOverview({
               <tr>
                 <th>Instance</th>
                 <th>Platform</th>
-                <th>IP Address</th>
+                <th>Alamat IP</th>
                 <th>Status</th>
                 <th>Utilisasi CPU</th>
                 <th>Utilisasi Memori</th>
-                <th>Uptime / Disk</th>
+                <th>Waktu Aktif / Disk</th>
                 <th style={{ textAlign: 'right' }}>Tindakan</th>
               </tr>
             </thead>
             <tbody>
               {vms.length === 0 ? (
                 <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '28px' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '30px' }}>
                     {isAdmin ? 'Belum ada virtual machine terdaftar.' : 'Belum ada virtual machine yang ditugaskan ke akun ini.'}
                   </td>
                 </tr>
@@ -468,17 +487,12 @@ export default function DashboardOverview({
                 vms.map((vm) => {
                   const telem = fleetTelemetry[vm.id];
                   const isRunning = vm.status === 'RUNNING';
-                  const cpuVal = isRunning ? (telem?.cpu_usage_pct ?? 0) : 0;
-                  const ramVal = isRunning ? (telem?.ram_usage_pct ?? 0) : 0;
-                  const ramMB = isRunning ? (telem?.ram_usage_mb ?? 0) : 0;
+                  const hasCpu = isRunning && telem && telem.cpu_usage_pct !== undefined && telem.cpu_usage_pct !== null;
+                  const hasRam = isRunning && telem && telem.ram_usage_pct !== undefined && telem.ram_usage_pct !== null;
+                  const cpuVal = hasCpu ? telem.cpu_usage_pct : null;
+                  const ramVal = hasRam ? telem.ram_usage_pct : null;
+                  const ramMB = hasRam && telem.ram_usage_mb ? telem.ram_usage_mb : 0;
                   const isLoading = actionLoadingId === vm.id;
-
-                  const formatUptimeShort = (secs) => {
-                    if (!secs || secs <= 0) return '-';
-                    const hrs = Math.floor(secs / 3600);
-                    const mins = Math.floor((secs % 3600) / 60);
-                    return hrs > 0 ? `${hrs}j ${mins}m` : `${mins}m`;
-                  };
 
                   return (
                     <tr key={vm.id}>
@@ -490,8 +504,8 @@ export default function DashboardOverview({
                         >
                           {vm.name}
                         </button>
-                        <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)' }}>
-                          {vm.os_type || 'Linux'} {vm.vmid > 0 ? `#${vm.vmid}` : ''}
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '1px' }}>
+                          {vm.os_type || 'Tidak diketahui'}{vm.vmid > 0 ? ` #${vm.vmid}` : ''}
                         </div>
                       </td>
                       <td>
@@ -499,58 +513,66 @@ export default function DashboardOverview({
                           {vm.hypervisor_type}
                         </span>
                       </td>
-                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: vm.ip_address ? 'var(--text-main)' : 'var(--text-dim)' }}>
+                      <td style={{ fontSize: '0.8rem', color: vm.ip_address ? 'var(--text-main)' : 'var(--text-dim)' }}>
                         {vm.ip_address || 'Belum diatur'}
                       </td>
                       <td>
                         <span className={`status-pill ${isRunning ? 'running' : 'stopped'}`}>
-                          <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} />
+                          <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} aria-hidden="true" />
                           {vm.status}
                         </span>
                       </td>
                       <td style={{ minWidth: '130px' }}>
-                        {isRunning ? (
+                        {hasCpu ? (
                           <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', fontFamily: 'var(--font-mono)', marginBottom: '3px' }}>
-                              <span>{vm.cpu_cores}c</span>
-                              <span style={{ color: cpuVal > 80 ? '#b91c1c' : 'var(--text-main)', fontWeight: 600 }}>{cpuVal}%</span>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '3px' }}>
+                              <span style={{ color: 'var(--text-muted)' }}>{vm.cpu_cores} core</span>
+                              <span style={{ color: cpuVal > 80 ? 'var(--accent-rose)' : 'var(--text-main)', fontWeight: 600 }}>
+                                {cpuVal}%
+                              </span>
                             </div>
-                            <div style={{ width: '100%', height: '4px', background: '#e5e7eb', borderRadius: '2px' }}>
-                              <div style={{
-                                width: `${Math.min(cpuVal, 100)}%`,
-                                height: '100%',
-                                background: cpuVal > 80 ? '#dc2626' : '#0b3d91',
-                                borderRadius: '2px'
-                              }} />
+                            <div className="progress-track">
+                              <div
+                                className="progress-fill"
+                                style={{
+                                  width: `${Math.min(cpuVal, 100)}%`,
+                                  background: cpuVal > 80 ? 'var(--accent-rose)' : 'var(--navy-primary)'
+                                }}
+                              />
                             </div>
                           </div>
                         ) : (
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>-</span>
+                          <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>-</span>
                         )}
                       </td>
                       <td style={{ minWidth: '140px' }}>
-                        {isRunning ? (
+                        {hasRam ? (
                           <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', fontFamily: 'var(--font-mono)', marginBottom: '3px' }}>
-                              <span>{ramMB > 0 ? `${ramMB}M` : `${Math.round(vm.ram_mb / 1024)}G`}</span>
-                              <span style={{ color: ramVal > 85 ? '#b91c1c' : 'var(--text-main)', fontWeight: 600 }}>{ramVal}%</span>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '3px' }}>
+                              <span style={{ color: 'var(--text-muted)' }}>
+                                {ramMB > 0 ? `${ramMB} MB` : `${Math.round(vm.ram_mb / 1024)} GB`}
+                              </span>
+                              <span style={{ color: ramVal > 85 ? 'var(--accent-rose)' : 'var(--text-main)', fontWeight: 600 }}>
+                                {ramVal}%
+                              </span>
                             </div>
-                            <div style={{ width: '100%', height: '4px', background: '#e5e7eb', borderRadius: '2px' }}>
-                              <div style={{
-                                width: `${Math.min(ramVal, 100)}%`,
-                                height: '100%',
-                                background: ramVal > 85 ? '#dc2626' : '#0b3d91',
-                                borderRadius: '2px'
-                              }} />
+                            <div className="progress-track">
+                              <div
+                                className="progress-fill"
+                                style={{
+                                  width: `${Math.min(ramVal, 100)}%`,
+                                  background: ramVal > 85 ? 'var(--accent-rose)' : 'var(--navy-primary)'
+                                }}
+                              />
                             </div>
                           </div>
                         ) : (
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>-</span>
+                          <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>-</span>
                         )}
                       </td>
-                      <td style={{ fontSize: '0.76rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-                        <div>{isRunning ? formatUptimeShort(telem?.uptime_seconds) : 'Off'}</div>
-                        <div style={{ color: 'var(--text-dim)', fontSize: '0.72rem' }}>{vm.disk_gb} GB</div>
+                      <td style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        <div>{isRunning ? formatUptimeShort(telem?.uptime_seconds) : 'Mati'}</div>
+                        <div style={{ color: 'var(--text-dim)', fontSize: '0.73rem' }}>{vm.disk_gb} GB</div>
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <div className="action-btn-group">
@@ -563,41 +585,38 @@ export default function DashboardOverview({
                                 onClick={() => handleAction(onStopVM, vm)}
                                 disabled={isLoading}
                               >
-                                <Square size={11} color="#991b1b" aria-hidden="true" />
-                                <span>Stop</span>
+                                Matikan
                               </button>
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
-                                title="Reboot VM"
-                                aria-label={`Reboot VM ${vm.name}`}
+                                title="Mulai ulang VM"
+                                aria-label={`Mulai ulang VM ${vm.name}`}
                                 onClick={() => handleAction(onRestartVM, vm)}
                                 disabled={isLoading}
                               >
-                                <RotateCw size={11} className={isLoading ? 'spin' : ''} aria-hidden="true" />
+                                <RotateCw size={12} className={isLoading ? 'spin' : ''} aria-hidden="true" />
                               </button>
                             </>
                           ) : (
                             <button
                               type="button"
-                              className="btn btn-secondary btn-sm"
+                              className="btn btn-success btn-sm"
                               title="Nyalakan VM"
                               onClick={() => handleAction(onStartVM, vm)}
                               disabled={isLoading}
                             >
-                              <Play size={11} color="#166534" aria-hidden="true" />
-                              <span>Start</span>
+                              Nyalakan
                             </button>
                           )}
                           {isRunning && onOpenConsole && (
                             <button
                               type="button"
                               className="btn btn-console btn-sm"
-                              title="Buka Layar Konsol VM (NoVNC)"
+                              title="Buka konsol VM"
                               onClick={() => onOpenConsole(vm)}
                             >
-                              <Monitor size={12} aria-hidden="true" />
-                              <span>Konsol</span>
+                              Konsol
                             </button>
                           )}
                           <button
@@ -605,14 +624,14 @@ export default function DashboardOverview({
                             className="btn btn-secondary btn-sm"
                             onClick={() => onOpenBackupModal && onOpenBackupModal(vm)}
                           >
-                            <span>Backup ({vm.backup_count || 0})</span>
+                            Backup ({vm.backup_count || 0})
                           </button>
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
                             onClick={() => onNavigateVM && onNavigateVM(vm.id)}
                           >
-                            <span>Detail</span>
+                            Detail
                           </button>
                         </div>
                       </td>
@@ -623,22 +642,21 @@ export default function DashboardOverview({
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      {/* Audit Log Section */}
-      <div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
-          <h2 style={{ fontSize: '0.95rem', fontWeight: 600 }}>Log Audit Operasional</h2>
+      {/* Operational Audit Log Section */}
+      <section>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
+          <h2 style={{ fontSize: '0.96rem', fontWeight: 600 }}>Log Audit Operasional</h2>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={handleExportCSV}
               disabled={isExporting || auditTotal === 0}
             >
-              <Download size={12} aria-hidden="true" />
-              <span>CSV</span>
+              Ekspor CSV
             </button>
             <button
               type="button"
@@ -646,15 +664,14 @@ export default function DashboardOverview({
               onClick={handleExportJSON}
               disabled={isExporting || auditTotal === 0}
             >
-              <Download size={12} aria-hidden="true" />
-              <span>JSON</span>
+              Ekspor JSON
             </button>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={fetchAuditLogs}
               disabled={auditLoading}
-              title="Muat ulang"
+              title="Muat ulang log audit"
               aria-label="Muat ulang log audit"
             >
               <RefreshCw size={12} className={auditLoading ? 'spin' : ''} aria-hidden="true" />
@@ -662,17 +679,16 @@ export default function DashboardOverview({
           </div>
         </div>
 
-        {/* Compact Filter Bar */}
-        <div className="glass-panel" style={{ padding: '10px 12px', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-          <div style={{ position: 'relative', flex: 1, minWidth: '220px', maxWidth: '340px' }}>
+        {/* Flat Filter Toolbar */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+          <div style={{ flex: 1, minWidth: '220px', maxWidth: '340px' }}>
             <label htmlFor="audit-search-input" className="sr-only">Cari log audit</label>
-            <Search size={14} color="#4b5563" aria-hidden="true" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
             <input
               id="audit-search-input"
-              type="text"
-              placeholder="Filter VM, pengguna, atau keterangan..."
+              type="search"
+              placeholder="Cari VM, operator, atau detail aktivitas..."
               className="form-input"
-              style={{ paddingLeft: '30px', height: '32px', fontSize: '0.8rem' }}
+              style={{ height: '34px', fontSize: '0.81rem' }}
               value={auditSearch}
               onChange={(e) => {
                 setAuditSearch(e.target.value);
@@ -685,7 +701,7 @@ export default function DashboardOverview({
             <select
               aria-label="Filter jenis aksi"
               className="form-select"
-              style={{ width: 'auto', height: '32px', padding: '0 10px', fontSize: '0.78rem' }}
+              style={{ width: 'auto', height: '34px', padding: '0 10px', fontSize: '0.8rem' }}
               value={auditAction}
               onChange={(e) => {
                 setAuditAction(e.target.value);
@@ -708,7 +724,7 @@ export default function DashboardOverview({
             <select
               aria-label="Filter status log"
               className="form-select"
-              style={{ width: 'auto', height: '32px', padding: '0 10px', fontSize: '0.78rem' }}
+              style={{ width: 'auto', height: '34px', padding: '0 10px', fontSize: '0.8rem' }}
               value={auditStatus}
               onChange={(e) => {
                 setAuditStatus(e.target.value);
@@ -723,7 +739,7 @@ export default function DashboardOverview({
             <select
               aria-label="Jumlah baris per halaman"
               className="form-select"
-              style={{ width: 'auto', height: '32px', padding: '0 8px', fontSize: '0.78rem' }}
+              style={{ width: 'auto', height: '34px', padding: '0 8px', fontSize: '0.8rem' }}
               value={auditLimit}
               onChange={(e) => {
                 setAuditLimit(parseInt(e.target.value, 10));
@@ -734,6 +750,21 @@ export default function DashboardOverview({
               <option value={20}>20 baris</option>
               <option value={50}>50 baris</option>
             </select>
+
+            {hasAuditFilters && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setAuditSearch('');
+                  setAuditAction('ALL');
+                  setAuditStatus('ALL');
+                  setAuditPage(1);
+                }}
+              >
+                Reset Filter
+              </button>
+            )}
           </div>
         </div>
 
@@ -752,13 +783,13 @@ export default function DashboardOverview({
             <tbody>
               {auditLoading ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>
-                    Memuat log...
+                  <td colSpan="6" style={{ textAlign: 'center', padding: '26px', color: 'var(--text-muted)' }}>
+                    Memuat catatan audit...
                   </td>
                 </tr>
               ) : auditError ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '24px', color: '#991b1b' }}>
+                  <td colSpan="6" style={{ textAlign: 'center', padding: '26px', color: 'var(--accent-rose)' }}>
                     <span>{auditError}</span>
                     <button
                       type="button"
@@ -772,14 +803,16 @@ export default function DashboardOverview({
                 </tr>
               ) : auditLogs.length === 0 ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '24px' }}>
-                    Tidak ada catatan audit.
+                  <td colSpan="6" style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '26px' }}>
+                    {hasAuditFilters
+                      ? 'Tidak ada catatan audit yang cocok dengan filter saat ini.'
+                      : 'Belum ada catatan audit operasional.'}
                   </td>
                 </tr>
               ) : (
                 auditLogs.map((log) => (
                   <tr key={log.id}>
-                    <td style={{ color: 'var(--text-dim)', fontSize: '0.75rem', fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' }}>
+                    <td style={{ color: 'var(--text-dim)', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
                       {new Date(log.created_at).toLocaleString('id-ID', {
                         day: '2-digit',
                         month: '2-digit',
@@ -789,24 +822,25 @@ export default function DashboardOverview({
                         second: '2-digit'
                       })}
                     </td>
-                    <td>
-                      <span className="tag-neutral">{log.action}</span>
+                    <td style={{ fontWeight: 600, fontSize: '0.78rem', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
+                      {log.action}
                     </td>
                     <td style={{ fontWeight: 600 }}>{log.vm_name || '-'}</td>
-                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                       {log.username || 'system'}
                     </td>
                     <td>
-                      <span style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.73rem',
-                        fontWeight: 600,
-                        color: log.status === 'SUCCESS' ? '#15803d' : '#b91c1c'
-                      }}>
+                      <span
+                        style={{
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          color: log.status === 'SUCCESS' ? 'var(--accent-emerald)' : 'var(--accent-rose)'
+                        }}
+                      >
                         {log.status}
                       </span>
                     </td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: '0.79rem' }}>{log.details}</td>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.81rem' }}>{log.details || '-'}</td>
                   </tr>
                 ))
               )}
@@ -814,16 +848,20 @@ export default function DashboardOverview({
           </table>
         </div>
 
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginTop: '10px',
-          fontSize: '0.78rem',
-          color: 'var(--text-muted)'
-        }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '10px',
+            marginTop: '12px',
+            fontSize: '0.79rem',
+            color: 'var(--text-muted)'
+          }}
+        >
           <div>
-            Baris <strong>{fromRecord}–{toRecord}</strong> dari <strong>{auditTotal}</strong>
+            Baris <strong>{fromRecord} - {toRecord}</strong> dari <strong>{auditTotal}</strong>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <button
@@ -832,10 +870,9 @@ export default function DashboardOverview({
               onClick={() => setAuditPage((p) => Math.max(p - 1, 1))}
               disabled={auditPage <= 1 || auditLoading}
             >
-              <ChevronLeft size={13} />
-              <span>Prev</span>
+              Sebelumnya
             </button>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', padding: '0 6px' }}>
+            <span style={{ fontSize: '0.78rem', padding: '0 6px', color: 'var(--text-main)' }}>
               {auditPage} / {totalPages}
             </span>
             <button
@@ -844,12 +881,11 @@ export default function DashboardOverview({
               onClick={() => setAuditPage((p) => Math.min(p + 1, totalPages))}
               disabled={auditPage >= totalPages || auditLoading}
             >
-              <span>Next</span>
-              <ChevronRight size={13} />
+              Berikutnya
             </button>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

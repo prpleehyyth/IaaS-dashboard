@@ -1,36 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  X, 
-  Server, 
-  Cpu, 
-  Database, 
-  HardDrive, 
-  AlertCircle, 
-  Disc, 
-  RefreshCw, 
-  Network, 
-  Shield, 
-  Layers, 
-  Check, 
-  ChevronRight, 
-  ChevronLeft, 
-  CheckCircle2, 
-  Sliders, 
-  CheckCircle,
-  Receipt
-} from 'lucide-react';
+import { X } from 'lucide-react';
 import { api } from '../api/client';
-import { 
+import {
   MASTER_RATES,
-  TIER_DEFINITIONS,
   getTierDefinition,
   calculateBackupAddonCost,
-  formatCurrencyIDR 
+  formatCurrencyIDR
 } from '../constants/pricingCatalog';
 
 export const extractIsoVersion = (filename) => {
   if (!filename) return null;
-  // Match version patterns like 26.04, 24.04.1, 12.5.0, 3.19.1, 9.3, 2022, 2019, etc.
   const match = filename.match(/\b(\d{1,4}(\.\d+)+|\b20\d{2}\b)/);
   return match ? match[0] : null;
 };
@@ -52,9 +31,6 @@ const SIZING_OPTIONS = [
     name: 'Tier Kecil',
     badge: '2 vCPU, 4 GB RAM, 260 GB',
     desc: 'Untuk aplikasi ringan, web service, dan layanan utilitas.',
-    color: '#0b3d91',
-    bg: '#eef4fc',
-    border: '#c5d9f5',
     isCustom: false,
     cpu: 2,
     ram: 4,
@@ -66,9 +42,6 @@ const SIZING_OPTIONS = [
     name: 'Tier Besar',
     badge: '8 vCPU, 64 GB RAM, 700 GB',
     desc: 'Untuk database produksi, ERP, dan beban kerja tinggi.',
-    color: '#0b3d91',
-    bg: '#eef4fc',
-    border: '#c5d9f5',
     isCustom: false,
     cpu: 8,
     ram: 64,
@@ -80,9 +53,6 @@ const SIZING_OPTIONS = [
     name: 'Full Custom',
     badge: '1-32 vCPU, 1-64 GB RAM, 10-500 GB',
     desc: 'Atur sendiri alokasi vCPU, RAM, dan kapasitas disk sesuai Master Rate Card.',
-    color: '#0b3d91',
-    bg: '#eef4fc',
-    border: '#c5d9f5',
     isCustom: true,
     cpu: 4,
     ram: 8,
@@ -92,23 +62,22 @@ const SIZING_OPTIONS = [
 ];
 
 const STEPS = [
-  { id: 1, title: 'Paket & Spesifikasi', shortTitle: 'Paket Tier', icon: Layers },
-  { id: 2, title: 'Identitas & Lokasi', shortTitle: 'Identitas', icon: Server },
-  { id: 3, title: 'OS & Boot Media', shortTitle: 'OS & Boot', icon: Disc },
-  { id: 4, title: 'Jaringan, VLAN & Backup Add-On', shortTitle: 'Jaringan & Backup', icon: Network },
-  { id: 5, title: 'Review & Konfirmasi', shortTitle: 'Review', icon: CheckCircle2 }
+  { id: 1, title: 'Paket & Spesifikasi', shortTitle: 'Paket Tier' },
+  { id: 2, title: 'Identitas & Lokasi', shortTitle: 'Identitas' },
+  { id: 3, title: 'OS & Boot Media', shortTitle: 'OS & Boot' },
+  { id: 4, title: 'Jaringan, VLAN & Backup Add-On', shortTitle: 'Jaringan & Backup' },
+  { id: 5, title: 'Review & Konfirmasi', shortTitle: 'Review' }
 ];
 
 export default function CreateVMModal({ clusters, onClose, onCreate }) {
   // Stepper state
   const [currentStep, setCurrentStep] = useState(1);
 
-  // Step 1: 3 Sizing Options (Kecil, Besar, Full Custom)
+  // Step 1: Sizing Options
   const [activeTierKey, setActiveTierKey] = useState('TIER_KECIL');
   const [cpuCores, setCpuCores] = useState(2);
   const [ramGB, setRamGB] = useState(4);
   const [diskGB, setDiskGB] = useState(260);
-  // Custom specs state for Full Custom
   const [customCpu, setCustomCpu] = useState(4);
   const [customRam, setCustomRam] = useState(8);
   const [customDisk, setCustomDisk] = useState(250);
@@ -124,6 +93,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
   const [isoList, setIsoList] = useState([]);
   const [selectedIso, setSelectedIso] = useState('');
   const [isLoadingIsos, setIsLoadingIsos] = useState(false);
+  const [isoError, setIsoError] = useState('');
   const [filterByOS, setFilterByOS] = useState(true);
 
   // Step 4: Network & VLAN Configuration (802.1Q)
@@ -136,20 +106,29 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
 
   // Backup Add-On (Warm / Cold: Proxmox PBS / VMware NetApp or Veeam)
   const [backupMode, setBackupMode] = useState('NONE'); // 'NONE' | 'WARM' | 'COLD'
-  const [backupProvider, setBackupProvider] = useState('NETAPP'); // 'NETAPP' | 'VEEAM' (for VMware; Proxmox always PBS)
+  const [backupProvider, setBackupProvider] = useState('NETAPP'); // 'NETAPP' | 'VEEAM'
   const [backupQuotaGB, setBackupQuotaGB] = useState(50);
   const [backupSchedule, setBackupSchedule] = useState('DAILY');
-  const [createInitialBackup, setCreateInitialBackup] = useState(true);
+  const [createInitialBackup] = useState(true);
 
   // Status & Validation states
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [stepError, setStepError] = useState('');
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, isSubmitting]);
+
   const selectedCluster = clusters.find(c => c.id === selectedClusterId);
   const availableNodes = selectedCluster?.nodes || [];
 
-  // Active Tier / Sizing Definition
   const activeTierDef = useMemo(() => {
     if (activeTierKey === 'CUSTOM') {
       const baseRates = getTierDefinition(customRateBasis).rates;
@@ -158,9 +137,6 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
         name: 'Full Customization',
         badge: 'Kustomisasi Penuh',
         desc: 'Konfigurasi spesifikasi hardware (vCPU, RAM, Disk) secara fleksibel sesuai Master Rate Card.',
-        color: '#0b3d91',
-        bg: '#eef4fc',
-        border: '#c5d9f5',
         rates: baseRates,
       };
     }
@@ -169,7 +145,6 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
     return getTierDefinition(activeTierKey);
   }, [activeTierKey, customRateBasis]);
 
-  // Handle Sizing / Tier selection
   const handleSelectTier = (tierKey) => {
     setActiveTierKey(tierKey);
     if (tierKey === 'CUSTOM') {
@@ -207,7 +182,6 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
     setBackupQuotaGB(prev => Math.max(parseInt(prev, 10) || num, num));
   };
 
-  // Estimated Monthly Cost for selected resources based on Master Rate Card
   const estimatedCost = useMemo(() => {
     const tier = activeTierDef.rates || MASTER_RATES;
     const cpuCost = cpuCores * (tier.cpuMonthly || MASTER_RATES.cpuMonthly);
@@ -219,7 +193,14 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
     const bwCost = tier.bandwidthMonthly || MASTER_RATES.netVlanMonthly;
     const otcSetup = tier.setupFeeOTC || MASTER_RATES.setupFeeOTC;
     const effectiveTierKey = activeTierKey === 'CUSTOM' ? customRateBasis : 'MASTER_RATE';
-    const backupCalc = calculateBackupAddonCost(effectiveTierKey, selectedCluster?.type || 'PROXMOX', backupMode, parseInt(backupQuotaGB, 10) || diskGB, diskGB, backupProvider);
+    const backupCalc = calculateBackupAddonCost(
+      effectiveTierKey,
+      selectedCluster?.type || 'PROXMOX',
+      backupMode,
+      parseInt(backupQuotaGB, 10) || diskGB,
+      diskGB,
+      backupProvider
+    );
     const monthlyRecurring = cpuCost + ramCost + diskCost + virtCost + manCost + bwCost + backupCalc.totalMonthly;
     return {
       monthly: monthlyRecurring,
@@ -233,20 +214,6 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
     };
   }, [activeTierDef, activeTierKey, customRateBasis, selectedCluster, cpuCores, ramGB, diskGB, backupMode, backupProvider, backupQuotaGB]);
 
-  // (legacy estimator removed)
-  const _unusedOldEst = useMemo(() => {
-    
-    const monthlyRecurring = (activeTierDef.rates.cpuMonthly || 50000);
-    return {
-      monthly: monthlyRecurring,
-      firstMonth: monthlyRecurring,
-      otc: 0,
-      otcExpected: 0,
-      hourly: monthlyRecurring / 730
-    };
-  }, [activeTierDef, cpuCores, ramGB, diskGB]);
-
-  // Filter ISO installer according to selected OS
   const filteredIsoList = useMemo(() => {
     if (!isoList || isoList.length === 0) return [];
     if (!filterByOS) return isoList;
@@ -281,15 +248,18 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
     if (!clusterId) {
       setIsoList([]);
       setSelectedIso('');
+      setIsoError('');
       return;
     }
     setIsLoadingIsos(true);
+    setIsoError('');
     try {
       const isos = await api.getClusterISOs(clusterId, nodeId);
       setIsoList(isos || []);
     } catch (err) {
       console.warn('Failed to load ISO images:', err);
       setIsoList([]);
+      setIsoError('Gagal memindai ISO pada datastore cluster. Anda tetap dapat melanjutkan tanpa ISO.');
     } finally {
       setIsLoadingIsos(false);
     }
@@ -299,7 +269,6 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
     fetchISOs(selectedClusterId, selectedNodeId);
   }, [selectedClusterId, selectedNodeId]);
 
-  // Auto-select matching ISO when filtered list updates or OS changes
   useEffect(() => {
     if (filteredIsoList.length > 0) {
       if (!selectedIso || !filteredIsoList.some(i => i.volid === selectedIso)) {
@@ -327,7 +296,6 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
     }
   };
 
-  // Step Validation & Navigation
   const validateStep = (step) => {
     setStepError('');
     if (step === 1) {
@@ -361,7 +329,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
     }
     if (step === 4) {
       if (!noNetwork && !networkBridge.trim()) {
-        setStepError('Network Bridge wajib diisi (misal: vmbr0) atau aktifkan opsi "No network device".');
+        setStepError('Bridge interface wajib diisi (misal: vmbr0) atau aktifkan opsi tanpa adapter jaringan.');
         return false;
       }
       return true;
@@ -399,12 +367,12 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
 
     if (!name.trim()) {
       setCurrentStep(2);
-      setStepError('Nama Virtual Machine wajib diisi');
+      setStepError('Nama Virtual Machine wajib diisi.');
       return;
     }
     if (!selectedClusterId || !selectedNodeId) {
       setCurrentStep(2);
-      setStepError('Target cluster dan compute node wajib dipilih');
+      setStepError('Target cluster dan compute node wajib dipilih.');
       return;
     }
 
@@ -420,13 +388,11 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
         disk_gb: parseInt(diskGB, 10),
         os_type: osType,
         iso_image: selectedIso,
-        // Network & VLAN configuration
         network_bridge: noNetwork ? 'none' : (networkBridge.trim() || 'vmbr0'),
         vlan_tag: (!noNetwork && vlanTag && parseInt(vlanTag, 10) > 0) ? parseInt(vlanTag, 10) : null,
         network_model: noNetwork ? 'none' : networkModel,
         firewall: !noNetwork ? firewall : false,
         mac_address: (!noNetwork && macAddress.trim() && macAddress.trim().toLowerCase() !== 'auto') ? macAddress.trim() : 'auto',
-        // Backup Add-On (Proxmox PBS / VMware NetApp or Veeam)
         backup_mode: backupMode,
         backup_provider: backupMode === 'NONE' ? 'NONE' : (selectedCluster?.type === 'VMWARE' ? backupProvider : 'PBS'),
         backup_quota_gb: backupMode === 'NONE' ? 0 : (parseInt(backupQuotaGB, 10) || parseInt(diskGB, 10)),
@@ -445,12 +411,17 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
 
   return (
     <div className="modal-overlay">
-      <div className="modal-content" style={{ maxWidth: '760px', maxHeight: '92vh' }}>
-        
+      <div
+        className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-vm-title"
+        style={{ maxWidth: '760px', maxHeight: '92vh' }}
+      >
         {/* Modal Header */}
         <div className="modal-header">
           <div>
-            <h2 style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+            <h2 id="create-vm-title" style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
               Buat Virtual Machine
             </h2>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '2px' }}>
@@ -461,7 +432,8 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={onClose}
-            style={{ padding: '6px' }}
+            disabled={isSubmitting}
+            style={{ padding: '6px', minWidth: '34px', minHeight: '34px' }}
             title="Tutup"
             aria-label="Tutup dialog buat virtual machine"
           >
@@ -470,7 +442,8 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
         </div>
 
         {/* Flat Stepper Bar */}
-        <div
+        <nav
+          aria-label="Langkah pembuatan VM"
           style={{
             flexShrink: 0,
             background: '#ffffff',
@@ -488,6 +461,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
               <button
                 key={step.id}
                 type="button"
+                aria-current={isActive ? 'step' : undefined}
                 onClick={() => handleJumpToStep(step.id)}
                 style={{
                   padding: '10px 12px',
@@ -504,43 +478,37 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
               </button>
             );
           })}
-        </div>
+        </nav>
 
         {/* Modal Body */}
         <div className="modal-body">
-          
           {/* Cluster Status Warning */}
           {clusters.length === 0 && (
-            <div style={{ 
-              background: '#fffbeb', 
-              border: '1px solid #fde68a', 
-              padding: '10px 14px', 
-              borderRadius: '4px', 
-              color: '#92400e', 
-              fontSize: '0.82rem', 
-              marginBottom: '16px', 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '8px' 
-            }}>
-              <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
-              <span>
-                <strong>Belum ada cluster terdaftar.</strong> Daftarkan minimal 1 cluster di menu <strong>Cluster &amp; Host</strong> terlebih dahulu.
-              </span>
+            <div
+              role="note"
+              style={{
+                background: '#fffbeb',
+                border: '1px solid #fde68a',
+                borderTop: '2px solid #b45309',
+                padding: '10px 12px',
+                borderRadius: '4px',
+                color: '#92400e',
+                fontSize: '0.81rem',
+                marginBottom: '16px',
+              }}
+            >
+              <strong>Belum ada cluster terdaftar.</strong> Daftarkan minimal 1 cluster di menu <strong>Cluster &amp; Host</strong> terlebih dahulu.
             </div>
           )}
 
           {/* Validation / API Error Banner */}
           {(error || stepError) && (
             <div className="error-banner" role="alert" style={{ marginBottom: '16px' }}>
-              <AlertCircle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
               <span>{stepError || error}</span>
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* BAGAN 1: PILIH PAKET SPESIFIKASI (3 PILIHAN)                              */}
-          {/* ========================================================================= */}
+          {/* STEP 1: PAKET & SPESIFIKASI */}
           {currentStep === 1 && (
             <div>
               <div style={{ marginBottom: '14px' }}>
@@ -552,13 +520,13 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                 </p>
               </div>
 
-              {/* Flat 3-Row Selectable List (Zero Nested Boxes) */}
+              {/* Flat 3-Row Selectable List */}
               <div
                 style={{
                   border: '1px solid var(--border-subtle)',
                   borderRadius: '6px',
                   overflow: 'hidden',
-                  marginBottom: '16px',
+                  marginBottom: '14px',
                   background: '#ffffff',
                 }}
               >
@@ -579,6 +547,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                     <button
                       key={option.key}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => handleSelectTier(option.key)}
                       style={{
                         width: '100%',
@@ -587,7 +556,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                         border: 'none',
                         borderTop: idx > 0 ? '1px solid var(--border-subtle)' : 'none',
                         background: isSelected ? 'var(--navy-light)' : '#ffffff',
-                        boxShadow: isSelected ? 'inset 3px 0 0 var(--navy-primary)' : 'none',
+                        boxShadow: isSelected ? 'inset 0 2px 0 var(--navy-primary)' : 'none',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -595,8 +564,8 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                         flexWrap: 'wrap',
                       }}
                     >
-                      <div style={{ minWidth: '220px', flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ minWidth: '200px', flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <span style={{ fontSize: '0.9rem', fontWeight: 600, color: isSelected ? 'var(--navy-primary)' : 'var(--text-main)' }}>
                             {option.name}
                           </span>
@@ -622,7 +591,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                 })}
               </div>
 
-              {/* Preset Summary Line OR Custom Controls */}
+              {/* Preset Summary Line OR Flat Custom Controls */}
               {activeTierKey !== 'CUSTOM' ? (
                 <div
                   style={{
@@ -631,38 +600,27 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                     justifyContent: 'space-between',
                     flexWrap: 'wrap',
                     gap: '10px',
-                    padding: '10px 14px',
-                    background: 'var(--bg-dark)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '4px',
+                    padding: '10px 0',
                     fontSize: '0.82rem',
                   }}
                 >
                   <div style={{ color: 'var(--text-muted)' }}>
                     Terpilih: <strong style={{ color: 'var(--text-main)' }}>{activeTierDef.name}</strong> ({cpuCores} vCPU, {ramGB} GB RAM, {diskGB} GB Disk)
                   </div>
-                  <div style={{ color: 'var(--text-main)', fontWeight: 600 }}>
-                    Estimasi: {formatCurrencyIDR(estimatedCost.monthly)} / bln
+                  <div style={{ color: 'var(--navy-primary)', fontWeight: 600 }}>
+                    {formatCurrencyIDR(estimatedCost.monthly)} / bln
                     <span style={{ fontWeight: 400, color: 'var(--text-dim)', marginLeft: '6px', fontSize: '0.76rem' }}>
                       ({formatCurrencyIDR(estimatedCost.hourly, 2)} / jam)
                     </span>
                   </div>
                 </div>
               ) : (
-                /* Full Customization Specification Panel */
-                <div style={{
-                  background: '#ffffff',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: '6px',
-                  padding: '16px 18px'
-                }}>
-                  <div style={{ 
-                    display: 'flex', 
-                    justifyContent: 'space-between', 
+                <div style={{ paddingTop: '14px', borderTop: '1px solid var(--border-subtle)' }}>
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    marginBottom: '16px',
-                    paddingBottom: '12px',
-                    borderBottom: '1px solid var(--border-subtle)',
+                    marginBottom: '14px',
                     flexWrap: 'wrap',
                     gap: '8px'
                   }}>
@@ -686,20 +644,21 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                     {/* CPU Cores */}
                     <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', marginBottom: '6px' }}>
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>vCPU Processor Cores</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', marginBottom: '6px', gap: '8px' }}>
+                        <label htmlFor="create-vm-cpu" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>vCPU Processor Cores</label>
                         <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>
                           {cpuCores} vCPU ({formatCurrencyIDR(cpuCores * activeTierDef.rates.cpuMonthly)} / bln)
                         </span>
                       </div>
-                      <input 
-                        type="range" 
-                        min="1" 
-                        max="32" 
-                        value={cpuCores} 
+                      <input
+                        id="create-vm-cpu"
+                        type="range"
+                        min="1"
+                        max="32"
+                        value={cpuCores}
                         onChange={(e) => handleCustomCpuChange(e.target.value)}
                         style={{ width: '100%' }}
                       />
@@ -730,17 +689,18 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
 
                     {/* RAM (GB) */}
                     <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', marginBottom: '6px' }}>
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Memori RAM</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', marginBottom: '6px', gap: '8px' }}>
+                        <label htmlFor="create-vm-ram" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Memori RAM</label>
                         <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>
                           {ramGB} GB ({ramGB * 1024} MB, {formatCurrencyIDR(ramGB * activeTierDef.rates.ramMonthly)} / bln)
                         </span>
                       </div>
-                      <input 
-                        type="range" 
-                        min="1" 
-                        max="64" 
-                        value={ramGB} 
+                      <input
+                        id="create-vm-ram"
+                        type="range"
+                        min="1"
+                        max="64"
+                        value={ramGB}
                         onChange={(e) => handleCustomRamChange(e.target.value)}
                         style={{ width: '100%' }}
                       />
@@ -771,18 +731,19 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
 
                     {/* Disk (GB) */}
                     <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', marginBottom: '6px' }}>
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Kapasitas Disk</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', marginBottom: '6px', gap: '8px' }}>
+                        <label htmlFor="create-vm-disk" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Kapasitas Disk</label>
                         <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>
                           {diskGB} GB ({formatCurrencyIDR(diskGB * (activeTierDef.rates.storageRates?.['STR-SSATA']?.monthly || 1100))} / bln)
                         </span>
                       </div>
-                      <input 
-                        type="range" 
-                        min="10" 
-                        max="500" 
-                        step="10" 
-                        value={diskGB} 
+                      <input
+                        id="create-vm-disk"
+                        type="range"
+                        min="10"
+                        max="500"
+                        step="10"
+                        value={diskGB}
                         onChange={(e) => handleCustomDiskChange(e.target.value)}
                         style={{ width: '100%' }}
                       />
@@ -812,10 +773,10 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                     </div>
                   </div>
 
-                  {/* Sizing & Billing Estimation Summary */}
+                  {/* Custom Estimation Summary */}
                   <div style={{
-                    marginTop: '16px',
-                    paddingTop: '12px',
+                    marginTop: '14px',
+                    paddingTop: '10px',
                     borderTop: '1px solid var(--border-subtle)',
                     display: 'flex',
                     alignItems: 'center',
@@ -830,7 +791,6 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                         ({formatCurrencyIDR(estimatedCost.hourly, 2)} / jam)
                       </span>
                     </div>
-
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-main)', fontWeight: 600 }}>
                       {cpuCores} vCPU, {ramGB} GB RAM, {diskGB} GB Disk
                     </div>
@@ -839,7 +799,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
               )}
 
               {/* Flat Backup Add-On Selector */}
-              <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)' }}>
+              <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
                   <div>
                     <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-main)' }}>
@@ -874,6 +834,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       type="button"
                       className={`btn btn-sm ${backupProvider === 'NETAPP' ? 'btn-primary' : 'btn-secondary'}`}
                       onClick={() => setBackupProvider('NETAPP')}
+                      aria-pressed={backupProvider === 'NETAPP'}
                     >
                       NetApp ONTAP
                     </button>
@@ -881,13 +842,14 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       type="button"
                       className={`btn btn-sm ${backupProvider === 'VEEAM' ? 'btn-primary' : 'btn-secondary'}`}
                       onClick={() => setBackupProvider('VEEAM')}
+                      aria-pressed={backupProvider === 'VEEAM'}
                     >
                       Veeam B&amp;R
                     </button>
                   </div>
                 )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '8px' }}>
                   {[
                     { id: 'NONE', label: 'Tanpa Backup', desc: 'Manual (Rp 0)' },
                     {
@@ -910,6 +872,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={isAct}
                         onClick={() => {
                           setBackupMode(opt.id);
                           if (opt.id !== 'NONE') setBackupQuotaGB(diskGB);
@@ -921,7 +884,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                           borderRadius: '4px',
                           border: isAct ? '1px solid var(--navy-primary)' : '1px solid var(--border-subtle)',
                           background: isAct ? 'var(--navy-light)' : '#ffffff',
-                          boxShadow: isAct ? 'inset 2px 0 0 var(--navy-primary)' : 'none',
+                          boxShadow: isAct ? 'inset 0 2px 0 var(--navy-primary)' : 'none',
                           textAlign: 'left',
                         }}
                       >
@@ -939,32 +902,27 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* BAGAN 2: IDENTITAS & LOKASI CLUSTER / NODE */}
-          {/* ========================================================================= */}
+          {/* STEP 2: IDENTITAS & LOKASI CLUSTER / NODE */}
           {currentStep === 2 && (
             <div>
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <Server size={18} style={{ color: '#1e3a8a' }} />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                    Langkah 2: Identitas & Penempatan Cluster Node
-                  </h3>
-                </div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>
-                  Tentukan hostname VM dan pilih hypervisor cluster target untuk penempatan beban kerja komputasi.
+              <div style={{ marginBottom: '14px' }}>
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+                  Identitas &amp; Penempatan Cluster Node
+                </h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '3px' }}>
+                  Tentukan hostname VM serta target hypervisor cluster dan compute node.
                 </p>
               </div>
 
-              {/* VM Name */}
-              <div className="form-group" style={{ marginBottom: '16px' }}>
-                <label className="form-label" style={{ fontWeight: 700 }}>
-                  Virtual Machine Name (Hostname) <span style={{ color: '#dc2626' }}>*</span>
+              <div className="form-group">
+                <label htmlFor="create-vm-name" className="form-label">
+                  Nama Virtual Machine (Hostname) <span style={{ color: 'var(--accent-rose)' }}>*</span>
                 </label>
-                <input 
-                  type="text" 
-                  className="form-input" 
-                  placeholder="e.g. web-app-prod-01 atau db-postgres-node"
+                <input
+                  id="create-vm-name"
+                  type="text"
+                  className="form-input"
+                  placeholder="mis. web-app-prod-01 atau db-postgres-node"
                   value={name}
                   onChange={(e) => {
                     setName(e.target.value);
@@ -973,20 +931,20 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                   autoFocus
                   required
                 />
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '4px' }}>
                   Gunakan karakter alfanumerik dan tanda hubung (-) tanpa spasi.
                 </div>
               </div>
 
-              {/* Cluster & Node Selection */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '14px', marginBottom: '16px' }}>
-                <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 700 }}>
-                    Target Cluster ({clusters.length} Tersedia) <span style={{ color: '#dc2626' }}>*</span>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '14px', marginBottom: '14px' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="create-vm-cluster" className="form-label">
+                    Target Cluster ({clusters.length} Tersedia) <span style={{ color: 'var(--accent-rose)' }}>*</span>
                   </label>
-                  <select 
-                    className="form-select" 
-                    value={selectedClusterId} 
+                  <select
+                    id="create-vm-cluster"
+                    className="form-select"
+                    value={selectedClusterId}
                     onChange={(e) => handleClusterChange(e.target.value)}
                   >
                     {clusters.length === 0 ? (
@@ -1001,13 +959,14 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                   </select>
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 700 }}>
-                    Target Compute Node ({availableNodes.length} Tersedia) <span style={{ color: '#dc2626' }}>*</span>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="create-vm-node" className="form-label">
+                    Target Compute Node ({availableNodes.length} Tersedia) <span style={{ color: 'var(--accent-rose)' }}>*</span>
                   </label>
-                  <select 
-                    className="form-select" 
-                    value={selectedNodeId} 
+                  <select
+                    id="create-vm-node"
+                    className="form-select"
+                    value={selectedNodeId}
                     onChange={(e) => setSelectedNodeId(e.target.value)}
                     disabled={availableNodes.length === 0}
                   >
@@ -1024,40 +983,35 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                 </div>
               </div>
 
-              {/* Node warning if cluster has no nodes */}
               {selectedCluster && availableNodes.length === 0 && (
-                <div style={{ 
-                  background: '#fffbeb', 
-                  border: '1px solid #fde68a', 
-                  padding: '10px 14px', 
-                  borderRadius: '4px', 
-                  color: '#92400e', 
-                  fontSize: '0.82rem', 
-                  marginBottom: '16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}>
-                  <AlertCircle size={16} aria-hidden="true" />
-                  <span>
-                    Cluster <strong>{selectedCluster.name}</strong> belum memiliki host terdaftar. Sinkronkan cluster terlebih dahulu di menu <strong>Cluster &amp; Host</strong>.
-                  </span>
+                <div
+                  role="note"
+                  style={{
+                    background: '#fffbeb',
+                    border: '1px solid #fde68a',
+                    borderTop: '2px solid #b45309',
+                    padding: '10px 12px',
+                    borderRadius: '4px',
+                    color: '#92400e',
+                    fontSize: '0.81rem',
+                    marginBottom: '14px',
+                  }}
+                >
+                  Cluster <strong>{selectedCluster.name}</strong> belum memiliki host terdaftar. Sinkronkan cluster terlebih dahulu di menu <strong>Cluster &amp; Host</strong>.
                 </div>
               )}
 
-              {/* Cluster Info Summary */}
+              {/* Flat Hairline Infrastructure Summary */}
               {selectedCluster && (
                 <div style={{
-                  background: 'var(--bg-dark)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: '4px',
-                  padding: '12px 14px',
+                  paddingTop: '12px',
+                  borderTop: '1px solid var(--border-subtle)',
                   fontSize: '0.82rem'
                 }}>
-                  <div style={{ fontWeight: 600, color: 'var(--text-main)', marginBottom: '6px' }}>
+                  <div style={{ fontWeight: 600, color: 'var(--text-main)', marginBottom: '8px' }}>
                     Infrastruktur Terpilih
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', color: 'var(--text-muted)' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '8px', color: 'var(--text-muted)' }}>
                     <div>Hypervisor: <strong style={{ color: 'var(--text-main)' }}>{selectedCluster.type}</strong></div>
                     <div>Endpoint: <strong style={{ color: 'var(--text-main)' }}>{selectedCluster.endpoint || selectedCluster.host || '-'}</strong></div>
                     <div>Host Node: <strong style={{ color: 'var(--text-main)' }}>{selectedNodeObj?.name || 'Auto'}</strong></div>
@@ -1068,48 +1022,45 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* BAGAN 3: SISTEM OPERASI & MEDIA BOOT (ISO) */}
-          {/* ========================================================================= */}
+          {/* STEP 3: SISTEM OPERASI & MEDIA BOOT (ISO) */}
           {currentStep === 3 && (
             <div>
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <Disc size={18} style={{ color: '#1e3a8a' }} />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                    Langkah 3: Sistem Operasi & Media Boot
-                  </h3>
-                </div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>
-                  Pilih distro sistem operasi yang akan dipasang, lalu tentukan file ISO boot installer dari storage cluster untuk memilih versinya.
+              <div style={{ marginBottom: '14px' }}>
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+                  Sistem Operasi &amp; Media Boot
+                </h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '3px' }}>
+                  Pilih profil sistem operasi dan file ISO boot installer dari storage cluster.
                 </p>
               </div>
 
-              {/* OS Profile Selection */}
-              <div className="form-group" style={{ marginBottom: '16px' }}>
-                <label className="form-label" style={{ fontWeight: 700 }}>
+              <div className="form-group">
+                <label htmlFor="create-vm-os" className="form-label">
                   Profil Sistem Operasi (OS Type)
                 </label>
-                <select 
-                  className="form-select" 
-                  value={osType} 
+                <select
+                  id="create-vm-os"
+                  className="form-select"
+                  value={osType}
                   onChange={(e) => setOsType(e.target.value)}
                 >
                   {OS_OPTIONS.map((os) => (
                     <option key={os} value={os}>{os}</option>
                   ))}
                 </select>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Distro sistem operasi dasar. Pilihan versi spesifik dipilih pada file ISO boot installer di bawah.
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '4px' }}>
+                  {osType === 'Windows Server'
+                    ? 'Pastikan ISO VirtIO driver terpasang untuk disk bus SCSI dan adapter jaringan.'
+                    : osType === 'Alpine Linux'
+                    ? 'Konfigurasi minimalis dengan serial console dan VirtIO SCSI.'
+                    : `Profil standar hypervisor menggunakan ACPI dan VirtIO SCSI untuk ${osType}.`}
                 </div>
               </div>
 
-              {/* Boot / Installer ISO (CD-ROM) */}
-              <div className="form-group" style={{ marginBottom: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <label className="form-label" style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
-                    <Disc size={15} style={{ color: 'var(--ocean-blue)' }} />
-                    <span>Boot / Installer ISO: Pilih Versi (CD-ROM Virtual)</span>
+              <div className="form-group" style={{ paddingTop: '14px', borderTop: '1px solid var(--border-subtle)', marginBottom: 0 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px' }}>
+                  <label htmlFor="create-vm-iso" className="form-label" style={{ marginBottom: 0 }}>
+                    Boot / Installer ISO (CD-ROM Virtual)
                   </label>
                   <button
                     type="button"
@@ -1118,24 +1069,20 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      color: 'var(--ocean-blue)',
-                      fontSize: '0.75rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                      fontWeight: 600
+                      color: 'var(--navy-primary)',
+                      fontSize: '0.76rem',
+                      padding: '2px 4px',
+                      fontWeight: 600,
+                      textDecoration: 'underline',
                     }}
                     title="Pindai ulang ISO di datastore storage"
                   >
-                    <RefreshCw size={12} className={isLoadingIsos ? 'spin' : ''} />
-                    <span>{isLoadingIsos ? 'Memindai Storage...' : 'Scan Storage'}</span>
+                    {isLoadingIsos ? 'Memindai Storage...' : 'Pindai Ulang Storage'}
                   </button>
                 </div>
 
                 <select
+                  id="create-vm-iso"
                   className="form-select"
                   value={selectedIso}
                   onChange={(e) => setSelectedIso(e.target.value)}
@@ -1146,24 +1093,28 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                     const version = extractIsoVersion(iso.filename);
                     return (
                       <option key={iso.volid} value={iso.volid}>
-                        {iso.filename} {version ? `(Versi ${version} • ${iso.storage} • ${iso.size_gb} GB)` : `(${iso.storage} • ${iso.size_gb} GB)`}
+                        {iso.filename} {version ? `(Versi ${version}, ${iso.storage}, ${iso.size_gb} GB)` : `(${iso.storage}, ${iso.size_gb} GB)`}
                       </option>
                     );
                   })}
                 </select>
 
+                {isoError && (
+                  <div style={{ fontSize: '0.76rem', color: 'var(--accent-rose)', marginTop: '6px' }}>
+                    {isoError}
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '8px', gap: '8px', flexWrap: 'wrap' }}>
                   {selectedIso ? (
-                    <div style={{ fontSize: '0.78rem', color: '#166534' }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--accent-emerald)' }}>
                       ISO <strong>{selectedIsoObj?.filename || selectedIso}</strong> {extractIsoVersion(selectedIsoObj?.filename) ? `(Versi ${extractIsoVersion(selectedIsoObj.filename)})` : ''} akan dipasang sebagai boot installer {osType}.
                     </div>
                   ) : (
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
-                      {filteredIsoList.length === 0 && !isLoadingIsos ? (
-                        <span>Tidak ditemukan file ISO khusus <strong>{osType}</strong> di datastore storage.</span>
-                      ) : (
-                        <span>VM dibuat dengan virtual disk kosong tanpa installer CD-ROM (PXE Boot).</span>
-                      )}
+                      {filteredIsoList.length === 0 && !isLoadingIsos
+                        ? `Tidak ditemukan file ISO khusus ${osType} di datastore storage.`
+                        : 'VM dibuat dengan virtual disk kosong tanpa installer CD-ROM (PXE Boot).'}
                     </div>
                   )}
 
@@ -1177,7 +1128,8 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                         color: 'var(--navy-primary)',
                         fontSize: '0.76rem',
                         fontWeight: 600,
-                        textDecoration: 'underline'
+                        textDecoration: 'underline',
+                        padding: 0,
                       }}
                     >
                       {filterByOS ? `Tampilkan Semua ISO (${isoList.length})` : `Filter Khusus ${osType} (${filteredIsoList.length})`}
@@ -1185,62 +1137,30 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                   )}
                 </div>
               </div>
-
-              {/* OS Note */}
-              <div style={{
-                background: 'var(--bg-dark)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: '4px',
-                padding: '12px 14px',
-                fontSize: '0.8rem',
-                marginTop: '14px'
-              }}>
-                <div style={{ fontWeight: 600, color: 'var(--text-main)', marginBottom: '4px' }}>
-                  Catatan Konfigurasi ({osType})
-                </div>
-                <div style={{ color: 'var(--text-dim)', lineHeight: 1.45 }}>
-                  {osType === 'Windows Server' ? (
-                    'Untuk Windows Server, pastikan ISO VirtIO driver terpasang untuk disk bus SCSI dan adapter jaringan vmbr.'
-                  ) : osType === 'Alpine Linux' ? (
-                    'Untuk Alpine Linux, konfigurasi minimalis dengan serial console dan VirtIO SCSI disarankan.'
-                  ) : (
-                    `Untuk ${osType}, hypervisor menggunakan profil standar ACPI dan VirtIO SCSI.`
-                  )}
-                </div>
-              </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* BAGAN 4: JARINGAN & VLAN (802.1Q) */}
-          {/* ========================================================================= */}
+          {/* STEP 4: JARINGAN, VLAN & BACKUP ADD-ON */}
           {currentStep === 4 && (
             <div>
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <Network size={18} style={{ color: '#1e3a8a' }} />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                    Langkah 4: Konfigurasi Jaringan & VLAN 802.1Q
-                  </h3>
-                </div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>
-                  Konfigurasi virtual network interface (vNIC), bridge switch, VLAN tagging, dan aturan firewall hypervisor.
+              <div style={{ marginBottom: '14px' }}>
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+                  Konfigurasi Jaringan &amp; VLAN 802.1Q
+                </h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '3px' }}>
+                  Atur virtual network interface (vNIC), bridge switch, VLAN tagging, firewall, dan backup add-on.
                 </p>
               </div>
 
-              <div style={{
-                background: 'var(--bg-dark)',
-                padding: '14px 16px',
-                borderRadius: '6px',
-                border: '1px solid var(--border-subtle)',
-                marginBottom: '16px'
-              }}>
+              {/* Flat Network Section */}
+              <div style={{ paddingTop: '12px', borderTop: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
                   <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-main)' }}>
                     Virtual Network Adapter (net0)
                   </span>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  <label htmlFor="create-vm-no-net" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                     <input
+                      id="create-vm-no-net"
                       type="checkbox"
                       checked={noNetwork}
                       onChange={(e) => setNoNetwork(e.target.checked)}
@@ -1253,8 +1173,9 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                   <>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '12px' }}>
                       <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="form-label">Bridge Interface</label>
+                        <label htmlFor="create-vm-bridge" className="form-label">Bridge Interface</label>
                         <input
+                          id="create-vm-bridge"
                           type="text"
                           className="form-input"
                           placeholder="mis. vmbr0"
@@ -1266,7 +1187,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
 
                       <div className="form-group" style={{ marginBottom: 0 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <label className="form-label" style={{ marginBottom: '5px' }}>VLAN Tag (802.1Q)</label>
+                          <label htmlFor="create-vm-vlan" className="form-label" style={{ marginBottom: '5px' }}>VLAN Tag (802.1Q)</label>
                           {vlanTag && parseInt(vlanTag, 10) > 0 && (
                             <span style={{ fontSize: '0.73rem', color: 'var(--navy-primary)', fontWeight: 600 }}>
                               Tag {vlanTag}
@@ -1274,6 +1195,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                           )}
                         </div>
                         <input
+                          id="create-vm-vlan"
                           type="number"
                           min="1"
                           max="4094"
@@ -1285,8 +1207,9 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       </div>
 
                       <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="form-label">Model vNIC</label>
+                        <label htmlFor="create-vm-net-model" className="form-label">Model vNIC</label>
                         <select
+                          id="create-vm-net-model"
                           className="form-select"
                           value={networkModel}
                           onChange={(e) => setNetworkModel(e.target.value)}
@@ -1299,8 +1222,9 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       </div>
 
                       <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="form-label">MAC Address</label>
+                        <label htmlFor="create-vm-mac" className="form-label">MAC Address</label>
                         <input
+                          id="create-vm-mac"
                           type="text"
                           className="form-input"
                           placeholder="Otomatis dari hypervisor"
@@ -1312,16 +1236,15 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
 
                     <div style={{
                       marginTop: '12px',
-                      paddingTop: '12px',
-                      borderTop: '1px solid var(--border-subtle)',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       flexWrap: 'wrap',
                       gap: '8px'
                     }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: 'var(--text-main)', fontWeight: 500 }}>
+                      <label htmlFor="create-vm-firewall" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: 'var(--text-main)', fontWeight: 500 }}>
                         <input
+                          id="create-vm-firewall"
                           type="checkbox"
                           checked={firewall}
                           onChange={(e) => setFirewall(e.target.checked)}
@@ -1335,7 +1258,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                     </div>
                   </>
                 ) : (
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', padding: '6px 0' }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', padding: '4px 0' }}>
                     VM akan dibuat tanpa virtual network adapter (isolated).
                   </div>
                 )}
@@ -1360,6 +1283,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       type="button"
                       className={`btn btn-sm ${backupProvider === 'NETAPP' ? 'btn-primary' : 'btn-secondary'}`}
                       onClick={() => setBackupProvider('NETAPP')}
+                      aria-pressed={backupProvider === 'NETAPP'}
                     >
                       NetApp ONTAP
                     </button>
@@ -1367,13 +1291,14 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       type="button"
                       className={`btn btn-sm ${backupProvider === 'VEEAM' ? 'btn-primary' : 'btn-secondary'}`}
                       onClick={() => setBackupProvider('VEEAM')}
+                      aria-pressed={backupProvider === 'VEEAM'}
                     >
                       Veeam B&amp;R
                     </button>
                   </div>
                 )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '8px', marginBottom: backupMode !== 'NONE' ? '14px' : 0 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 165px), 1fr))', gap: '8px', marginBottom: backupMode !== 'NONE' ? '14px' : 0 }}>
                   {[
                     { id: 'NONE', title: 'Tanpa Backup', desc: 'Manual, tanpa jadwal otomatis.' },
                     {
@@ -1396,6 +1321,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={isAct}
                         onClick={() => {
                           setBackupMode(opt.id);
                           if (opt.id !== 'NONE' && (!backupQuotaGB || backupQuotaGB < diskGB)) {
@@ -1409,7 +1335,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                           borderRadius: '4px',
                           border: isAct ? '1px solid var(--navy-primary)' : '1px solid var(--border-subtle)',
                           background: isAct ? 'var(--navy-light)' : '#ffffff',
-                          boxShadow: isAct ? 'inset 2px 0 0 var(--navy-primary)' : 'none',
+                          boxShadow: isAct ? 'inset 0 2px 0 var(--navy-primary)' : 'none',
                           textAlign: 'left',
                         }}
                       >
@@ -1425,10 +1351,11 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                 </div>
 
                 {backupMode !== 'NONE' && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
                     <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">Kuota Repository Backup (GB)</label>
+                      <label htmlFor="create-vm-backup-quota" className="form-label">Kuota Repository Backup (GB)</label>
                       <input
+                        id="create-vm-backup-quota"
                         type="number"
                         min={diskGB}
                         max="2000"
@@ -1439,8 +1366,9 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                       />
                     </div>
                     <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">Jadwal Auto-Backup</label>
+                      <label htmlFor="create-vm-backup-schedule" className="form-label">Jadwal Auto-Backup</label>
                       <select
+                        id="create-vm-backup-schedule"
                         className="form-select"
                         value={backupSchedule}
                         onChange={(e) => setBackupSchedule(e.target.value)}
@@ -1450,7 +1378,7 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
                         <option value="WEEKLY">Mingguan (Weekly)</option>
                       </select>
                     </div>
-                    <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: 'var(--bg-dark)', border: '1px solid var(--border-subtle)', borderRadius: '4px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                       <span>
                         Auto-Backup: <strong style={{ color: 'var(--text-main)' }}>{estimatedCost.backupProviderLabel}</strong> ({backupMode}, {backupSchedule})
                       </span>
@@ -1464,118 +1392,124 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* BAGAN 5: REVIEW RINGKASAN & KONFIRMASI DEPLOY */}
-          {/* ========================================================================= */}
+          {/* STEP 5: REVIEW & KONFIRMASI */}
           {currentStep === 5 && (
             <div>
-              <div style={{ marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
-                  Ringkasan &amp; Konfirmasi Provisioning
-                </h3>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '3px' }}>
-                  Periksa seluruh parameter konfigurasi sebelum membuat virtual machine.
-                </p>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
+                <div>
+                  <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+                    Ringkasan &amp; Konfirmasi Provisioning
+                  </h3>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '3px' }}>
+                    Periksa seluruh parameter konfigurasi sebelum membuat virtual machine.
+                  </p>
+                </div>
+                <span className={selectedCluster?.type === 'VMWARE' ? 'badge-vmware' : 'badge-proxmox'}>
+                  {selectedCluster?.type || 'PROXMOX'}
+                </span>
               </div>
 
-              {/* Review Key-Value Table */}
-              <div style={{
-                background: '#ffffff',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: '6px',
-                overflow: 'hidden'
-              }}>
-                <div className="section-header-bar">
-                  <span style={{ fontSize: '0.9rem', fontWeight: 700 }}>
-                    {name || 'vm-untitled'}
-                  </span>
-                  <span className={selectedCluster?.type === 'VMWARE' ? 'badge-vmware' : 'badge-proxmox'}>
-                    {selectedCluster?.type || 'PROXMOX'}
-                  </span>
-                </div>
-
-                <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.83rem' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', alignItems: 'baseline', gap: '10px' }}>
-                    <span style={{ color: 'var(--text-dim)', fontWeight: 500 }}>Paket &amp; Spesifikasi</span>
-                    <div style={{ color: 'var(--text-main)', fontWeight: 600 }}>
-                      {activeTierDef.name} ({cpuCores} vCPU, {ramGB} GB RAM, {diskGB} GB Disk)
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', alignItems: 'baseline', gap: '10px' }}>
-                    <span style={{ color: 'var(--text-dim)', fontWeight: 500 }}>Penempatan</span>
-                    <div style={{ color: 'var(--text-main)' }}>
-                      <strong>{selectedCluster?.name || 'Default Cluster'}</strong>
-                      <span style={{ color: 'var(--text-dim)', marginLeft: '6px' }}>
-                        (Node {selectedNodeObj?.name || 'Auto'}{selectedNodeObj?.ip_address ? `, ${selectedNodeObj.ip_address}` : ''})
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', alignItems: 'baseline', gap: '10px' }}>
-                    <span style={{ color: 'var(--text-dim)', fontWeight: 500 }}>Sistem Operasi</span>
-                    <div>
-                      <strong style={{ color: 'var(--text-main)' }}>{osType}</strong>
-                      {selectedIsoObj && extractIsoVersion(selectedIsoObj.filename) && (
-                        <span style={{ color: 'var(--text-dim)', marginLeft: '6px' }}>
-                          (Versi {extractIsoVersion(selectedIsoObj.filename)})
-                        </span>
-                      )}
-                      <div style={{ fontSize: '0.76rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                        {selectedIso ? `ISO: ${selectedIsoObj?.filename || selectedIso}` : 'Tanpa ISO (Blank Boot Disk)'}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', alignItems: 'baseline', gap: '10px' }}>
-                    <span style={{ color: 'var(--text-dim)', fontWeight: 500 }}>Jaringan</span>
-                    <div style={{ color: 'var(--text-main)' }}>
-                      {!noNetwork ? (
-                        <span>
-                          Bridge {networkBridge || 'vmbr0'}, {vlanTag && parseInt(vlanTag, 10) > 0 ? `VLAN ${vlanTag}` : 'Tanpa VLAN'}, {networkModel}, Firewall {firewall ? 'Aktif' : 'Nonaktif'}
-                        </span>
-                      ) : (
-                        <span style={{ color: 'var(--text-dim)' }}>Tanpa adapter jaringan (Isolated)</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', alignItems: 'baseline', gap: '10px' }}>
-                    <span style={{ color: 'var(--text-dim)', fontWeight: 500 }}>Backup Add-On</span>
-                    <div style={{ color: 'var(--text-main)' }}>
-                      {backupMode !== 'NONE' ? (
-                        <span>
-                          <strong>{estimatedCost.backupProviderLabel} ({backupMode})</strong>, kuota {backupQuotaGB} GB, jadwal {backupSchedule} (+{formatCurrencyIDR(estimatedCost.backupCost)}/bln)
-                        </span>
-                      ) : (
-                        <span style={{ color: 'var(--text-dim)' }}>Tanpa Auto-Backup (Manual)</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', alignItems: 'baseline', gap: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
-                    <span style={{ color: 'var(--text-dim)', fontWeight: 500 }}>Estimasi Sewa</span>
-                    <div>
-                      <strong style={{ color: 'var(--navy-primary)', fontSize: '0.9rem' }}>
-                        {formatCurrencyIDR(estimatedCost.monthly)} / bulan
+              {/* Flat Hairline Definition List (Zero nested boxes) */}
+              <div style={{ borderTop: '1px solid var(--border-subtle)', fontSize: '0.83rem' }}>
+                {[
+                  {
+                    label: 'Hostname VM',
+                    value: <strong style={{ color: 'var(--text-main)' }}>{name || 'vm-untitled'}</strong>
+                  },
+                  {
+                    label: 'Paket & Spesifikasi',
+                    value: (
+                      <strong style={{ color: 'var(--text-main)' }}>
+                        {activeTierDef.name} ({cpuCores} vCPU, {ramGB} GB RAM, {diskGB} GB Disk)
                       </strong>
-                      <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginLeft: '8px' }}>
-                        (Setup OTC {formatCurrencyIDR(estimatedCost.otc)} di bulan ke-1)
+                    )
+                  },
+                  {
+                    label: 'Penempatan',
+                    value: (
+                      <span style={{ color: 'var(--text-main)' }}>
+                        <strong>{selectedCluster?.name || 'Default Cluster'}</strong>
+                        <span style={{ color: 'var(--text-dim)', marginLeft: '6px' }}>
+                          (Node {selectedNodeObj?.name || 'Auto'}{selectedNodeObj?.ip_address ? `, ${selectedNodeObj.ip_address}` : ''})
+                        </span>
                       </span>
-                    </div>
+                    )
+                  },
+                  {
+                    label: 'Sistem Operasi',
+                    value: (
+                      <div>
+                        <strong style={{ color: 'var(--text-main)' }}>{osType}</strong>
+                        {selectedIsoObj && extractIsoVersion(selectedIsoObj.filename) && (
+                          <span style={{ color: 'var(--text-dim)', marginLeft: '6px' }}>
+                            (Versi {extractIsoVersion(selectedIsoObj.filename)})
+                          </span>
+                        )}
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-dim)', marginTop: '2px' }}>
+                          {selectedIso ? `ISO: ${selectedIsoObj?.filename || selectedIso}` : 'Tanpa ISO (Blank Boot Disk)'}
+                        </div>
+                      </div>
+                    )
+                  },
+                  {
+                    label: 'Jaringan',
+                    value: !noNetwork ? (
+                      <span style={{ color: 'var(--text-main)' }}>
+                        Bridge {networkBridge || 'vmbr0'}, {vlanTag && parseInt(vlanTag, 10) > 0 ? `VLAN ${vlanTag}` : 'Tanpa VLAN'}, {networkModel}, Firewall {firewall ? 'Aktif' : 'Nonaktif'}
+                      </span>
+                    ) : (
+                      <span style={{ color: 'var(--text-dim)' }}>Tanpa adapter jaringan (Isolated)</span>
+                    )
+                  },
+                  {
+                    label: 'Backup Add-On',
+                    value: backupMode !== 'NONE' ? (
+                      <span style={{ color: 'var(--text-main)' }}>
+                        <strong>{estimatedCost.backupProviderLabel} ({backupMode})</strong>, kuota {backupQuotaGB} GB, jadwal {backupSchedule} (+{formatCurrencyIDR(estimatedCost.backupCost)}/bln)
+                      </span>
+                    ) : (
+                      <span style={{ color: 'var(--text-dim)' }}>Tanpa Auto-Backup (Manual)</span>
+                    )
+                  },
+                  {
+                    label: 'Estimasi Sewa',
+                    value: (
+                      <div>
+                        <strong style={{ color: 'var(--navy-primary)', fontSize: '0.92rem' }}>
+                          {formatCurrencyIDR(estimatedCost.monthly)} / bulan
+                        </strong>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginLeft: '8px' }}>
+                          (Setup OTC {formatCurrencyIDR(estimatedCost.otc)} di bulan ke-1)
+                        </span>
+                      </div>
+                    )
+                  }
+                ].map((row) => (
+                  <div
+                    key={row.label}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(120px, 150px) 1fr',
+                      gap: '10px',
+                      padding: '10px 0',
+                      borderBottom: '1px solid var(--border-subtle)',
+                      alignItems: 'baseline',
+                    }}
+                  >
+                    <span style={{ color: 'var(--text-dim)', fontWeight: 500 }}>{row.label}</span>
+                    <div>{row.value}</div>
                   </div>
-                </div>
+                ))}
               </div>
             </div>
           )}
-
         </div>
 
         {/* Modal Footer */}
-        <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
-          <button 
-            type="button" 
-            className="btn btn-secondary" 
+        <div className="modal-footer" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
             onClick={onClose}
             disabled={isSubmitting}
           >
@@ -1588,9 +1522,9 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {currentStep > 1 && (
-              <button 
-                type="button" 
-                className="btn btn-secondary" 
+              <button
+                type="button"
+                className="btn btn-secondary"
                 onClick={handleBack}
                 disabled={isSubmitting}
               >
@@ -1599,34 +1533,26 @@ export default function CreateVMModal({ clusters, onClose, onCreate }) {
             )}
 
             {currentStep < STEPS.length ? (
-              <button 
-                type="button" 
-                className="btn btn-primary" 
+              <button
+                type="button"
+                className="btn btn-primary"
                 onClick={handleNext}
                 disabled={clusters.length === 0}
               >
                 Lanjut
               </button>
             ) : (
-              <button 
-                type="button" 
-                className="btn btn-primary" 
+              <button
+                type="button"
+                className="btn btn-primary"
                 onClick={handleSubmit}
                 disabled={isSubmitting || clusters.length === 0}
               >
-                {isSubmitting ? (
-                  <>
-                    <RefreshCw size={14} className="spin" aria-hidden="true" />
-                    <span>Memproses...</span>
-                  </>
-                ) : (
-                  <span>Deploy VM</span>
-                )}
+                {isSubmitting ? 'Memproses...' : 'Deploy VM'}
               </button>
             )}
           </div>
         </div>
-
       </div>
     </div>
   );

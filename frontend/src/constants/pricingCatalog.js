@@ -1,6 +1,6 @@
 /**
- * DAFTAR HARGA SATUAN SEWA SERVER (MASTER RATE CARD) & SKEMA TIER
- * Acuan Tarif Bulanan & Per Jam (730 Jam/Bulan), Harga Netto (Bebas Pajak)
+ * Daftar Harga Satuan Sewa Server (Master Rate Card) & Skema Tier
+ * Acuan tarif bulanan dan per jam (730 jam/bulan), harga netto (bebas pajak).
  */
 
 export const HOURS_PER_MONTH = 730;
@@ -16,7 +16,7 @@ export const MASTER_RATES = {
       code: 'STR-HSATA',
       name: 'HDD SATA (7.2K RPM)',
       shortName: 'HDD SATA (7.2K)',
-      spec: 'HDD SATA 6Gbps RAID 6 - File Server, Archive',
+      spec: 'HDD SATA 6Gbps RAID 6 (File Server, Arsip)',
       hourly: 500 / HOURS_PER_MONTH,
       monthly: 500,
       perTBMonthly: 500000,
@@ -25,25 +25,25 @@ export const MASTER_RATES = {
       code: 'STR-HSAS',
       name: 'HDD SAS (10K/15K RPM)',
       shortName: 'HDD SAS (10K/15K)',
-      spec: 'HDD SAS 12Gbps RAID 10 - OS VM Standar',
+      spec: 'HDD SAS 12Gbps RAID 10 (OS VM Standar)',
       hourly: 800 / HOURS_PER_MONTH,
       monthly: 800,
       perTBMonthly: 800000,
     },
     'STR-SSATA': {
       code: 'STR-SSATA',
-      name: 'SSD SATA Enterprise (6Gbps)',
+      name: 'SSD SATA Server (6Gbps)',
       shortName: 'SSD SATA (6Gbps)',
-      spec: 'SSD SATA 6Gbps RAID 5/6 - Web/App & DB Menengah',
+      spec: 'SSD SATA 6Gbps RAID 5/6 (Web, Aplikasi, DB Menengah)',
       hourly: 1100 / HOURS_PER_MONTH,
       monthly: 1100,
       perTBMonthly: 1100000,
     },
     'STR-SSAS': {
       code: 'STR-SSAS',
-      name: 'SSD SAS Enterprise (12Gbps)',
+      name: 'SSD SAS Server (12Gbps)',
       shortName: 'SSD SAS (12Gbps)',
-      spec: 'SSD SAS 12Gbps Dual-Port RAID 10 - DB & ERP',
+      spec: 'SSD SAS 12Gbps Dual-Port RAID 10 (DB & ERP)',
       hourly: 1400 / HOURS_PER_MONTH,
       monthly: 1400,
       perTBMonthly: 1400000,
@@ -66,18 +66,18 @@ export const MASTER_RATES = {
 export const COMPUTE_STORAGE_CATALOG = [
   {
     code: 'CMP-CPU',
-    name: 'vCPU (Processor Core)',
+    name: 'vCPU (Core Prosesor)',
     unit: 'per 1 Core',
-    spec: 'Enterprise Xeon / EPYC Dedicated Thread',
+    spec: 'Prosesor Xeon / EPYC (Dedicated Thread)',
     hourly: 100,
     monthly: 73000,
     perTBMonthly: null,
   },
   {
     code: 'CMP-RAM',
-    name: 'Memory (vRAM)',
+    name: 'Memori (vRAM)',
     unit: 'per 1 GB',
-    spec: 'DDR4 / DDR5 ECC Registered Server Memory',
+    spec: 'Memori Server DDR4 / DDR5 ECC Registered',
     hourly: 50,
     monthly: 36500,
     perTBMonthly: null,
@@ -86,7 +86,7 @@ export const COMPUTE_STORAGE_CATALOG = [
     code: 'STR-HSATA',
     name: 'HDD SATA (7.2K RPM)',
     unit: 'per 1 GB',
-    spec: 'HDD SATA 6Gbps RAID 6 - File Server, Archive',
+    spec: 'HDD SATA 6Gbps RAID 6 (File Server, Arsip)',
     hourly: 500 / HOURS_PER_MONTH,
     monthly: 500,
     perTBMonthly: 500000,
@@ -95,38 +95,38 @@ export const COMPUTE_STORAGE_CATALOG = [
     code: 'STR-HSAS',
     name: 'HDD SAS (10K/15K RPM)',
     unit: 'per 1 GB',
-    spec: 'HDD SAS 12Gbps RAID 10 - OS VM Standar',
+    spec: 'HDD SAS 12Gbps RAID 10 (OS VM Standar)',
     hourly: 800 / HOURS_PER_MONTH,
     monthly: 800,
     perTBMonthly: 800000,
   },
   {
     code: 'STR-SSATA',
-    name: 'SSD SATA Enterprise (6Gbps)',
+    name: 'SSD SATA Server (6Gbps)',
     unit: 'per 1 GB',
-    spec: 'SSD SATA 6Gbps RAID 5/6 - Web/App & DB Menengah',
+    spec: 'SSD SATA 6Gbps RAID 5/6 (Web, Aplikasi, DB Menengah)',
     hourly: 1100 / HOURS_PER_MONTH,
     monthly: 1100,
     perTBMonthly: 1100000,
   },
   {
     code: 'STR-SSAS',
-    name: 'SSD SAS Enterprise (12Gbps)',
+    name: 'SSD SAS Server (12Gbps)',
     unit: 'per 1 GB',
-    spec: 'SSD SAS 12Gbps Dual-Port RAID 10 - DB & ERP',
+    spec: 'SSD SAS 12Gbps Dual-Port RAID 10 (DB & ERP)',
     hourly: 1400 / HOURS_PER_MONTH,
     monthly: 1400,
     perTBMonthly: 1400000,
   },
 ];
 
-// 2. Komponen Layanan, Virtualisasi, Man Cost, Lisensi OS, Backup & Jaringan
+// 2. Komponen Layanan, Virtualisasi, Operasional, Lisensi OS, Backup & Jaringan
 export const SERVICES_LICENSE_CATALOG = [
   {
     code: 'VRT-CST',
-    name: 'Cost Virtualization (Hypervisor)',
+    name: 'Biaya Virtualisasi (Hypervisor)',
     unit: 'per 1 Core',
-    coverage: 'Lisensi & manajemen cluster Hypervisor Layer',
+    coverage: 'Lisensi dan manajemen cluster hypervisor',
     scheme: 'Bulanan Rutin',
     monthly: 15000,
     note: 'Mengikuti jumlah Core vCPU',
@@ -134,9 +134,9 @@ export const SERVICES_LICENSE_CATALOG = [
   },
   {
     code: 'MAN-CST',
-    name: 'Man Cost (Engineer & Operations)',
+    name: 'Biaya Operasional (Engineer & Ops)',
     unit: 'per 1 VM',
-    coverage: 'Biaya personel IT, operasional 24/7 & monitoring',
+    coverage: 'Personel IT, operasional 24/7, dan pemantauan',
     scheme: 'Bulanan Rutin',
     monthly: 150000,
     note: 'Wajib per VM',
@@ -146,15 +146,15 @@ export const SERVICES_LICENSE_CATALOG = [
     code: 'LIC-RHEL',
     name: 'Lisensi OS RedHat (RHEL Server)',
     unit: 'per 2 Core',
-    coverage: 'Red Hat Enterprise Linux Server Subscription',
+    coverage: 'Langganan Red Hat Enterprise Linux Server',
     scheme: 'Bulanan Rutin',
     monthly: 185000,
-    note: '1 Sub mencakup hingga 2 vCPU',
+    note: '1 paket mencakup hingga 2 vCPU',
     isOTC: false,
   },
   {
     code: 'LIC-FREE',
-    name: 'Non-RedHat / Community Linux',
+    name: 'Linux Komunitas / Non-RHEL',
     unit: 'per 1 VM',
     coverage: 'Ubuntu, Debian, Rocky Linux, AlmaLinux',
     scheme: 'Bulanan Rutin',
@@ -166,7 +166,7 @@ export const SERVICES_LICENSE_CATALOG = [
     code: 'BCK-WRM',
     name: 'Backup Warm Storage',
     unit: 'per 1 GB',
-    coverage: 'Penyimpanan backup cepat (Incremental harian, RTO/RPO rendah)',
+    coverage: 'Penyimpanan backup cepat (inkremental harian, RTO/RPO rendah)',
     scheme: 'Bulanan Rutin',
     monthly: 500,
     note: 'Dihitung per GB kuota',
@@ -184,9 +184,9 @@ export const SERVICES_LICENSE_CATALOG = [
   },
   {
     code: 'NET-VLAN',
-    name: 'Paket Internal / VLAN Only',
+    name: 'Paket Internal (VLAN Saja)',
     unit: 'per 1 Paket',
-    coverage: 'IP Private + IPv6 + Firewall Internal',
+    coverage: 'IP Private, IPv6, dan firewall internal',
     scheme: 'Bulanan Rutin',
     monthly: 100000,
     note: 'Jaringan internal / lokal',
@@ -194,19 +194,19 @@ export const SERVICES_LICENSE_CATALOG = [
   },
   {
     code: 'NET-PUB',
-    name: 'Paket Public Single IP',
+    name: 'Paket IP Publik Tunggal',
     unit: 'per 1 Paket',
-    coverage: '1 Dedicated IPv4 + IPv6 + Bandwidth + Firewall',
+    coverage: '1 Dedicated IPv4, IPv6, bandwidth, dan firewall',
     scheme: 'Bulanan Rutin',
     monthly: 150000,
-    note: 'Termasuk 1 IP Publik Statis',
+    note: 'Termasuk 1 IP publik statis',
     isOTC: false,
   },
   {
     code: 'OTC-STP',
     name: 'Setup, Provisioning & Hardening',
     unit: 'per 1 VM',
-    coverage: 'Instalasi OS, jaringan & hardening awal',
+    coverage: 'Instalasi OS, jaringan, dan hardening awal',
     scheme: 'Sekali Bayar (OTC)',
     monthly: 250000,
     note: 'Ditagihkan 1x di awal',
@@ -219,8 +219,8 @@ export const TIER_DEFINITIONS = {
   TIER_KECIL: {
     key: 'TIER_KECIL',
     name: 'Tier Kecil',
-    badge: '2 Core • 4 GB • 260 GB',
-    desc: 'Paket VM Kecil (2 vCPU, 4 GB RAM, 260 GB Storage) untuk aplikasi ringan, web service, & utility.',
+    badge: '2 vCPU, 4 GB RAM, 260 GB',
+    desc: 'Paket VM kecil untuk aplikasi ringan, layanan web, dan utilitas.',
     color: '#0b3d91',
     bg: '#eef4fc',
     border: '#c5d9f5',
@@ -228,15 +228,15 @@ export const TIER_DEFINITIONS = {
     spec: { cpu: 2, ram: 4, disk: 260 },
     rates: {
       ...MASTER_RATES,
-      bandwidthMonthly: MASTER_RATES.netVlanMonthly, // Rp 100.000
+      bandwidthMonthly: MASTER_RATES.netVlanMonthly,
       networkHourly: 0,
     },
   },
   TIER_BESAR: {
     key: 'TIER_BESAR',
     name: 'Tier Besar',
-    badge: '8 Core • 64 GB • 700 GB',
-    desc: 'Paket VM Besar (8 vCPU, 64 GB RAM, 700 GB Storage) untuk database produksi, ERP, & beban tinggi.',
+    badge: '8 vCPU, 64 GB RAM, 700 GB',
+    desc: 'Paket VM besar untuk database produksi, ERP, dan beban tinggi.',
     color: '#0b3d91',
     bg: '#eef4fc',
     border: '#c5d9f5',
@@ -244,15 +244,15 @@ export const TIER_DEFINITIONS = {
     spec: { cpu: 8, ram: 64, disk: 700 },
     rates: {
       ...MASTER_RATES,
-      bandwidthMonthly: MASTER_RATES.netVlanMonthly, // Rp 100.000
+      bandwidthMonthly: MASTER_RATES.netVlanMonthly,
       networkHourly: 0,
     },
   },
   MASTER_RATE: {
     key: 'MASTER_RATE',
     name: 'Full Custom',
-    badge: 'Master Rate Card',
-    desc: 'Konfigurasi bebas vCPU, RAM, Storage & Paket Jaringan (NET-VLAN / NET-PUB) sesuai Master Rate Card.',
+    badge: 'Tarif Satuan Bebas',
+    desc: 'Konfigurasi bebas vCPU, RAM, storage, dan paket jaringan sesuai Master Rate Card.',
     color: '#0b3d91',
     bg: '#eef4fc',
     border: '#c5d9f5',
@@ -260,7 +260,7 @@ export const TIER_DEFINITIONS = {
     spec: { cpu: 4, ram: 8, disk: 250 },
     rates: {
       ...MASTER_RATES,
-      bandwidthMonthly: MASTER_RATES.netVlanMonthly, // Rp 100.000
+      bandwidthMonthly: MASTER_RATES.netVlanMonthly,
       networkHourly: 0,
     },
   },
@@ -273,7 +273,7 @@ export const getTierDefinition = (tierKey) => {
   return TIER_DEFINITIONS.MASTER_RATE;
 };
 
-// Default Skenario Kalkulator RAB Custom per VM (sesuai Spreadsheet)
+// Default Skenario Kalkulator RAB Custom per VM
 export const RAB_CUSTOM_DEFAULTS = {
   cpu: 4,
   ramGB: 8,

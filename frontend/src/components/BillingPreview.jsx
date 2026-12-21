@@ -1,22 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Receipt,
-  Sliders,
-  RefreshCw,
-  FileText,
-  CheckCircle2,
-  Server,
-  Calculator,
-  Download,
-  Layers,
-  RotateCcw,
-  TrendingDown,
-} from 'lucide-react';
 import { api } from '../api/client';
 import {
   HOURS_PER_MONTH,
   MASTER_RATES,
-  TIER_DEFINITIONS,
   getTierDefinition,
   COMPUTE_STORAGE_CATALOG,
   SERVICES_LICENSE_CATALOG,
@@ -32,7 +18,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('vms'); // 'vms' | 'catalog' | 'calculator' | 'host-compare'
 
-  // TAB 3: Kalkulator RAB Custom per VM (default persis Spreadsheet)
+  // TAB 3: Kalkulator RAB Custom per VM
   const [rabCpu, setRabCpu] = useState(RAB_CUSTOM_DEFAULTS.cpu);
   const [rabRamGB, setRabRamGB] = useState(RAB_CUSTOM_DEFAULTS.ramGB);
   const [rabPriType, setRabPriType] = useState(RAB_CUSTOM_DEFAULTS.primaryDiskType);
@@ -109,7 +95,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
       'Storage (GB)',
       'Biaya Storage/Bln',
       'Virtualisasi/Bln',
-      'Man Cost/Bln',
+      'Biaya Operasional/Bln',
       'Paket Jaringan/Bln',
       'Backup/Bln',
       'Total Biaya/Jam',
@@ -236,48 +222,22 @@ export default function BillingPreview({ user, onNavigateRates }) {
   return (
     <div>
       {/* Header */}
-      <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
+      <div className="page-header">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-main)' }}>
-              Laporan Billing &amp; Master Rate Card IaaS
-            </h1>
-            <span
-              style={{
-                fontSize: '0.8rem',
-                background: activeTierDef.bg,
-                color: activeTierDef.color,
-                border: `1px solid ${activeTierDef.border}`,
-                padding: '3px 10px',
-                borderRadius: '6px',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-              }}
-            >
-              <CheckCircle2 size={13} />
-              <span>{activeTierDef.name}</span>
-            </span>
-            <span style={{ fontSize: '0.75rem', background: '#f1f5f9', color: '#475569', padding: '3px 8px', borderRadius: '4px', fontWeight: 600 }}>
-              Acuan {hoursBaseline} Jam/Bulan • Netto (Bebas Pajak)
-            </span>
-          </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
-            Skema Master Rate Card (Tier Kecil, Besar, Full Custom), Kalkulator RAB Custom per VM, serta perbandingan Host Fisik vs Alokasi VM.
+          <h1 className="page-title">Laporan Billing &amp; Master Rate Card</h1>
+          <p className="page-subtitle">
+            Skema aktif: <strong style={{ color: 'var(--text-main)' }}>{activeTierDef.name}</strong> ({hoursBaseline} jam/bulan, harga netto bebas pajak).
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={exportToCSV}
             disabled={!report?.vms || report.vms.length === 0}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <Download size={13} />
-            <span>Ekspor CSV</span>
+            Ekspor CSV
           </button>
 
           {isAdmin && onNavigateRates && (
@@ -285,10 +245,8 @@ export default function BillingPreview({ user, onNavigateRates }) {
               type="button"
               className="btn btn-primary btn-sm"
               onClick={onNavigateRates}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              <Sliders size={13} />
-              <span>Kelola Tarif</span>
+              Kelola Tarif
             </button>
           )}
 
@@ -297,50 +255,60 @@ export default function BillingPreview({ user, onNavigateRates }) {
             className="btn btn-secondary btn-sm"
             onClick={loadBilling}
             disabled={loading}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <RefreshCw size={13} className={loading ? 'spin' : ''} />
-            <span>Segarkan</span>
+            {loading ? 'Memuat...' : 'Segarkan'}
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="error-banner" role="alert" style={{ marginBottom: '20px' }}>
-          {error}
+        <div className="error-banner" role="alert" style={{ marginBottom: '18px', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <span>{error}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={loadBilling}>
+            Coba Lagi
+          </button>
         </div>
       )}
 
       {/* Navigation Tabs */}
-      <div style={{ display: 'flex', gap: '4px', borderBottom: '1px solid var(--border-subtle)', marginBottom: '20px', flexWrap: 'wrap' }}>
+      <div
+        role="tablist"
+        aria-label="Bagian laporan billing"
+        style={{
+          display: 'flex',
+          gap: '4px',
+          borderBottom: '1px solid var(--border-subtle)',
+          marginBottom: '20px',
+          overflowX: 'auto',
+        }}
+      >
         {[
-          { id: 'vms', label: `Tagihan Virtual Machine (${report?.total_vms || 0})`, icon: Receipt },
-          { id: 'catalog', label: 'Master Rate Card', icon: FileText },
-          { id: 'calculator', label: 'Kalkulator RAB Custom per VM', icon: Calculator },
-          { id: 'host-compare', label: 'Host Fisik vs Alokasi VM', icon: Server },
+          { id: 'vms', label: `Tagihan VM (${report?.total_vms || 0})` },
+          { id: 'catalog', label: 'Master Rate Card' },
+          { id: 'calculator', label: 'Kalkulator RAB Custom' },
+          { id: 'host-compare', label: 'Host Fisik vs Alokasi VM' },
         ].map((tab) => {
-          const IconComp = tab.icon;
           const active = activeTab === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
               style={{
-                padding: '9px 14px',
+                padding: '10px 14px',
+                minHeight: '44px',
                 border: 'none',
-                background: 'none',
+                background: 'transparent',
                 fontSize: '0.84rem',
                 fontWeight: active ? 600 : 500,
                 color: active ? 'var(--navy-primary)' : 'var(--text-dim)',
                 borderBottom: active ? '2px solid var(--navy-primary)' : '2px solid transparent',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '7px',
+                whiteSpace: 'nowrap',
               }}
             >
-              <IconComp size={14} aria-hidden="true" />
-              <span>{tab.label}</span>
+              {tab.label}
             </button>
           );
         })}
@@ -350,79 +318,67 @@ export default function BillingPreview({ user, onNavigateRates }) {
       {/* TAB 1: TAGIHAN PER VIRTUAL MACHINE                                */}
       {/* ================================================================= */}
       {activeTab === 'vms' && (
-        <>
-          <div className="stat-grid">
-            <div className="stat-card">
-              <div className="stat-lbl">Total Biaya Bulanan ({hoursBaseline} jam)</div>
-              <div className="stat-val" style={{ color: 'var(--navy-primary)' }}>
-                {formatCurrencyIDR(report?.total_monthly || 0)}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                Sekitar {formatCurrencyIDR(report?.total_hourly || 0, 2)} / jam
-              </div>
-            </div>
-
-            <div className="stat-card">
-              <div className="stat-lbl">Total Alokasi Compute</div>
-              <div className="stat-val">
-                {report?.total_cpu_cores || 0} vCPU
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                RAM: <strong style={{ color: 'var(--text-main)' }}>{report?.total_ram_gb || 0} GB</strong>
-              </div>
-            </div>
-
-            <div className="stat-card">
-              <div className="stat-lbl">Total Storage Volume</div>
-              <div className="stat-val">
-                {report?.total_disk_gb || 0} GB
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                Tipe: <strong style={{ color: 'var(--text-main)' }}>{report?.rates?.storage_type || 'STR-SSATA'}</strong>
-              </div>
-            </div>
-
-            <div className="stat-card">
-              <div className="stat-lbl">Setup &amp; Hardening (OTC-STP)</div>
-              <div className="stat-val">
-                {formatCurrencyIDR(report?.total_setup_otc || 0)}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                Rp 250.000 / VM (1x di awal)
-              </div>
-            </div>
+        loading && !report ? (
+          <div className="glass-panel" style={{ padding: '36px 24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+            <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>Memuat laporan tagihan VM...</div>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-dim)', marginTop: '4px' }}>
+              Menghitung biaya berdasarkan alokasi resource dan tarif aktif.
+            </p>
           </div>
+        ) : (
+          <>
+            <div className="stat-grid">
+              <div className="stat-card">
+                <div className="stat-lbl">Total Biaya Bulanan ({hoursBaseline} jam)</div>
+                <div className="stat-val" style={{ color: 'var(--navy-primary)' }}>
+                  {formatCurrencyIDR(report?.total_monthly || 0)}
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                  Sekitar {formatCurrencyIDR(report?.total_hourly || 0, 2)} / jam
+                </div>
+              </div>
 
-          {/* Active Rate Summary */}
-          {report?.rates && (
-            <div className="glass-panel" style={{ padding: '12px 16px', marginBottom: '18px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)' }}>
-                  Tarif Aktif ({activeTierDef.name}):
-                </span>
-                <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', fontSize: '0.79rem', color: 'var(--text-muted)' }}>
-                  <span>vCPU: <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(Math.round(report.rates.cpu_rate_hourly * hoursBaseline))}</strong>/bln</span>
-                  <span>RAM: <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(Math.round(report.rates.ram_rate_hourly * hoursBaseline))}</strong>/GB</span>
-                  <span>Storage ({report.rates.storage_type}): <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(Math.round(report.rates.storage_rate_hourly * hoursBaseline))}</strong>/GB</span>
-                  <span>VRT: <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(report.rates.virt_rate_monthly)}</strong>/core</span>
-                  <span>Man Cost: <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(report.rates.man_cost_monthly)}</strong>/VM</span>
-                  <span>Jaringan: <strong style={{ color: 'var(--text-main)' }}>{formatCurrencyIDR(report.rates.bandwidth_monthly)}</strong>/VM</span>
+              <div className="stat-card">
+                <div className="stat-lbl">Total Alokasi Compute</div>
+                <div className="stat-val">
+                  {report?.total_cpu_cores || 0} vCPU
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                  RAM: <strong style={{ color: 'var(--text-main)' }}>{report?.total_ram_gb || 0} GB</strong>
+                </div>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-lbl">Total Storage Volume</div>
+                <div className="stat-val">
+                  {report?.total_disk_gb || 0} GB
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                  Tipe: <strong style={{ color: 'var(--text-main)' }}>{report?.rates?.storage_type || 'STR-SSATA'}</strong>
+                </div>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-lbl">Setup &amp; Hardening (OTC-STP)</div>
+                <div className="stat-val">
+                  {formatCurrencyIDR(report?.total_setup_otc || 0)}
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                  Rp 250.000 / VM (1x di awal)
                 </div>
               </div>
             </div>
-          )}
 
-          {/* VM Table */}
-          <div className="glass-panel" style={{ padding: '0', overflow: 'hidden' }}>
-            <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ width: '100%', marginBottom: 0 }}>
+            {/* VM Table */}
+            <div className="table-container">
+              <table>
                 <thead>
                   <tr>
                     <th>Virtual Machine</th>
                     <th>Spesifikasi</th>
                     <th>Biaya Compute</th>
                     <th>Biaya Storage</th>
-                    <th>VRT, Man Cost, Jaringan &amp; Backup</th>
+                    <th>Virtualisasi, Ops, Jaringan &amp; Backup</th>
                     <th style={{ textAlign: 'right' }}>Total / Jam</th>
                     <th style={{ textAlign: 'right' }}>Total / Bulan</th>
                   </tr>
@@ -430,7 +386,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
                 <tbody>
                   {!report?.vms || report.vms.length === 0 ? (
                     <tr>
-                      <td colSpan="7" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
+                      <td colSpan="7" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-dim)' }}>
                         Belum ada virtual machine terdaftar untuk skema billing saat ini.
                       </td>
                     </tr>
@@ -438,19 +394,19 @@ export default function BillingPreview({ user, onNavigateRates }) {
                     report.vms.map((vm) => (
                       <tr key={vm.vm_id}>
                         <td>
-                          <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.88rem' }}>{vm.vm_name}</div>
+                          <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.86rem' }}>{vm.vm_name}</div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                            {vm.cluster_name} • {vm.node_name}
+                            {vm.cluster_name} / {vm.node_name}
                           </div>
-                          <div style={{ fontSize: '0.72rem', color: '#1e3a8a', fontWeight: 600, marginTop: '2px' }}>
-                            User: {vm.assigned_user_name || 'Fleet'}
+                          <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '2px' }}>
+                            Operator: {vm.assigned_user_name || 'Sistem'}
                           </div>
                         </td>
                         <td>
-                          <div style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-                            {vm.cpu_cores} vCPU • {Math.round(vm.ram_mb / 1024)} GB RAM
+                          <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                            {vm.cpu_cores} vCPU, {Math.round(vm.ram_mb / 1024)} GB RAM
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                             Disk: {vm.disk_gb} GB ({report?.rates?.storage_type || 'STR-SSATA'})
                           </div>
                         </td>
@@ -475,10 +431,10 @@ export default function BillingPreview({ user, onNavigateRates }) {
                             {formatCurrencyIDR(Math.round(((vm.virt_cost_hourly || 0) + (vm.man_cost_hourly || 0) + (vm.bandwidth_cost_hourly || 0)) * hoursBaseline))} / bln
                           </div>
                           <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)' }}>
-                            VRT: {formatCurrencyIDR(Math.round((vm.virt_cost_hourly || 0) * hoursBaseline))}, Man &amp; Net: {formatCurrencyIDR(Math.round(((vm.man_cost_hourly || 0) + (vm.bandwidth_cost_hourly || 0)) * hoursBaseline))}
+                            VRT: {formatCurrencyIDR(Math.round((vm.virt_cost_hourly || 0) * hoursBaseline))}, Ops &amp; Jaringan: {formatCurrencyIDR(Math.round(((vm.man_cost_hourly || 0) + (vm.bandwidth_cost_hourly || 0)) * hoursBaseline))}
                             {vm.backup_mode && vm.backup_mode !== 'NONE' && (
                               <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: '3px' }}>
-                                + Backup {vm.backup_mode === 'COLD' ? 'BCK-CLD (Rp 250/GB)' : 'BCK-WRM (Rp 500/GB)'}, {vm.backup_quota_gb || vm.disk_gb} GB: {formatCurrencyIDR(vm.backup_cost_monthly || 0)}/bln
+                                Backup {vm.backup_mode === 'COLD' ? 'BCK-CLD (Rp 250/GB)' : 'BCK-WRM (Rp 500/GB)'}, {vm.backup_quota_gb || vm.disk_gb} GB: {formatCurrencyIDR(vm.backup_cost_monthly || 0)}/bln
                               </div>
                             )}
                           </div>
@@ -487,7 +443,7 @@ export default function BillingPreview({ user, onNavigateRates }) {
                           Rp {formatNumber(vm.total_hourly, 2)}
                         </td>
                         <td style={{ textAlign: 'right' }}>
-                          <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--navy-primary)' }}>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--navy-primary)' }}>
                             {formatCurrencyIDR(vm.total_monthly)}
                           </div>
                           <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>
@@ -500,8 +456,8 @@ export default function BillingPreview({ user, onNavigateRates }) {
                 </tbody>
               </table>
             </div>
-          </div>
-        </>
+          </>
+        )
       )}
 
       {/* ================================================================= */}
@@ -510,30 +466,30 @@ export default function BillingPreview({ user, onNavigateRates }) {
       {activeTab === 'catalog' && (
         <div>
           <div style={{ marginBottom: '16px' }}>
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
+            <h2 style={{ fontSize: '1.04rem', fontWeight: 700, color: 'var(--text-main)' }}>
               Daftar Harga Satuan Sewa Server (Master Rate Card)
             </h2>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-              Acuan Tarif Bulanan &amp; Per Jam (730 Jam/Bulan), Harga Netto (Bebas Pajak)
+              Acuan tarif bulanan dan per jam (730 jam/bulan), harga netto bebas pajak.
             </p>
           </div>
 
-          {/* 1. Komponen Utama (Compute & Storage) */}
-          <div className="glass-panel" style={{ padding: '0', overflow: 'hidden', marginBottom: '20px' }}>
+          {/* 1. Komponen Utama */}
+          <div className="glass-panel" style={{ padding: 0, overflow: 'hidden', marginBottom: '20px' }}>
             <div className="section-header-bar">
               <span>1. Komponen Utama (Compute &amp; Storage)</span>
-              <span className="tag-neutral">730 Jam / Bulan</span>
+              <span style={{ fontSize: '0.76rem', fontWeight: 500, color: 'var(--text-dim)' }}>Acuan 730 jam/bulan</span>
             </div>
             <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ width: '100%', marginBottom: 0 }}>
+              <table>
                 <thead>
                   <tr>
                     <th style={{ width: '115px' }}>Kode Item</th>
                     <th>Komponen Resource</th>
                     <th>Satuan</th>
                     <th>Spesifikasi Teknis &amp; Peruntukan</th>
-                    <th style={{ textAlign: 'right' }}>Harga Sewa / Jam</th>
-                    <th style={{ textAlign: 'right' }}>Harga Sewa / Bulan</th>
+                    <th style={{ textAlign: 'right' }}>Harga / Jam</th>
+                    <th style={{ textAlign: 'right' }}>Harga / Bulan</th>
                     <th style={{ textAlign: 'right' }}>Ekuivalen / TB / Bulan</th>
                   </tr>
                 </thead>
@@ -564,22 +520,22 @@ export default function BillingPreview({ user, onNavigateRates }) {
             </div>
           </div>
 
-          {/* 2. Komponen Layanan, Virtualisasi, Man Cost, Lisensi OS, Backup & Jaringan */}
-          <div className="glass-panel" style={{ padding: '0', overflow: 'hidden' }}>
+          {/* 2. Komponen Layanan */}
+          <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
             <div className="section-header-bar">
-              <span>2. Komponen Layanan, Virtualisasi, Man Cost, Lisensi OS, Backup &amp; Jaringan</span>
-              <span className="tag-neutral">Harga Netto</span>
+              <span>2. Komponen Layanan, Virtualisasi, Operasional, Lisensi OS, Backup &amp; Jaringan</span>
+              <span style={{ fontSize: '0.76rem', fontWeight: 500, color: 'var(--text-dim)' }}>Harga Netto</span>
             </div>
             <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ width: '100%', marginBottom: 0 }}>
+              <table>
                 <thead>
                   <tr>
                     <th style={{ width: '115px' }}>Kode Item</th>
                     <th>Komponen Layanan / Lisensi</th>
                     <th>Satuan</th>
-                    <th>Detail Cakupan Layanan &amp; Ketentuan</th>
+                    <th>Cakupan Layanan &amp; Ketentuan</th>
                     <th>Skema Tagihan</th>
-                    <th style={{ textAlign: 'right' }}>Harga Sewa / Bulan</th>
+                    <th style={{ textAlign: 'right' }}>Harga / Bulan</th>
                     <th>Keterangan</th>
                   </tr>
                 </thead>
@@ -594,12 +550,10 @@ export default function BillingPreview({ user, onNavigateRates }) {
                       <td style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.84rem' }}>{item.name}</td>
                       <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{item.unit}</td>
                       <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{item.coverage}</td>
-                      <td>
-                        <span className={item.isOTC ? 'tag-warm' : 'tag-neutral'}>
-                          {item.scheme}
-                        </span>
+                      <td style={{ fontSize: '0.8rem', fontWeight: 600, color: item.isOTC ? 'var(--accent-gold)' : 'var(--text-muted)' }}>
+                        {item.scheme}
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, color: item.monthly === 0 ? '#166534' : 'var(--navy-primary)' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: item.monthly === 0 ? 'var(--accent-emerald)' : 'var(--navy-primary)' }}>
                         {item.monthly === 0 ? 'Rp 0' : formatCurrencyIDR(item.monthly)}
                       </td>
                       <td style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>{item.note}</td>
@@ -617,188 +571,265 @@ export default function BillingPreview({ user, onNavigateRates }) {
       {/* ================================================================= */}
       {activeTab === 'calculator' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
+              <h2 style={{ fontSize: '1.04rem', fontWeight: 700, color: 'var(--text-main)' }}>
                 Kalkulator Penawaran Sewa Server (RAB Custom per VM)
               </h2>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                Pilih tipe/klasifikasi layanan pada dropdown dan atur kuantitas pesanan sesuai kebutuhan VM.
+                Pilih klasifikasi layanan dan atur kuantitas sesuai kebutuhan spesifikasi VM.
               </p>
             </div>
             <button type="button" className="btn btn-secondary btn-sm" onClick={resetRABDefaults}>
-              <RotateCcw size={13} aria-hidden="true" />
-              <span>Reset Default</span>
+              Reset Default
             </button>
           </div>
 
-          <div className="glass-panel" style={{ padding: '0', overflow: 'hidden', marginBottom: '20px' }}>
-            <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ width: '100%', marginBottom: 0 }}>
-                <thead>
-                  <tr>
-                    <th style={{ width: '48px' }}>No</th>
-                    <th style={{ width: '105px' }}>Kode Item</th>
-                    <th>Komponen / Layanan Sewa</th>
-                    <th style={{ minWidth: '220px' }}>Pilihan Tipe / Klasifikasi</th>
-                    <th style={{ width: '110px', textAlign: 'right' }}>Kuantitas</th>
-                    <th style={{ width: '90px' }}>Satuan</th>
-                    <th style={{ textAlign: 'right' }}>Harga Satuan / Bln</th>
-                    <th style={{ textAlign: 'right' }}>Subtotal / Bln</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {/* 1. CPU */}
-                  <tr>
-                    <td>1</td>
-                    <td><code style={{ fontWeight: 700 }}>CMP-CPU</code></td>
-                    <td style={{ fontWeight: 600 }}>Compute vCPU (Processor Core)</td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>Dedicated Thread Xeon/EPYC</td>
-                    <td style={{ textAlign: 'right' }}>
-                      <input type="number" min="1" max="128" className="form-input" style={{ width: '88px', textAlign: 'right', padding: '5px 8px', background: '#ffffff' }} value={rabCpu} onChange={(e) => setRabCpu(Math.max(1, parseInt(e.target.value, 10) || 1))} />
-                    </td>
-                    <td>Core</td>
-                    <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(MASTER_RATES.cpuMonthly)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e3a8a' }}>{formatCurrencyIDR(rabCpuSub)}</td>
-                  </tr>
+          <div className="table-container" style={{ marginBottom: '20px' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th style={{ width: '48px' }}>No</th>
+                  <th style={{ width: '105px' }}>Kode Item</th>
+                  <th>Komponen / Layanan Sewa</th>
+                  <th style={{ minWidth: '220px' }}>Pilihan Tipe / Klasifikasi</th>
+                  <th style={{ width: '110px', textAlign: 'right' }}>Kuantitas</th>
+                  <th style={{ width: '90px' }}>Satuan</th>
+                  <th style={{ textAlign: 'right' }}>Harga Satuan / Bln</th>
+                  <th style={{ textAlign: 'right' }}>Subtotal / Bln</th>
+                </tr>
+              </thead>
+              <tbody>
+                {/* 1. CPU */}
+                <tr>
+                  <td>1</td>
+                  <td><code style={{ fontWeight: 600 }}>CMP-CPU</code></td>
+                  <td style={{ fontWeight: 600 }}>Compute vCPU (Core Prosesor)</td>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>Dedicated Thread Xeon / EPYC</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <input
+                      type="number"
+                      aria-label="Kuantitas vCPU (Core)"
+                      min="1"
+                      max="128"
+                      className="form-input"
+                      style={{ width: '88px', textAlign: 'right', padding: '5px 8px' }}
+                      value={rabCpu}
+                      onChange={(e) => setRabCpu(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                    />
+                  </td>
+                  <td>Core</td>
+                  <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(MASTER_RATES.cpuMonthly)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--navy-primary)' }}>{formatCurrencyIDR(rabCpuSub)}</td>
+                </tr>
 
-                  {/* 2. RAM */}
-                  <tr>
-                    <td>2</td>
-                    <td><code style={{ fontWeight: 700 }}>CMP-RAM</code></td>
-                    <td style={{ fontWeight: 600 }}>Memory vRAM (ECC Server RAM)</td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>DDR4/DDR5 ECC Registered</td>
-                    <td style={{ textAlign: 'right' }}>
-                      <input type="number" min="1" max="1024" className="form-input" style={{ width: '88px', textAlign: 'right', padding: '5px 8px', background: '#ffffff' }} value={rabRamGB} onChange={(e) => setRabRamGB(Math.max(1, parseInt(e.target.value, 10) || 1))} />
-                    </td>
-                    <td>GB</td>
-                    <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(MASTER_RATES.ramMonthly)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e3a8a' }}>{formatCurrencyIDR(rabRamSub)}</td>
-                  </tr>
+                {/* 2. RAM */}
+                <tr>
+                  <td>2</td>
+                  <td><code style={{ fontWeight: 600 }}>CMP-RAM</code></td>
+                  <td style={{ fontWeight: 600 }}>Memori vRAM (ECC Server)</td>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>DDR4 / DDR5 ECC Registered</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <input
+                      type="number"
+                      aria-label="Kuantitas Memori RAM (GB)"
+                      min="1"
+                      max="1024"
+                      className="form-input"
+                      style={{ width: '88px', textAlign: 'right', padding: '5px 8px' }}
+                      value={rabRamGB}
+                      onChange={(e) => setRabRamGB(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                    />
+                  </td>
+                  <td>GB</td>
+                  <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(MASTER_RATES.ramMonthly)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--navy-primary)' }}>{formatCurrencyIDR(rabRamSub)}</td>
+                </tr>
 
-                  {/* 3. Primary Storage */}
-                  <tr>
-                    <td>3</td>
-                    <td><code style={{ fontWeight: 700 }}>STR-PRI</code></td>
-                    <td style={{ fontWeight: 600 }}>Primary Storage</td>
-                    <td>
-                      <select className="form-select" style={{ padding: '5px 8px', fontSize: '0.82rem' }} value={rabPriType} onChange={(e) => setRabPriType(e.target.value)}>
-                        <option value="STR-HSATA">HDD SATA (7.2K): Rp 500/GB</option>
-                        <option value="STR-HSAS">HDD SAS (10K/15K): Rp 800/GB</option>
-                        <option value="STR-SSATA">SSD SATA (6Gbps): Rp 1.100/GB</option>
-                        <option value="STR-SSAS">SSD SAS (12Gbps): Rp 1.400/GB</option>
-                      </select>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <input type="number" min="10" max="20000" step="10" className="form-input" style={{ width: '88px', textAlign: 'right', padding: '5px 8px', background: '#ffffff' }} value={rabPriGB} onChange={(e) => setRabPriGB(Math.max(0, parseInt(e.target.value, 10) || 0))} />
-                    </td>
-                    <td>GB</td>
-                    <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabPriRate)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabPriSub)}</td>
-                  </tr>
+                {/* 3. Primary Storage */}
+                <tr>
+                  <td>3</td>
+                  <td><code style={{ fontWeight: 600 }}>STR-PRI</code></td>
+                  <td style={{ fontWeight: 600 }}>Storage Utama</td>
+                  <td>
+                    <select
+                      aria-label="Tipe Storage Utama"
+                      className="form-select"
+                      style={{ padding: '5px 8px', fontSize: '0.82rem' }}
+                      value={rabPriType}
+                      onChange={(e) => setRabPriType(e.target.value)}
+                    >
+                      <option value="STR-HSATA">HDD SATA (7.2K): Rp 500/GB</option>
+                      <option value="STR-HSAS">HDD SAS (10K/15K): Rp 800/GB</option>
+                      <option value="STR-SSATA">SSD SATA (6Gbps): Rp 1.100/GB</option>
+                      <option value="STR-SSAS">SSD SAS (12Gbps): Rp 1.400/GB</option>
+                    </select>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <input
+                      type="number"
+                      aria-label="Kapasitas Storage Utama (GB)"
+                      min="10"
+                      max="20000"
+                      step="10"
+                      className="form-input"
+                      style={{ width: '88px', textAlign: 'right', padding: '5px 8px' }}
+                      value={rabPriGB}
+                      onChange={(e) => setRabPriGB(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    />
+                  </td>
+                  <td>GB</td>
+                  <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabPriRate)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabPriSub)}</td>
+                </tr>
 
-                  {/* 4. Secondary Storage */}
-                  <tr>
-                    <td>4</td>
-                    <td><code style={{ fontWeight: 700 }}>STR-SEC</code></td>
-                    <td style={{ fontWeight: 600 }}>Secondary Storage</td>
-                    <td>
-                      <select className="form-select" style={{ padding: '5px 8px', fontSize: '0.82rem' }} value={rabSecType} onChange={(e) => setRabSecType(e.target.value)}>
-                        <option value="NONE">Tanpa Secondary Storage (Rp 0)</option>
-                        <option value="STR-HSATA">HDD SATA (7.2K): Rp 500/GB</option>
-                        <option value="STR-HSAS">HDD SAS (10K/15K): Rp 800/GB</option>
-                        <option value="STR-SSATA">SSD SATA (6Gbps): Rp 1.100/GB</option>
-                        <option value="STR-SSAS">SSD SAS (12Gbps): Rp 1.400/GB</option>
-                      </select>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <input type="number" min="0" max="50000" step="10" disabled={rabSecType === 'NONE'} className="form-input" style={{ width: '88px', textAlign: 'right', padding: '5px 8px' }} value={rabSecType === 'NONE' ? 0 : rabSecGB} onChange={(e) => setRabSecGB(Math.max(0, parseInt(e.target.value, 10) || 0))} />
-                    </td>
-                    <td>GB</td>
-                    <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabSecRate)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabSecSub)}</td>
-                  </tr>
+                {/* 4. Secondary Storage */}
+                <tr>
+                  <td>4</td>
+                  <td><code style={{ fontWeight: 600 }}>STR-SEC</code></td>
+                  <td style={{ fontWeight: 600 }}>Storage Tambahan</td>
+                  <td>
+                    <select
+                      aria-label="Tipe Storage Tambahan"
+                      className="form-select"
+                      style={{ padding: '5px 8px', fontSize: '0.82rem' }}
+                      value={rabSecType}
+                      onChange={(e) => setRabSecType(e.target.value)}
+                    >
+                      <option value="NONE">Tanpa Storage Tambahan (Rp 0)</option>
+                      <option value="STR-HSATA">HDD SATA (7.2K): Rp 500/GB</option>
+                      <option value="STR-HSAS">HDD SAS (10K/15K): Rp 800/GB</option>
+                      <option value="STR-SSATA">SSD SATA (6Gbps): Rp 1.100/GB</option>
+                      <option value="STR-SSAS">SSD SAS (12Gbps): Rp 1.400/GB</option>
+                    </select>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <input
+                      type="number"
+                      aria-label="Kapasitas Storage Tambahan (GB)"
+                      min="0"
+                      max="50000"
+                      step="10"
+                      disabled={rabSecType === 'NONE'}
+                      className="form-input"
+                      style={{ width: '88px', textAlign: 'right', padding: '5px 8px' }}
+                      value={rabSecType === 'NONE' ? 0 : rabSecGB}
+                      onChange={(e) => setRabSecGB(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    />
+                  </td>
+                  <td>GB</td>
+                  <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabSecRate)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabSecSub)}</td>
+                </tr>
 
-                  {/* 5. Cost Virtualization */}
-                  <tr>
-                    <td>5</td>
-                    <td><code style={{ fontWeight: 700 }}>VRT-CST</code></td>
-                    <td style={{ fontWeight: 600 }}>Cost Virtualization (Hypervisor)</td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>Mengikuti Jumlah Core vCPU</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{rabCpu}</td>
-                    <td>Core</td>
-                    <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(MASTER_RATES.virtMonthly)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#111827' }}>{formatCurrencyIDR(rabVirtSub)}</td>
-                  </tr>
+                {/* 5. Biaya Virtualisasi */}
+                <tr>
+                  <td>5</td>
+                  <td><code style={{ fontWeight: 600 }}>VRT-CST</code></td>
+                  <td style={{ fontWeight: 600 }}>Biaya Virtualisasi (Hypervisor)</td>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>Mengikuti jumlah Core vCPU</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600 }}>{rabCpu}</td>
+                  <td>Core</td>
+                  <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(MASTER_RATES.virtMonthly)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabVirtSub)}</td>
+                </tr>
 
-                  {/* 6. Lisensi OS */}
-                  <tr>
-                    <td>6</td>
-                    <td><code style={{ fontWeight: 700 }}>{rabOS === 'RHEL' ? 'LIC-RHEL' : 'LIC-FREE'}</code></td>
-                    <td style={{ fontWeight: 600 }}>Lisensi OS</td>
-                    <td>
-                      <select className="form-select" style={{ padding: '5px 8px', fontSize: '0.82rem' }} value={rabOS} onChange={(e) => setRabOS(e.target.value)}>
-                        <option value="FREE">Non-RedHat / Community Linux (Gratis)</option>
-                        <option value="RHEL">RedHat Enterprise Linux (Rp 185.000 / 2 Core)</option>
-                      </select>
-                    </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{rabOsPacks}</td>
-                    <td>Pack/VM</td>
-                    <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabOsUnit)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: rabOsSub > 0 ? '#dc2626' : '#059669' }}>{formatCurrencyIDR(rabOsSub)}</td>
-                  </tr>
+                {/* 6. Lisensi OS */}
+                <tr>
+                  <td>6</td>
+                  <td><code style={{ fontWeight: 600 }}>{rabOS === 'RHEL' ? 'LIC-RHEL' : 'LIC-FREE'}</code></td>
+                  <td style={{ fontWeight: 600 }}>Lisensi OS</td>
+                  <td>
+                    <select
+                      aria-label="Pilihan Lisensi OS"
+                      className="form-select"
+                      style={{ padding: '5px 8px', fontSize: '0.82rem' }}
+                      value={rabOS}
+                      onChange={(e) => setRabOS(e.target.value)}
+                    >
+                      <option value="FREE">Linux Komunitas / Non-RHEL (Gratis)</option>
+                      <option value="RHEL">RedHat Enterprise Linux (Rp 185.000 / 2 Core)</option>
+                    </select>
+                  </td>
+                  <td style={{ textAlign: 'right', fontWeight: 600 }}>{rabOsPacks}</td>
+                  <td>Paket/VM</td>
+                  <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabOsUnit)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600, color: rabOsSub > 0 ? 'var(--accent-rose)' : 'var(--accent-emerald)' }}>{formatCurrencyIDR(rabOsSub)}</td>
+                </tr>
 
-                  {/* 7. Man Cost */}
-                  <tr>
-                    <td>7</td>
-                    <td><code style={{ fontWeight: 700 }}>MAN-CST</code></td>
-                    <td style={{ fontWeight: 600 }}>Man Cost (Engineer &amp; Operations)</td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>Managed Service Support (Wajib per VM)</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>1</td>
-                    <td>VM</td>
-                    <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(MASTER_RATES.manCostMonthly)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#111827' }}>{formatCurrencyIDR(rabManSub)}</td>
-                  </tr>
+                {/* 7. Biaya Operasional */}
+                <tr>
+                  <td>7</td>
+                  <td><code style={{ fontWeight: 600 }}>MAN-CST</code></td>
+                  <td style={{ fontWeight: 600 }}>Biaya Operasional (Engineer &amp; Ops)</td>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>Dukungan operasional 24/7 (wajib per VM)</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600 }}>1</td>
+                  <td>VM</td>
+                  <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(MASTER_RATES.manCostMonthly)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabManSub)}</td>
+                </tr>
 
-                  {/* 8. Storage Backup */}
-                  <tr>
-                    <td>8</td>
-                    <td><code style={{ fontWeight: 700 }}>{rabBackupMode === 'COLD' ? 'BCK-CLD' : 'BCK-WRM'}</code></td>
-                    <td style={{ fontWeight: 600 }}>Storage Backup</td>
-                    <td>
-                      <select className="form-select" style={{ padding: '5px 8px', fontSize: '0.82rem' }} value={rabBackupMode} onChange={(e) => setRabBackupMode(e.target.value)}>
-                        <option value="WARM">Backup Warm Storage (Rp 500/GB)</option>
-                        <option value="COLD">Backup Cold Storage (Rp 250/GB)</option>
-                        <option value="NONE">Tanpa Backup Storage (Rp 0)</option>
-                      </select>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <input type="number" min="0" max="50000" step="10" disabled={rabBackupMode === 'NONE'} className="form-input" style={{ width: '88px', textAlign: 'right', padding: '5px 8px' }} value={rabBackupMode === 'NONE' ? 0 : rabBackupGB} onChange={(e) => setRabBackupGB(Math.max(0, parseInt(e.target.value, 10) || 0))} />
-                    </td>
-                    <td>GB</td>
-                    <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabBackupRate)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabBackupSub)}</td>
-                  </tr>
+                {/* 8. Storage Backup */}
+                <tr>
+                  <td>8</td>
+                  <td><code style={{ fontWeight: 600 }}>{rabBackupMode === 'COLD' ? 'BCK-CLD' : 'BCK-WRM'}</code></td>
+                  <td style={{ fontWeight: 600 }}>Storage Backup</td>
+                  <td>
+                    <select
+                      aria-label="Klasifikasi Storage Backup"
+                      className="form-select"
+                      style={{ padding: '5px 8px', fontSize: '0.82rem' }}
+                      value={rabBackupMode}
+                      onChange={(e) => setRabBackupMode(e.target.value)}
+                    >
+                      <option value="WARM">Backup Warm Storage (Rp 500/GB)</option>
+                      <option value="COLD">Backup Cold Storage (Rp 250/GB)</option>
+                      <option value="NONE">Tanpa Backup Storage (Rp 0)</option>
+                    </select>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <input
+                      type="number"
+                      aria-label="Kuota Backup Storage (GB)"
+                      min="0"
+                      max="50000"
+                      step="10"
+                      disabled={rabBackupMode === 'NONE'}
+                      className="form-input"
+                      style={{ width: '88px', textAlign: 'right', padding: '5px 8px' }}
+                      value={rabBackupMode === 'NONE' ? 0 : rabBackupGB}
+                      onChange={(e) => setRabBackupGB(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    />
+                  </td>
+                  <td>GB</td>
+                  <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabBackupRate)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabBackupSub)}</td>
+                </tr>
 
-                  {/* 9. Paket Jaringan */}
-                  <tr>
-                    <td>9</td>
-                    <td><code style={{ fontWeight: 700 }}>{rabNetPkg}</code></td>
-                    <td style={{ fontWeight: 600 }}>Paket Jaringan</td>
-                    <td>
-                      <select className="form-select" style={{ padding: '5px 8px', fontSize: '0.82rem' }} value={rabNetPkg} onChange={(e) => setRabNetPkg(e.target.value)}>
-                        <option value="NET-VLAN">Paket Internal / VLAN Only (Rp 100.000/bln)</option>
-                        <option value="NET-PUB">Paket Public Single IP (Rp 150.000/bln)</option>
-                      </select>
-                    </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>1</td>
-                    <td>Paket</td>
-                    <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabNetUnit)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabNetSub)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+                {/* 9. Paket Jaringan */}
+                <tr>
+                  <td>9</td>
+                  <td><code style={{ fontWeight: 600 }}>{rabNetPkg}</code></td>
+                  <td style={{ fontWeight: 600 }}>Paket Jaringan</td>
+                  <td>
+                    <select
+                      aria-label="Pilihan Paket Jaringan"
+                      className="form-select"
+                      style={{ padding: '5px 8px', fontSize: '0.82rem' }}
+                      value={rabNetPkg}
+                      onChange={(e) => setRabNetPkg(e.target.value)}
+                    >
+                      <option value="NET-VLAN">Paket Internal / VLAN Saja (Rp 100.000/bln)</option>
+                      <option value="NET-PUB">Paket IP Publik Tunggal (Rp 150.000/bln)</option>
+                    </select>
+                  </td>
+                  <td style={{ textAlign: 'right', fontWeight: 600 }}>1</td>
+                  <td>Paket</td>
+                  <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(rabNetUnit)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{formatCurrencyIDR(rabNetSub)}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
 
           {/* Unified Summary Strip */}
@@ -843,27 +874,26 @@ export default function BillingPreview({ user, onNavigateRates }) {
       {/* ================================================================= */}
       {activeTab === 'host-compare' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
             <div>
-              <h2 style={{ fontSize: '1.12rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                Kalkulator Penawaran Khusus: Host Fisik vs Alokasi VM
+              <h2 style={{ fontSize: '1.04rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                Perbandingan Sewa Host Fisik vs Alokasi per Unit VM
               </h2>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                Skenario: <strong>1 Host (52 Core, 392 GB RAM, 2.290 GB Storage)</strong> menampung <strong>8 VM</strong> (6 Tier Besar @ 8C/64G/700G &amp; 2 Tier Kecil @ 2C/4G/260G)
+                Skenario: <strong style={{ color: 'var(--text-main)' }}>1 Host (52 Core, 392 GB RAM, 2.290 GB Storage)</strong> menampung <strong style={{ color: 'var(--text-main)' }}>8 VM</strong> (6 Tier Besar 8C/64G/700G dan 2 Tier Kecil 2C/4G/260G).
               </p>
             </div>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={resetHostCompareDefaults} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <RotateCcw size={13} />
-              <span>Reset Default</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={resetHostCompareDefaults}>
+              Reset Default
             </button>
           </div>
 
           {/* Interactive Parameter Controls */}
-          <div className="glass-panel" style={{ padding: '16px 20px', marginBottom: '20px', background: '#f8fafc' }}>
+          <div className="glass-panel" style={{ padding: '16px 18px', marginBottom: '18px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px' }}>
               <div>
-                <label className="form-label" style={{ fontSize: '0.78rem' }}>Tipe Storage (STR-PRI)</label>
-                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem' }} value={hostStorageType} onChange={(e) => setHostStorageType(e.target.value)}>
+                <label htmlFor="host-storage-type" className="form-label">Tipe Storage (STR-PRI)</label>
+                <select id="host-storage-type" className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem' }} value={hostStorageType} onChange={(e) => setHostStorageType(e.target.value)}>
                   <option value="STR-HSATA">HDD SATA (7.2K): Rp 500/GB</option>
                   <option value="STR-HSAS">HDD SAS (10K/15K): Rp 800/GB</option>
                   <option value="STR-SSATA">SSD SATA (6Gbps): Rp 1.100/GB</option>
@@ -871,71 +901,74 @@ export default function BillingPreview({ user, onNavigateRates }) {
                 </select>
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.78rem' }}>Lisensi OS (LIC-RHEL / FREE)</label>
-                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem' }} value={hostOS} onChange={(e) => setHostOS(e.target.value)}>
+                <label htmlFor="host-os" className="form-label">Lisensi OS (LIC-RHEL / FREE)</label>
+                <select id="host-os" className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem' }} value={hostOS} onChange={(e) => setHostOS(e.target.value)}>
                   <option value="RHEL">RedHat Enterprise Linux (Rp 185.000/2 Core)</option>
-                  <option value="FREE">Non-RedHat / Community Linux (Gratis)</option>
+                  <option value="FREE">Linux Komunitas / Non-RHEL (Gratis)</option>
                 </select>
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.78rem' }}>Klasifikasi Backup (BCK-STR)</label>
-                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem' }} value={hostBackupMode} onChange={(e) => setHostBackupMode(e.target.value)}>
+                <label htmlFor="host-backup-mode" className="form-label">Klasifikasi Backup (BCK-STR)</label>
+                <select id="host-backup-mode" className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem' }} value={hostBackupMode} onChange={(e) => setHostBackupMode(e.target.value)}>
                   <option value="WARM">Backup Warm Storage (Rp 500/GB)</option>
                   <option value="COLD">Backup Cold Storage (Rp 250/GB)</option>
                   <option value="NONE">Tanpa Backup (Rp 0)</option>
                 </select>
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.78rem' }}>Paket Jaringan per VM (NET-PKG)</label>
-                <select className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem' }} value={hostNetPkg} onChange={(e) => setHostNetPkg(e.target.value)}>
-                  <option value="NET-VLAN">Paket Internal / VLAN Only (Rp 100.000)</option>
-                  <option value="NET-PUB">Paket Public Single IP (Rp 150.000)</option>
+                <label htmlFor="host-net-pkg" className="form-label">Paket Jaringan per VM (NET-PKG)</label>
+                <select id="host-net-pkg" className="form-select" style={{ padding: '6px 10px', fontSize: '0.82rem' }} value={hostNetPkg} onChange={(e) => setHostNetPkg(e.target.value)}>
+                  <option value="NET-VLAN">Paket Internal / VLAN Saja (Rp 100.000)</option>
+                  <option value="NET-PUB">Paket IP Publik Tunggal (Rp 150.000)</option>
                 </select>
               </div>
             </div>
           </div>
 
-          {/* Savings Comparison Summary */}
-          <div
-            className="glass-panel"
-            style={{
-              padding: '14px 18px',
-              marginBottom: '20px',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '14px',
-            }}
-          >
-            <div>
-              <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-main)' }}>
-                Efisiensi Skema Host Fisik vs Alokasi per Unit VM (8 VM)
+          {/* Unified Comparison Strip */}
+          <div className="stat-grid" style={{ marginBottom: '20px' }}>
+            <div className="stat-card">
+              <div className="stat-lbl">Sewa Host Fisik / Bulan</div>
+              <div className="stat-val" style={{ fontSize: '1.18rem', color: 'var(--navy-primary)' }}>
+                {formatCurrencyIDR(hostTotalMonthly)}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                Skema Host Fisik lebih hemat <strong style={{ color: '#166534' }}>{formatCurrencyIDR(monthlySavings)} / bulan</strong> dibandingkan penagihan terpisah per alokasi VM.
-              </div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>1 host fisik (8 VM)</div>
             </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '0.73rem', fontWeight: 600, color: 'var(--text-dim)' }}>
-                Penghematan Kontrak 5 Tahun
+            <div className="stat-card">
+              <div className="stat-lbl">Alokasi 8 VM / Bulan</div>
+              <div className="stat-val" style={{ fontSize: '1.18rem' }}>
+                {formatCurrencyIDR(vmAllocTotalMonthly)}
               </div>
-              <div style={{ fontSize: '1.12rem', fontWeight: 700, color: '#166534' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>Penagihan terpisah per VM</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-lbl">Selisih Hemat / Bulan</div>
+              <div className="stat-val" style={{ fontSize: '1.18rem', color: 'var(--accent-emerald)' }}>
+                {formatCurrencyIDR(monthlySavings)}
+              </div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>Skema host fisik</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-lbl">Penghematan Kontrak 5 Tahun</div>
+              <div className="stat-val" style={{ fontSize: '1.18rem', color: 'var(--accent-emerald)' }}>
                 {formatCurrencyIDR(fiveYearSavings)}
               </div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>60 bulan + setup awal</div>
             </div>
           </div>
 
           {/* BAGIAN A: BIAYA SEWA BERDASARKAN KAPASITAS FISIK HOST & 8 VM */}
-          <div className="glass-panel" style={{ padding: '0', overflow: 'hidden', marginBottom: '20px' }}>
+          <div className="glass-panel" style={{ padding: 0, overflow: 'hidden', marginBottom: '20px' }}>
             <div className="section-header-bar">
               <span>A. Biaya Sewa Berdasarkan Kapasitas Fisik Host &amp; 8 VM</span>
-              <span className="tag-neutral">Total / Bulan: {formatCurrencyIDR(hostTotalMonthly)}</span>
+              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--navy-primary)' }}>
+                {formatCurrencyIDR(hostTotalMonthly)} / bulan
+              </span>
             </div>
             <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ width: '100%', marginBottom: 0 }}>
+              <table>
                 <thead>
-                  <tr style={{ background: '#f8fafc' }}>
+                  <tr>
                     <th style={{ width: '48px' }}>No</th>
                     <th style={{ width: '105px' }}>Kode Item</th>
                     <th>Komponen Host / Layanan</th>
@@ -948,24 +981,24 @@ export default function BillingPreview({ user, onNavigateRates }) {
                 </thead>
                 <tbody>
                   {[
-                    { no: 1, code: 'CMP-CPU', name: 'Kapasitas Fisik Host vCPU', note: 'Locked to 52 Core', qty: hostSpec.cpu, unit: 'Core', rate: MASTER_RATES.cpuMonthly, sub: hostCpuSub },
-                    { no: 2, code: 'CMP-RAM', name: 'Kapasitas Fisik Host RAM', note: 'Locked to 392 GB RAM', qty: hostSpec.ramGB, unit: 'GB', rate: MASTER_RATES.ramMonthly, sub: hostRamSub },
+                    { no: 1, code: 'CMP-CPU', name: 'Kapasitas Fisik Host vCPU', note: 'Tetap 52 Core', qty: hostSpec.cpu, unit: 'Core', rate: MASTER_RATES.cpuMonthly, sub: hostCpuSub },
+                    { no: 2, code: 'CMP-RAM', name: 'Kapasitas Fisik Host RAM', note: 'Tetap 392 GB RAM', qty: hostSpec.ramGB, unit: 'GB', rate: MASTER_RATES.ramMonthly, sub: hostRamSub },
                     { no: 3, code: 'STR-PRI', name: 'Kapasitas Fisik Host Storage', note: hostStorageInfo.shortName, qty: hostSpec.storageGB, unit: 'GB', rate: hostStorageInfo.monthly, sub: hostStorageSub },
-                    { no: 4, code: 'VRT-CST', name: 'Cost Virtualization (Host)', note: 'Mengikuti Kapasitas Core Host', qty: hostSpec.cpu, unit: 'Core', rate: MASTER_RATES.virtMonthly, sub: hostVirtSub },
-                    { no: 5, code: hostOS === 'RHEL' ? 'LIC-RHEL' : 'LIC-FREE', name: 'Lisensi OS', note: hostOS === 'RHEL' ? 'RedHat Enterprise Linux (RHEL)' : 'Community Linux (Gratis)', qty: hostOsPacks, unit: 'Pack/VM', rate: hostOsUnit, sub: hostOsSub },
-                    { no: 6, code: 'MAN-CST', name: 'Man Cost (Engineer & Ops)', note: 'Locked untuk 8 VM Total', qty: hostSpec.totalVMs, unit: 'VM', rate: MASTER_RATES.manCostMonthly, sub: hostManSub },
+                    { no: 4, code: 'VRT-CST', name: 'Biaya Virtualisasi (Host)', note: 'Mengikuti kapasitas Core host', qty: hostSpec.cpu, unit: 'Core', rate: MASTER_RATES.virtMonthly, sub: hostVirtSub },
+                    { no: 5, code: hostOS === 'RHEL' ? 'LIC-RHEL' : 'LIC-FREE', name: 'Lisensi OS', note: hostOS === 'RHEL' ? 'RedHat Enterprise Linux (RHEL)' : 'Linux Komunitas (Gratis)', qty: hostOsPacks, unit: 'Paket/VM', rate: hostOsUnit, sub: hostOsSub },
+                    { no: 6, code: 'MAN-CST', name: 'Biaya Operasional (Engineer & Ops)', note: 'Tetap untuk 8 VM', qty: hostSpec.totalVMs, unit: 'VM', rate: MASTER_RATES.manCostMonthly, sub: hostManSub },
                     { no: 7, code: hostBackupMode === 'COLD' ? 'BCK-CLD' : 'BCK-WRM', name: 'Storage Backup', note: hostBackupMode === 'WARM' ? 'Backup Warm Storage' : hostBackupMode === 'COLD' ? 'Backup Cold Storage' : 'Tanpa Backup', qty: hostBackupMode === 'NONE' ? 0 : hostSpec.storageGB, unit: 'GB', rate: hostBackupRate, sub: hostBackupSub },
-                    { no: 8, code: hostNetPkg, name: 'Paket Jaringan (Tiap VM)', note: hostNetPkg === 'NET-PUB' ? 'Paket Public Single IP' : 'Paket Internal / VLAN Only', qty: hostSpec.totalVMs, unit: 'Paket', rate: hostNetRate, sub: hostNetSub },
+                    { no: 8, code: hostNetPkg, name: 'Paket Jaringan (Tiap VM)', note: hostNetPkg === 'NET-PUB' ? 'Paket IP Publik Tunggal' : 'Paket Internal / VLAN Saja', qty: hostSpec.totalVMs, unit: 'Paket', rate: hostNetRate, sub: hostNetSub },
                   ].map((r) => (
                     <tr key={r.no}>
                       <td>{r.no}</td>
-                      <td><code style={{ fontWeight: 700 }}>{r.code}</code></td>
+                      <td><code style={{ fontWeight: 600 }}>{r.code}</code></td>
                       <td style={{ fontWeight: 600 }}>{r.name}</td>
                       <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>{r.note}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatNumber(r.qty, 0)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatNumber(r.qty, 0)}</td>
                       <td>{r.unit}</td>
                       <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(r.rate)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e3a8a' }}>{formatCurrencyIDR(r.sub)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--navy-primary)' }}>{formatCurrencyIDR(r.sub)}</td>
                     </tr>
                   ))}
                   <tr style={{ background: 'var(--bg-surface)', fontWeight: 600 }}>
@@ -998,21 +1031,23 @@ export default function BillingPreview({ user, onNavigateRates }) {
           </div>
 
           {/* BAGIAN B: RINCIAN BIAYA SEWA PER UNIT VM */}
-          <div className="glass-panel" style={{ padding: '0', overflow: 'hidden' }}>
+          <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
             <div className="section-header-bar">
               <span>B. Rincian Biaya Sewa per Unit VM (Berdasarkan Spesifikasi Alokasi)</span>
-              <span className="tag-neutral">Total / Bulan: {formatCurrencyIDR(vmAllocTotalMonthly)}</span>
+              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                {formatCurrencyIDR(vmAllocTotalMonthly)} / bulan
+              </span>
             </div>
             <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ width: '100%', marginBottom: 0 }}>
+              <table>
                 <thead>
-                  <tr style={{ background: '#f8fafc' }}>
+                  <tr>
                     <th style={{ width: '48px' }}>No</th>
                     <th>Tipe VM</th>
                     <th style={{ textAlign: 'center' }}>Jumlah Unit</th>
                     <th>Spesifikasi per VM</th>
-                    <th style={{ textAlign: 'right' }}>Biaya Resource / VM<br /><span style={{ fontSize: '0.7rem', fontWeight: 500 }}>(CPU, RAM, Storage)</span></th>
-                    <th style={{ textAlign: 'right' }}>Biaya Layanan / VM<br /><span style={{ fontSize: '0.7rem', fontWeight: 500 }}>(OS, VRT, Man, Backup, Net)</span></th>
+                    <th style={{ textAlign: 'right' }}>Biaya Resource / VM</th>
+                    <th style={{ textAlign: 'right' }}>Biaya Layanan / VM</th>
                     <th style={{ textAlign: 'right' }}>Total / 1 VM / Bln</th>
                     <th style={{ textAlign: 'right' }}>Subtotal / Bln (Semua Unit)</th>
                   </tr>
@@ -1022,14 +1057,14 @@ export default function BillingPreview({ user, onNavigateRates }) {
                     <tr key={row.id}>
                       <td>{idx + 1}</td>
                       <td style={{ fontWeight: 700 }}>{row.label}</td>
-                      <td style={{ textAlign: 'center', fontWeight: 700 }}>{row.units}</td>
+                      <td style={{ textAlign: 'center', fontWeight: 600 }}>{row.units}</td>
                       <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                         {row.cpu} Core, {row.ramGB} GB RAM, {row.storageGB} GB Storage
                       </td>
                       <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(row.resPerVM)}</td>
                       <td style={{ textAlign: 'right' }}>{formatCurrencyIDR(row.svcPerVM)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e3a8a' }}>{formatCurrencyIDR(row.totalPerVM)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#0f172a' }}>{formatCurrencyIDR(row.subtotalAllUnits)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--navy-primary)' }}>{formatCurrencyIDR(row.totalPerVM)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--text-main)' }}>{formatCurrencyIDR(row.subtotalAllUnits)}</td>
                     </tr>
                   ))}
                   <tr style={{ background: 'var(--bg-surface)', fontWeight: 600 }}>
@@ -1050,11 +1085,11 @@ export default function BillingPreview({ user, onNavigateRates }) {
                   </tr>
                   <tr>
                     <td colSpan="7">Total Biaya per Alokasi VM 5 Tahun (60 Bulan Sewa Rutin)</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatCurrencyIDR(vmAlloc5YrRoutine)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatCurrencyIDR(vmAlloc5YrRoutine)}</td>
                   </tr>
                   <tr style={{ background: '#fef2f2' }}>
-                    <td colSpan="7" style={{ fontWeight: 700, color: '#991b1b' }}>Total Kontrak per Alokasi VM 5 Tahun (60 Bulan Sewa + Setup 8 VM)</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#dc2626', fontSize: '0.98rem' }}>{formatCurrencyIDR(vmAlloc5YrWithSetup)}</td>
+                    <td colSpan="7" style={{ fontWeight: 700, color: 'var(--accent-rose)' }}>Total Kontrak per Alokasi VM 5 Tahun (60 Bulan Sewa + Setup 8 VM)</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--accent-rose)', fontSize: '0.94rem' }}>{formatCurrencyIDR(vmAlloc5YrWithSetup)}</td>
                   </tr>
                 </tbody>
               </table>

@@ -1,16 +1,27 @@
-import React, { useState } from 'react';
-import { Building2, Cpu, Database, HardDrive, Edit2, Check, X, ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X } from 'lucide-react';
 import { api } from '../api/client';
 
-export default function TenantManagement({ tenants, onRefresh }) {
+export default function TenantManagement({ tenants = [], onRefresh }) {
   const [editingTenant, setEditingTenant] = useState(null);
   const [maxCPU, setMaxCPU] = useState(64);
   const [maxRAM, setMaxRAM] = useState(256);
   const [maxStorage, setMaxStorage] = useState(2048);
   const [maxVMs, setMaxVMs] = useState(50);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
+  useEffect(() => {
+    if (!editingTenant) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setEditingTenant(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [editingTenant]);
 
   const startEdit = (tenant) => {
+    setSaveError('');
     setEditingTenant(tenant);
     setMaxCPU(tenant.max_cpu);
     setMaxRAM(tenant.max_ram_gb);
@@ -20,6 +31,7 @@ export default function TenantManagement({ tenants, onRefresh }) {
 
   const handleSaveQuota = async (e) => {
     e.preventDefault();
+    setSaveError('');
     setIsSaving(true);
     try {
       await api.updateTenantQuota(editingTenant.id, {
@@ -29,9 +41,9 @@ export default function TenantManagement({ tenants, onRefresh }) {
         max_vms: parseInt(maxVMs, 10),
       });
       setEditingTenant(null);
-      await onRefresh();
+      if (onRefresh) await onRefresh();
     } catch (err) {
-      alert("Failed to update tenant quotas: " + err.message);
+      setSaveError(err.message || 'Gagal memperbarui kuota tenant');
     } finally {
       setIsSaving(false);
     }
@@ -39,201 +51,224 @@ export default function TenantManagement({ tenants, onRefresh }) {
 
   return (
     <div>
-      <div style={{ marginBottom: '26px' }}>
-        <h1 style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-main)' }}>Tenant & Resource Quotas</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: '4px' }}>
-          Kelola batasan resource multi-tenant, kuota vCPU, RAM, Storage, dan batas maksimal VM.
-        </p>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Tenant &amp; Kuota Resource</h1>
+          <p className="page-subtitle">
+            Kelola batasan resource multi-tenant meliputi kuota vCPU, RAM, storage, dan jumlah maksimal VM.
+          </p>
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: '24px' }}>
-        {tenants.map((tenant) => {
-          const cpuPct = Math.round((tenant.used_cpu / tenant.max_cpu) * 100);
-          const ramPct = Math.round((tenant.used_ram_gb / tenant.max_ram_gb) * 100);
-          const storagePct = Math.round((tenant.used_storage_gb / tenant.max_storage_gb) * 100);
-          const vmsPct = Math.round((tenant.used_vms / tenant.max_vms) * 100);
+      {tenants.length === 0 ? (
+        <div className="glass-panel empty-state">
+          <h2 style={{ fontSize: '1.02rem', fontWeight: 600, color: 'var(--text-main)' }}>
+            Belum ada tenant terdaftar
+          </h2>
+          <p style={{ color: 'var(--text-dim)', fontSize: '0.84rem', maxWidth: '440px' }}>
+            Data organisasi dan kuota alokasi resource akan ditampilkan di sini setelah tenant dibuat.
+          </p>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          {tenants.map((tenant) => {
+            const cpuPct = tenant.max_cpu > 0 ? Math.round(((tenant.used_cpu || 0) / tenant.max_cpu) * 100) : 0;
+            const ramPct = tenant.max_ram_gb > 0 ? Math.round(((tenant.used_ram_gb || 0) / tenant.max_ram_gb) * 100) : 0;
+            const storagePct = tenant.max_storage_gb > 0 ? Math.round(((tenant.used_storage_gb || 0) / tenant.max_storage_gb) * 100) : 0;
+            const vmsPct = tenant.max_vms > 0 ? Math.round(((tenant.used_vms || 0) / tenant.max_vms) * 100) : 0;
 
-          return (
-            <div key={tenant.id} className="glass-panel" style={{ padding: '24px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                  <div style={{ 
-                    width: '44px', 
-                    height: '44px', 
-                    borderRadius: '6px', 
-                    background: 'var(--navy-light)', 
-                    color: '#1e3a8a', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center',
-                    border: '1px solid #bfdbfe'
-                  }}>
-                    <Building2 size={24} />
-                  </div>
-                  <div>
-                    <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>{tenant.name}</h2>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
-                      Identifier: <code style={{ color: 'var(--navy-primary)' }}>{tenant.slug}</code>, Status: <span style={{ color: '#166534', fontWeight: 600 }}>{tenant.status}</span>
-                    </div>
-                  </div>
-                </div>
+            const meters = [
+              {
+                label: 'Batas Virtual Machine',
+                value: `${tenant.used_vms || 0} / ${tenant.max_vms} VM (${vmsPct}%)`,
+                pct: vmsPct,
+                barColor: 'var(--navy-primary)',
+              },
+              {
+                label: 'Kuota vCPU',
+                value: `${tenant.used_cpu || 0} / ${tenant.max_cpu} vCPU (${cpuPct}%)`,
+                pct: cpuPct,
+                barColor: 'var(--navy-primary)',
+              },
+              {
+                label: 'Alokasi Memori RAM',
+                value: `${tenant.used_ram_gb || 0} / ${tenant.max_ram_gb} GB (${ramPct}%)`,
+                pct: ramPct,
+                barColor: 'var(--navy-primary)',
+              },
+              {
+                label: 'Batas Storage',
+                value: `${tenant.used_storage_gb || 0} / ${tenant.max_storage_gb} GB (${storagePct}%)`,
+                pct: storagePct,
+                barColor: 'var(--text-dim)',
+              },
+            ];
 
-                <button 
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => startEdit(tenant)}
-                  title="Adjust Quota Limits"
+            return (
+              <div key={tenant.id} className="glass-panel" style={{ padding: '20px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                    paddingBottom: '14px',
+                    borderBottom: '1px solid var(--border-subtle)',
+                  }}
                 >
-                  <Edit2 size={13} />
-                  <span>Adjust Quota</span>
-                </button>
-              </div>
-
-              <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '22px', lineHeight: 1.5 }}>
-                {tenant.description}
-              </p>
-
-              {/* Quota Progress Meters */}
-              <div style={{ 
-                display: 'flex', 
-                flexDirection: 'column', 
-                gap: '14px', 
-                background: '#f8fafc', 
-                padding: '18px', 
-                borderRadius: '6px', 
-                border: '1px solid var(--border-subtle)' 
-              }}>
-                {/* VM Count */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '5px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Batas Alokasi Virtual Machine</span>
-                    <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>{tenant.used_vms || 0} / {tenant.max_vms} VMs ({vmsPct}%)</span>
+                  <div>
+                    <h2 style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      {tenant.name}
+                    </h2>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '3px' }}>
+                      Kode: <code style={{ color: 'var(--navy-primary)', fontWeight: 600 }}>{tenant.slug}</code>, Status:{' '}
+                      <span style={{ color: 'var(--accent-emerald)', fontWeight: 600 }}>{tenant.status}</span>
+                    </div>
+                    {tenant.description && (
+                      <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '6px', lineHeight: 1.5 }}>
+                        {tenant.description}
+                      </p>
+                    )}
                   </div>
-                  <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.min(vmsPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
-                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => startEdit(tenant)}
+                  >
+                    Ubah Kuota
+                  </button>
                 </div>
 
-                {/* vCPU Cores */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '5px' }}>
-                    <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Cpu size={13} color="#0b3d91" aria-hidden="true" /> vCPU Compute Pool
-                    </span>
-                    <span style={{ color: '#0b3d91', fontWeight: 700 }}>{tenant.used_cpu || 0} / {tenant.max_cpu} vCPU ({cpuPct}%)</span>
-                  </div>
-                  <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.min(cpuPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
-                  </div>
-                </div>
-
-                {/* RAM (GB) */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '5px' }}>
-                    <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Database size={13} color="#0b3d91" aria-hidden="true" /> RAM Allocation
-                    </span>
-                    <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>{tenant.used_ram_gb || 0} / {tenant.max_ram_gb} GB ({ramPct}%)</span>
-                  </div>
-                  <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.min(ramPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
-                  </div>
-                </div>
-
-                {/* Storage (GB) */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '5px' }}>
-                    <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <HardDrive size={13} color="#4b5563" aria-hidden="true" /> Storage Pool Limit
-                    </span>
-                    <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>{tenant.used_storage_gb || 0} / {tenant.max_storage_gb} GB ({storagePct}%)</span>
-                  </div>
-                  <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.min(storagePct, 100)}%`, height: '100%', background: '#4b5563' }}></div>
-                  </div>
+                {/* Flat Quota Meters (No Nested Inner Box) */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+                    gap: '16px 24px',
+                    paddingTop: '16px',
+                  }}
+                >
+                  {meters.map((meter) => (
+                    <div key={meter.label}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '0.8rem', marginBottom: '6px' }}>
+                        <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>{meter.label}</span>
+                        <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>{meter.value}</span>
+                      </div>
+                      <div className="progress-track">
+                        <div
+                          className="progress-fill"
+                          style={{
+                            width: `${Math.min(meter.pct, 100)}%`,
+                            background: meter.pct > 85 ? 'var(--accent-rose)' : meter.barColor,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Edit Quota Dialog */}
       {editingTenant && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '490px' }}>
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-quota-title">
+          <div className="modal-content" style={{ maxWidth: '480px' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>Modify Tenant Quotas</h2>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                <h2 id="edit-quota-title" style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  Ubah Kuota Tenant
+                </h2>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '2px' }}>
                   {editingTenant.name}
                 </p>
               </div>
-              <button className="btn btn-secondary btn-sm" onClick={() => setEditingTenant(null)} style={{ padding: '6px' }}>
-                <X size={16} />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setEditingTenant(null)}
+                aria-label="Tutup dialog ubah kuota"
+                style={{ padding: '6px' }}
+              >
+                <X size={15} aria-hidden="true" />
               </button>
             </div>
 
             <form onSubmit={handleSaveQuota}>
               <div className="modal-body">
+                {saveError && (
+                  <div className="error-banner" role="alert" style={{ marginBottom: '14px' }}>
+                    {saveError}
+                  </div>
+                )}
+
                 <div className="form-group">
-                  <label className="form-label">Maximum vCPU Cores</label>
-                  <input 
-                    type="number" 
-                    className="form-input" 
-                    value={maxCPU} 
+                  <label htmlFor="quota-cpu" className="form-label">Maksimum vCPU (Core)</label>
+                  <input
+                    id="quota-cpu"
+                    type="number"
+                    className="form-input"
+                    value={maxCPU}
                     onChange={(e) => setMaxCPU(e.target.value)}
-                    min="1" 
+                    min="1"
                     max="1024"
-                    required 
+                    required
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Maximum RAM (GB)</label>
-                  <input 
-                    type="number" 
-                    className="form-input" 
-                    value={maxRAM} 
+                  <label htmlFor="quota-ram" className="form-label">Maksimum RAM (GB)</label>
+                  <input
+                    id="quota-ram"
+                    type="number"
+                    className="form-input"
+                    value={maxRAM}
                     onChange={(e) => setMaxRAM(e.target.value)}
-                    min="1" 
+                    min="1"
                     max="4096"
-                    required 
+                    required
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Maximum Storage (GB)</label>
-                  <input 
-                    type="number" 
-                    className="form-input" 
-                    value={maxStorage} 
+                  <label htmlFor="quota-storage" className="form-label">Maksimum Storage (GB)</label>
+                  <input
+                    id="quota-storage"
+                    type="number"
+                    className="form-input"
+                    value={maxStorage}
                     onChange={(e) => setMaxStorage(e.target.value)}
-                    min="10" 
+                    min="10"
                     max="20000"
-                    required 
+                    required
                   />
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">Maximum Virtual Machines</label>
-                  <input 
-                    type="number" 
-                    className="form-input" 
-                    value={maxVMs} 
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="quota-vms" className="form-label">Maksimum Virtual Machine</label>
+                  <input
+                    id="quota-vms"
+                    type="number"
+                    className="form-input"
+                    value={maxVMs}
                     onChange={(e) => setMaxVMs(e.target.value)}
-                    min="1" 
+                    min="1"
                     max="500"
-                    required 
+                    required
                   />
                 </div>
               </div>
 
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setEditingTenant(null)}>
-                  Cancel
+                  Batal
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={isSaving}>
-                  {isSaving ? 'Menyimpan...' : 'Simpan Kuota Resource'}
+                  {isSaving ? 'Menyimpan...' : 'Simpan Kuota'}
                 </button>
               </div>
             </form>

@@ -1,38 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  ArrowLeft, 
-  Server, 
-  Cpu, 
-  Database, 
-  HardDrive, 
-  Plus, 
-  RefreshCw, 
-  Trash2, 
-  ExternalLink, 
-  CheckCircle2, 
-  AlertCircle, 
-  Layers, 
-  ShieldCheck, 
-  Key, 
-  Wifi, 
-  Clock, 
-  X,
-  Play,
-  RotateCcw
-} from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import { api } from '../api/client';
 
-export default function ClusterDetail({ 
-  clusterId, 
-  user, 
-  onBack, 
-  onNavigateVM, 
-  onRefresh, 
-  showToast 
+export default function ClusterDetail({
+  clusterId,
+  user,
+  onBack,
+  onNavigateVM,
+  onRefresh,
+  showToast,
 }) {
   const [cluster, setCluster] = useState(null);
   const [vms, setVms] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [isSyncing, setIsSyncing] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
@@ -52,19 +33,29 @@ export default function ClusterDetail({
 
   const isAdmin = user?.role === 'ADMIN' || api.isAdmin();
 
+  useEffect(() => {
+    if (!isAddNodeOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setIsAddNodeOpen(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isAddNodeOpen]);
+
   const loadClusterData = async () => {
+    setLoadError('');
     try {
       const [clusterData, allVMs] = await Promise.all([
         api.getCluster(clusterId),
-        api.getVMs().catch(() => [])
+        api.getVMs().catch(() => []),
       ]);
 
       setCluster(clusterData);
-      // Filter VMs hosted on this cluster
       const clusterVMs = (allVMs || []).filter(v => v.cluster_id === clusterId);
       setVms(clusterVMs);
     } catch (err) {
       console.error('Failed to load cluster detail:', err);
+      setLoadError(err.message || 'Gagal memuat detail cluster');
       if (showToast) showToast('Gagal memuat detail cluster: ' + err.message, 'error');
     } finally {
       setLoading(false);
@@ -145,7 +136,7 @@ export default function ClusterDetail({
   };
 
   const handleDeleteNode = async (node) => {
-    if (!window.confirm(`Yakin ingin menghapus Host '${node.name}' (${node.ip_address}) dari cluster?`)) {
+    if (!window.confirm(`Yakin ingin menghapus host '${node.name}' (${node.ip_address}) dari cluster?`)) {
       return;
     }
 
@@ -161,26 +152,54 @@ export default function ClusterDetail({
 
   if (loading) {
     return (
-      <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-        <RefreshCw size={28} className="spin" style={{ margin: '0 auto 12px auto', color: 'var(--ocean-blue)' }} />
-        <div style={{ fontWeight: 600 }}>Memuat informasi detail Cluster & Host...</div>
+      <div className="glass-panel" style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+        <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>Memuat detail cluster dan host...</div>
+        <p style={{ fontSize: '0.82rem', color: 'var(--text-dim)', marginTop: '4px' }}>
+          Mengambil status hypervisor dan daftar virtual machine.
+        </p>
+      </div>
+    );
+  }
+
+  if (loadError && !cluster) {
+    return (
+      <div className="glass-panel empty-state" style={{ padding: '36px 24px' }}>
+        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)' }}>
+          Gagal Memuat Detail Cluster
+        </h2>
+        <p style={{ color: 'var(--accent-rose)', fontSize: '0.86rem', maxWidth: '460px' }}>
+          {loadError}
+        </p>
+        <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              setLoading(true);
+              loadClusterData();
+            }}
+          >
+            Coba Lagi
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>
+            Kembali ke Daftar Cluster
+          </button>
+        </div>
       </div>
     );
   }
 
   if (!cluster) {
     return (
-      <div className="glass-panel" style={{ padding: '36px', textAlign: 'center' }}>
-        <AlertCircle size={36} color="#dc2626" style={{ margin: '0 auto 12px auto' }} />
-        <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
+      <div className="glass-panel empty-state" style={{ padding: '36px 24px' }}>
+        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)' }}>
           Cluster Tidak Ditemukan
-        </h3>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '20px' }}>
+        </h2>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', maxWidth: '440px' }}>
           Cluster mungkin telah dihapus atau tidak dapat diakses.
         </p>
-        <button className="btn btn-secondary" onClick={onBack}>
-          <ArrowLeft size={16} />
-          <span>Kembali ke Daftar Cluster & Host</span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onBack} style={{ marginTop: '8px' }}>
+          Kembali ke Daftar Cluster
         </button>
       </div>
     );
@@ -205,34 +224,27 @@ export default function ClusterDetail({
   return (
     <div>
       {/* Top Breadcrumb & Action Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <button 
-            type="button" 
-            className="btn btn-secondary btn-sm" 
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
             onClick={onBack}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <ArrowLeft size={14} />
-            <span>Kembali ke Daftar Cluster</span>
+            Kembali ke Daftar Cluster
           </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.86rem', color: 'var(--text-muted)' }}>
-            <span>/</span>
-            <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>{cluster.name}</span>
-          </div>
+          <span style={{ fontSize: '0.84rem', color: 'var(--text-dim)' }}>/</span>
+          <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-main)' }}>{cluster.name}</span>
         </div>
 
-        {/* Action Buttons */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={handleTestConnection}
             disabled={isTesting}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <ShieldCheck size={14} />
-            <span>{isTesting ? 'Menguji Koneksi...' : 'Test Koneksi API'}</span>
+            {isTesting ? 'Menguji Koneksi...' : 'Uji Koneksi API'}
           </button>
 
           <button
@@ -241,19 +253,19 @@ export default function ClusterDetail({
             onClick={handleSync}
             disabled={isSyncing}
           >
-            <RefreshCw size={13} className={isSyncing ? 'spin' : ''} aria-hidden="true" />
-            <span>{isSyncing ? 'Menyinkronkan...' : 'Sync Cluster'}</span>
+            {isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Cluster'}
           </button>
 
           {isAdmin && (
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={() => setIsAddNodeOpen(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+              onClick={() => {
+                setNodeError('');
+                setIsAddNodeOpen(true);
+              }}
             >
-              <Plus size={14} />
-              <span>Tambah Host Fisik</span>
+              Tambah Host Fisik
             </button>
           )}
         </div>
@@ -276,226 +288,225 @@ export default function ClusterDetail({
               </span>
             </div>
             <p style={{ color: 'var(--text-dim)', fontSize: '0.84rem', marginTop: '6px', marginBottom: 0 }}>
-              Datacenter: <strong style={{ color: 'var(--text-main)' }}>{cluster.datacenter || 'DC-MAIN'}</strong>, Endpoint: <code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', color: 'var(--text-main)' }}>{cluster.endpoint}</code>
+              Datacenter: <strong style={{ color: 'var(--text-main)' }}>{cluster.datacenter || 'DC-MAIN'}</strong>, Endpoint:{' '}
+              <code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', color: 'var(--text-main)' }}>{cluster.endpoint}</code>
             </p>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
             <div>
               <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500 }}>Host Fisik</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>{nodes.length} Node</div>
+              <div style={{ fontSize: '1.12rem', fontWeight: 700, color: 'var(--text-main)' }}>{nodes.length} Host</div>
             </div>
             <div style={{ borderLeft: '1px solid var(--border-subtle)', paddingLeft: '20px' }}>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500 }}>Virtual Machines</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>{vms.length} VM</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500 }}>Virtual Machine</div>
+              <div style={{ fontSize: '1.12rem', fontWeight: 700, color: 'var(--text-main)' }}>{vms.length} VM</div>
             </div>
             <div style={{ borderLeft: '1px solid var(--border-subtle)', paddingLeft: '20px' }}>
               <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500 }}>Total Storage</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>{(totalStorageGB / 1024).toFixed(1)} TB</div>
+              <div style={{ fontSize: '1.12rem', fontWeight: 700, color: 'var(--text-main)' }}>{(totalStorageGB / 1024).toFixed(1)} TB</div>
             </div>
           </div>
         </div>
 
         {/* Test Connection Alert Result */}
         {testResult && (
-          <div style={{ 
-            marginTop: '16px', 
-            padding: '12px 16px', 
-            borderRadius: '6px', 
-            background: testResult.success ? '#ecfdf5' : '#fef2f2',
-            border: `1px solid ${testResult.success ? '#a7f3d0' : '#fecaca'}`,
-            color: testResult.success ? '#065f46' : '#dc2626',
-            fontSize: '0.85rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px'
-          }}>
-            {testResult.success ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
-            <span>{testResult.message}</span>
+          <div
+            role="status"
+            style={{
+              marginTop: '14px',
+              padding: '10px 14px',
+              borderRadius: 'var(--radius-sm)',
+              background: testResult.success ? '#ecfdf5' : '#fef2f2',
+              border: `1px solid ${testResult.success ? '#bbf7d0' : '#fecaca'}`,
+              color: testResult.success ? 'var(--accent-emerald)' : 'var(--accent-rose)',
+              fontSize: '0.84rem',
+              fontWeight: 500,
+            }}
+          >
+            {testResult.message}
           </div>
         )}
       </div>
 
       {/* Detail Navigation Tabs */}
-      <div style={{ 
-        display: 'flex', 
-        gap: '4px', 
-        borderBottom: '1px solid var(--border-subtle)', 
-        marginBottom: '20px',
-        overflowX: 'auto',
-        paddingBottom: '2px'
-      }}>
+      <div
+        role="tablist"
+        aria-label="Bagian detail cluster"
+        style={{
+          display: 'flex',
+          gap: '4px',
+          borderBottom: '1px solid var(--border-subtle)',
+          marginBottom: '20px',
+          overflowX: 'auto',
+        }}
+      >
         {[
-          { id: 'nodes', label: `Daftar Host Fisik (${nodes.length})`, icon: Server },
-          { id: 'vms', label: `Virtual Machines (${vms.length})`, icon: Layers },
-          { id: 'capacity', label: 'Alokasi & Kapasitas Resource', icon: Cpu },
-          { id: 'settings', label: 'Konfigurasi Endpoint Hypervisor', icon: Key },
-        ].map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setActiveTab(id)}
-            style={{
-              padding: '10px 18px',
-              border: 'none',
-              background: 'transparent',
-              fontSize: '0.86rem',
-              fontWeight: activeTab === id ? 800 : 600,
-              color: activeTab === id ? 'var(--ocean-blue)' : 'var(--text-muted)',
-              borderBottom: activeTab === id ? '2px solid var(--ocean-blue)' : '2px solid transparent',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              whiteSpace: 'nowrap',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <Icon size={16} />
-            <span>{label}</span>
-          </button>
-        ))}
+          { id: 'nodes', label: `Host Fisik (${nodes.length})` },
+          { id: 'vms', label: `Virtual Machine (${vms.length})` },
+          { id: 'capacity', label: 'Kapasitas Resource' },
+          { id: 'settings', label: 'Konfigurasi Endpoint' },
+        ].map(({ id, label }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(id)}
+              style={{
+                padding: '10px 16px',
+                minHeight: '44px',
+                border: 'none',
+                background: 'transparent',
+                fontSize: '0.84rem',
+                fontWeight: active ? 600 : 500,
+                color: active ? 'var(--navy-primary)' : 'var(--text-dim)',
+                borderBottom: active ? '2px solid var(--navy-primary)' : '2px solid transparent',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Tab 1: Member Hosts / Nodes Fisik */}
+      {/* Tab 1: Host Fisik */}
       {activeTab === 'nodes' && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+        <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="section-header-bar">
             <div>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                Server Fisik (Host / Bare-Metal Nodes)
-              </h2>
-              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '2px', margin: 0 }}>
-                Daftar server fisik yang tergabung dalam cluster ini untuk menjalankan beban kerja VM.
-              </p>
+              <span>Server Fisik (Host / Bare-Metal)</span>
+              <span style={{ fontSize: '0.76rem', fontWeight: 500, color: 'var(--text-dim)', marginLeft: '10px' }}>
+                {nodes.length} host terdaftar
+              </span>
             </div>
             {isAdmin && (
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
-                onClick={() => setIsAddNodeOpen(true)}
+                onClick={() => {
+                  setNodeError('');
+                  setIsAddNodeOpen(true);
+                }}
               >
-                <Plus size={14} />
-                <span>+ Daftarkan Host Baru</span>
+                Daftarkan Host Baru
               </button>
             )}
           </div>
 
           {nodes.length === 0 ? (
-            <div className="glass-panel" style={{ padding: '40px', textAlign: 'center' }}>
-              <Server size={40} style={{ color: 'var(--text-dim)', margin: '0 auto 12px auto' }} />
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>
-                Belum Ada Host Fisik Terdaftar
+            <div className="empty-state" style={{ padding: '36px 24px' }}>
+              <h3 style={{ fontSize: '1.02rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                Belum ada host fisik terdaftar
               </h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', maxWidth: '440px', margin: '0 auto 18px auto' }}>
-                Cluster ini belum memiliki node compute aktif. Klik tombol <strong>Sync Cluster</strong> di atas untuk memindai otomatis dari hypervisor, atau daftarkan node secara manual.
+              <p style={{ color: 'var(--text-dim)', fontSize: '0.84rem', maxWidth: '440px' }}>
+                Klik <strong>Sinkronkan Cluster</strong> di atas untuk memindai otomatis dari hypervisor, atau daftarkan host secara manual.
               </p>
               {isAdmin && (
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   onClick={() => setIsAddNodeOpen(true)}
+                  style={{ marginTop: '6px' }}
                 >
-                  <Plus size={14} />
-                  <span>Tambah Host Manual</span>
+                  Tambah Host Manual
                 </button>
               )}
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '20px' }}>
-              {nodes.map((node) => {
-                const nodeRamPct = node.ram_total_gb > 0 ? Math.round((node.ram_usage_gb / node.ram_total_gb) * 100) : 0;
-                const nodeStoragePct = node.storage_total_gb > 0 ? Math.round((node.storage_usage_gb / node.storage_total_gb) * 100) : 0;
-                const nodeVMCount = vms.filter(v => v.node_id === node.id || v.node_name === node.name).length;
+            <div style={{ overflowX: 'auto' }}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Host Fisik &amp; IP</th>
+                    <th>Prosesor &amp; Beban VM</th>
+                    <th style={{ minWidth: '180px' }}>Memori RAM</th>
+                    <th style={{ minWidth: '180px' }}>Penyimpanan Lokal / Pool</th>
+                    <th>Status</th>
+                    {isAdmin && <th style={{ textAlign: 'right' }}>Aksi</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {nodes.map((node) => {
+                    const nodeRamPct = node.ram_total_gb > 0 ? Math.round(((node.ram_usage_gb || 0) / node.ram_total_gb) * 100) : 0;
+                    const nodeStoragePct = node.storage_total_gb > 0 ? Math.round(((node.storage_usage_gb || 0) / node.storage_total_gb) * 100) : 0;
+                    const nodeVMCount = vms.filter(v => v.node_id === node.id || v.node_name === node.name).length;
+                    const isOnline = !node.status || node.status === 'READY' || node.status === 'ONLINE';
 
-                return (
-                  <div key={node.id} className="glass-panel" style={{ padding: '22px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div style={{ 
-                          width: '38px', 
-                          height: '38px', 
-                          borderRadius: '6px', 
-                          background: '#eff6ff', 
-                          color: '#1e3a8a', 
-                          border: '1px solid #bfdbfe',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}>
-                          <Server size={20} />
-                        </div>
-                        <div>
-                          <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '1rem' }}>{node.name}</div>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
-                            IP: {node.ip_address}
+                    return (
+                      <tr key={node.id}>
+                        <td>
+                          <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.88rem' }}>{node.name}</div>
+                          <div style={{ fontSize: '0.76rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', marginTop: '1px' }}>
+                            {node.ip_address}
                           </div>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ 
-                          fontSize: '0.72rem', 
-                          fontWeight: 700, 
-                          background: '#ecfdf5', 
-                          color: '#166534', 
-                          border: '1px solid #a7f3d0', 
-                          padding: '2px 8px', 
-                          borderRadius: '6px' 
-                        }}>
-                          {node.status || 'ONLINE'}
-                        </span>
-
+                        </td>
+                        <td>
+                          <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                            {node.cpu_model || 'Intel Xeon / AMD EPYC'}
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '1px' }}>
+                            {node.cpu_cores} Core fisik, menjalankan {nodeVMCount} VM
+                          </div>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
+                            <span style={{ color: 'var(--text-dim)' }}>{node.ram_usage_gb || 0} / {node.ram_total_gb} GB</span>
+                            <strong style={{ color: 'var(--text-main)' }}>{nodeRamPct}%</strong>
+                          </div>
+                          <div className="progress-track">
+                            <div
+                              className="progress-fill"
+                              style={{
+                                width: `${Math.min(nodeRamPct, 100)}%`,
+                                background: nodeRamPct > 85 ? 'var(--accent-rose)' : 'var(--navy-primary)',
+                              }}
+                            />
+                          </div>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
+                            <span style={{ color: 'var(--text-dim)' }}>{node.storage_usage_gb || 0} / {node.storage_total_gb} GB</span>
+                            <strong style={{ color: 'var(--text-main)' }}>{nodeStoragePct}%</strong>
+                          </div>
+                          <div className="progress-track">
+                            <div
+                              className="progress-fill"
+                              style={{
+                                width: `${Math.min(nodeStoragePct, 100)}%`,
+                                background: nodeStoragePct > 85 ? 'var(--accent-rose)' : 'var(--text-dim)',
+                              }}
+                            />
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`status-pill ${isOnline ? 'online' : 'error'}`}>
+                            <span className={`status-dot ${isOnline ? 'online' : 'error'}`} aria-hidden="true" />
+                            {node.status || 'ONLINE'}
+                          </span>
+                        </td>
                         {isAdmin && (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => handleDeleteNode(node)}
-                            title="Hapus Host dari Cluster"
-                            style={{ padding: '4px 6px', color: '#dc2626' }}
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                          <td style={{ textAlign: 'right' }}>
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={() => handleDeleteNode(node)}
+                              title="Hapus host dari cluster"
+                              aria-label={`Hapus host ${node.name}`}
+                              style={{ padding: '5px 8px' }}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                            </button>
+                          </td>
                         )}
-                      </div>
-                    </div>
-
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '14px', background: '#f8fafc', padding: '8px 12px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
-                      <div>CPU Model: <strong>{node.cpu_model || 'Intel Xeon / AMD EPYC'}</strong></div>
-                      <div style={{ marginTop: '2px' }}>Kapasitas Fisik: <strong>{node.cpu_cores} Cores</strong> • Menjalankan <strong>{nodeVMCount} VM</strong></div>
-                    </div>
-
-                    {/* Progress Bars */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                      {/* RAM */}
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
-                          <span style={{ color: 'var(--text-muted)' }}>Memori RAM:</span>
-                          <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>
-                            {node.ram_usage_gb || 0} / {node.ram_total_gb} GB ({nodeRamPct}%)
-                          </span>
-                        </div>
-                        <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
-                          <div style={{ width: `${Math.min(nodeRamPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
-                        </div>
-                      </div>
-
-                      {/* Storage */}
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
-                          <span style={{ color: 'var(--text-muted)' }}>Penyimpanan Lokal/Pool:</span>
-                          <span style={{ fontWeight: 700, color: '#92400e' }}>
-                            {node.storage_usage_gb || 0} / {node.storage_total_gb} GB ({nodeStoragePct}%)
-                          </span>
-                        </div>
-                        <div style={{ width: '100%', height: '5px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
-                          <div style={{ width: `${Math.min(nodeStoragePct, 100)}%`, height: '100%', background: '#4b5563' }}></div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
@@ -503,26 +514,22 @@ export default function ClusterDetail({
 
       {/* Tab 2: Virtual Machines di Cluster ini */}
       {activeTab === 'vms' && (
-        <div className="glass-panel" style={{ padding: '24px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-            <div>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                Virtual Machines yang Berjalan di Cluster Ini
-              </h2>
-              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '2px', margin: 0 }}>
-                Total {vms.length} instance virtual machine dialokasikan pada host-host di cluster {cluster.name}.
-              </p>
-            </div>
+        <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="section-header-bar">
+            <span>Virtual Machine di Cluster {cluster.name}</span>
+            <span style={{ fontSize: '0.76rem', fontWeight: 500, color: 'var(--text-dim)' }}>
+              Total {vms.length} instance
+            </span>
           </div>
 
-          <div className="table-container">
+          <div style={{ overflowX: 'auto' }}>
             <table>
               <thead>
                 <tr>
                   <th>Virtual Machine</th>
-                  <th>Host / Node Fisik</th>
-                  <th>IP Address</th>
-                  <th>Resource (vCPU / RAM / Disk)</th>
+                  <th>Host Fisik</th>
+                  <th>Alamat IP</th>
+                  <th>Alokasi Resource</th>
                   <th>Status</th>
                   <th style={{ textAlign: 'right' }}>Aksi</th>
                 </tr>
@@ -541,33 +548,26 @@ export default function ClusterDetail({
                       <tr key={vm.id}>
                         <td>
                           <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{vm.name}</div>
-                          <div style={{ fontSize: '0.74rem', color: '#1e3a8a' }}>{vm.os_type}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>{vm.os_type}</div>
+                        </td>
+                        <td style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                          {vm.node_name || vm.node_id}
                         </td>
                         <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                            <Server size={14} color="#1e3a8a" />
-                            <span>{vm.node_name || vm.node_id}</span>
-                          </div>
-                        </td>
-                        <td>
-                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', fontWeight: 600 }}>
-                            {vm.ip_address || 'Unassigned'}
+                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.84rem', fontWeight: 500 }}>
+                            {vm.ip_address || 'Belum ditetapkan'}
                           </span>
                         </td>
-                        <td>
-                          <div style={{ fontSize: '0.82rem' }}>
-                            <span style={{ fontWeight: 700, color: '#1e3a8a' }}>{vm.cpu_cores} vCPU</span> • 
-                            <span style={{ fontWeight: 700, color: 'var(--text-main)', margin: '0 4px' }}>{Math.round(vm.ram_mb / 1024)}GB RAM</span> • 
-                            <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{vm.disk_gb} GB</span>
-                          </div>
+                        <td style={{ fontSize: '0.82rem' }}>
+                          <span style={{ fontWeight: 600, color: 'var(--navy-primary)' }}>{vm.cpu_cores} vCPU</span>,{' '}
+                          <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{Math.round(vm.ram_mb / 1024)} GB RAM</span>,{' '}
+                          <span style={{ color: 'var(--text-muted)' }}>{vm.disk_gb} GB Disk</span>
                         </td>
                         <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`}></span>
-                            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: isRunning ? '#059669' : 'var(--text-dim)' }}>
-                              {vm.status}
-                            </span>
-                          </div>
+                          <span className={`status-pill ${isRunning ? 'running' : 'stopped'}`}>
+                            <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} aria-hidden="true" />
+                            {vm.status}
+                          </span>
                         </td>
                         <td style={{ textAlign: 'right' }}>
                           <button
@@ -588,154 +588,199 @@ export default function ClusterDetail({
         </div>
       )}
 
-      {/* Tab 3: Alokasi & Kapasitas Resource */}
+      {/* Tab 3: Alokasi & Kapasitas Resource (Flat Hairline Rows, Zero Nested Boxes) */}
       {activeTab === 'capacity' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-          <div className="glass-panel" style={{ padding: '24px' }}>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px' }}>
-              Kapasitas Agregat Seluruh Host Fisik
-            </h2>
+        <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="section-header-bar">
+            <span>Kapasitas Agregat Seluruh Host Fisik</span>
+            <span style={{ fontSize: '0.76rem', fontWeight: 500, color: 'var(--text-dim)' }}>
+              {nodes.length} host, {vms.length} VM
+            </span>
+          </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
-              {/* CPU Cores */}
-              <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-muted)' }}>Alokasi vCPU Cores</span>
-                  <span style={{ fontSize: '1.1rem', fontWeight: 700, color: '#1e3a8a' }}>
-                    {usedCores} / {totalCores} Cores ({cpuPct}%)
+          <div>
+            {[
+              {
+                label: 'Alokasi vCPU',
+                ratio: `${usedCores} / ${totalCores} Core (${cpuPct}%)`,
+                pct: cpuPct,
+                note: `Tersedia ${Math.max(totalCores - usedCores, 0)} Core fisik untuk alokasi baru.`,
+                barColor: 'var(--navy-primary)',
+                valueColor: 'var(--navy-primary)',
+              },
+              {
+                label: 'Alokasi Memori RAM',
+                ratio: `${usedRAMGB} / ${totalRAM} GB (${ramPct}%)`,
+                pct: ramPct,
+                note: `Tersedia ${Math.max(totalRAM - usedRAMGB, 0)} GB RAM untuk alokasi baru.`,
+                barColor: 'var(--navy-primary)',
+                valueColor: 'var(--text-main)',
+              },
+              {
+                label: 'Alokasi Storage Disk',
+                ratio: `${usedStorageGB} / ${totalStorageGB} GB (${storagePct}%)`,
+                pct: storagePct,
+                note: `Tersedia sekitar ${Math.max(Math.round((totalStorageGB - usedStorageGB) / 1024), 0)} TB untuk virtual disk.`,
+                barColor: 'var(--text-dim)',
+                valueColor: 'var(--text-main)',
+              },
+            ].map((item, idx, arr) => (
+              <div
+                key={item.label}
+                style={{
+                  padding: '16px 20px',
+                  borderBottom: idx === arr.length - 1 ? 'none' : '1px solid var(--border-subtle)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-main)' }}>{item.label}</span>
+                  <span style={{ fontSize: '0.94rem', fontWeight: 700, color: item.pct > 85 ? 'var(--accent-rose)' : item.valueColor }}>
+                    {item.ratio}
                   </span>
                 </div>
-                <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.min(cpuPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
+                <div className="progress-track" style={{ height: '6px' }}>
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${Math.min(item.pct, 100)}%`,
+                      background: item.pct > 85 ? 'var(--accent-rose)' : item.barColor,
+                    }}
+                  />
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '8px' }}>
-                  Tersedia: {Math.max(totalCores - usedCores, 0)} Cores fisik untuk alokasi baru
-                </div>
-              </div>
-
-              {/* Memory RAM */}
-              <div style={{ background: '#f7f8fa', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-muted)' }}>Alokasi Memori RAM</span>
-                  <span style={{ fontSize: '1.05rem', fontWeight: 700, color: '#166534' }}>
-                    {usedRAMGB} / {totalRAM} GB ({ramPct}%)
-                  </span>
-                </div>
-                <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.min(ramPct, 100)}%`, height: '100%', background: '#0b3d91' }}></div>
-                </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '8px' }}>
-                  Tersedia: {Math.max(totalRAM - usedRAMGB, 0)} GB RAM untuk alokasi baru
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginTop: '6px' }}>
+                  {item.note}
                 </div>
               </div>
-
-              {/* Storage Pool */}
-              <div style={{ background: '#f7f8fa', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-muted)' }}>Alokasi Storage Disk</span>
-                  <span style={{ fontSize: '1.05rem', fontWeight: 700, color: '#4b5563' }}>
-                    {usedStorageGB} / {totalStorageGB} GB ({storagePct}%)
-                  </span>
-                </div>
-                <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.min(storagePct, 100)}%`, height: '100%', background: '#4b5563' }}></div>
-                </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '8px' }}>
-                  Tersedia: {Math.max(Math.round((totalStorageGB - usedStorageGB) / 1024), 0)} TB untuk alokasi virtual disk
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Tab 4: Konfigurasi Endpoint Hypervisor */}
+      {/* Tab 4: Konfigurasi Endpoint Hypervisor (Flat Key-Value List, Zero Nested Boxes) */}
       {activeTab === 'settings' && (
-        <div className="glass-panel" style={{ padding: '24px' }}>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Key size={20} style={{ color: 'var(--ocean-blue)' }} />
-            <span>Kredensial & Pengaturan API Hypervisor</span>
-          </h2>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
-            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'none' }}>API Endpoint URL</div>
-              <div style={{ fontSize: '1rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
-                {cluster.endpoint}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                Port {isVMware ? '443 (HTTPS REST)' : '8006 (Proxmox PVE API)'}
-              </div>
-            </div>
-
-            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'none' }}>Username / Token ID</div>
-              <div style={{ fontSize: '1rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#1e3a8a', marginTop: '4px' }}>
-                {cluster.auth_user || 'root@pam!iaas-token'}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                Hak Akses: PVEAuditor / SysAdmin
-              </div>
-            </div>
-
-            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'none' }}>Verifikasi SSL Certificate</div>
-              <div style={{ fontSize: '1rem', fontWeight: 700, color: cluster.insecure_ssl ? '#b45309' : '#059669', marginTop: '4px' }}>
-                {cluster.insecure_ssl ? 'Insecure (Self-Signed Allowed)' : 'Strict TLS Verified'}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                Aman untuk lingkungan datacenter lokal / intranet
-              </div>
-            </div>
+        <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="section-header-bar">
+            <span>Kredensial &amp; Pengaturan API Hypervisor</span>
+            <span style={{ fontSize: '0.76rem', fontWeight: 500, color: 'var(--text-dim)' }}>
+              {isVMware ? 'VMware vSphere REST' : 'Proxmox VE API'}
+            </span>
           </div>
+
+          <dl style={{ margin: 0 }}>
+            {[
+              {
+                term: 'URL Endpoint API',
+                value: cluster.endpoint,
+                mono: true,
+                note: `Port ${isVMware ? '443 (HTTPS REST)' : '8006 (Proxmox PVE API)'}`,
+                color: 'var(--text-main)',
+              },
+              {
+                term: 'Username / Token ID',
+                value: cluster.auth_user || 'root@pam!iaas-token',
+                mono: true,
+                note: 'Hak akses API hypervisor terdaftar',
+                color: 'var(--navy-primary)',
+              },
+              {
+                term: 'Verifikasi Sertifikat SSL',
+                value: cluster.insecure_ssl ? 'Self-Signed Diizinkan (Intranet)' : 'TLS Ketat Terverifikasi',
+                mono: false,
+                note: 'Pengaturan validasi sertifikat saat komunikasi API',
+                color: cluster.insecure_ssl ? 'var(--accent-gold)' : 'var(--accent-emerald)',
+              },
+            ].map((row, idx, arr) => (
+              <div
+                key={row.term}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  gap: '16px',
+                  flexWrap: 'wrap',
+                  padding: '15px 20px',
+                  borderBottom: idx === arr.length - 1 ? 'none' : '1px solid var(--border-subtle)',
+                }}
+              >
+                <dt style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-muted)', minWidth: '180px' }}>
+                  {row.term}
+                </dt>
+                <dd style={{ margin: 0, flex: '1 1 260px', textAlign: 'right' }}>
+                  <div
+                    style={{
+                      fontSize: '0.9rem',
+                      fontWeight: 600,
+                      color: row.color,
+                      fontFamily: row.mono ? 'var(--font-mono)' : 'var(--font-sans)',
+                      wordBreak: 'break-all',
+                    }}
+                  >
+                    {row.value}
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-dim)', marginTop: '2px' }}>
+                    {row.note}
+                  </div>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       )}
 
       {/* Modal: Tambah Host Fisik Baru */}
       {isAddNodeOpen && (
-        <div className="modal-overlay">
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cluster-add-node-title">
           <div className="modal-content" style={{ maxWidth: '580px' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>Daftarkan Host Fisik Baru</h2>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                <h2 id="cluster-add-node-title" style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  Daftarkan Host Fisik Baru
+                </h2>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '2px' }}>
                   Tambahkan server fisik ke dalam cluster {cluster.name}
                 </p>
               </div>
-              <button className="btn btn-secondary btn-sm" onClick={() => setIsAddNodeOpen(false)} style={{ padding: '6px' }}>
-                <X size={16} />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setIsAddNodeOpen(false)}
+                aria-label="Tutup dialog tambah host fisik"
+                style={{ padding: '6px' }}
+              >
+                <X size={15} aria-hidden="true" />
               </button>
             </div>
 
             <form onSubmit={handleCreateNode}>
               <div className="modal-body">
                 {nodeError && (
-                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: '4px', color: '#dc2626', fontSize: '0.85rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <AlertCircle size={16} />
-                    <span>{nodeError}</span>
+                  <div className="error-banner" role="alert" style={{ marginBottom: '14px' }}>
+                    {nodeError}
                   </div>
                 )}
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
                   <div className="form-group">
-                    <label className="form-label">Hostname / FQDN Host</label>
-                    <input 
-                      type="text" 
-                      className="form-input" 
-                      placeholder="e.g. pve-srv-02.pal.local" 
-                      value={nodeName} 
+                    <label htmlFor="detail-node-name" className="form-label">Hostname / FQDN</label>
+                    <input
+                      id="detail-node-name"
+                      type="text"
+                      className="form-input"
+                      placeholder="mis. pve-srv-02.pal.local"
+                      value={nodeName}
                       onChange={(e) => setNodeName(e.target.value)}
                       required
                     />
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Node ID (e.g. nodename)</label>
-                    <input 
-                      type="text" 
-                      className="form-input" 
-                      placeholder="e.g. pve-srv-02" 
-                      value={nodeId} 
+                    <label htmlFor="detail-node-id" className="form-label">Node ID (Opsional)</label>
+                    <input
+                      id="detail-node-id"
+                      type="text"
+                      className="form-input"
+                      placeholder="mis. pve-srv-02"
+                      value={nodeId}
                       onChange={(e) => setNodeId(e.target.value)}
                     />
                   </div>
@@ -743,61 +788,66 @@ export default function ClusterDetail({
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
                   <div className="form-group">
-                    <label className="form-label">Alamat IP Management</label>
-                    <input 
-                      type="text" 
-                      className="form-input" 
-                      placeholder="e.g. 192.168.1.102" 
-                      value={nodeIP} 
+                    <label htmlFor="detail-node-ip" className="form-label">Alamat IP Management</label>
+                    <input
+                      id="detail-node-ip"
+                      type="text"
+                      className="form-input"
+                      placeholder="mis. 192.168.1.102"
+                      value={nodeIP}
                       onChange={(e) => setNodeIP(e.target.value)}
                       required
                     />
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Model Processor (CPU)</label>
-                    <input 
-                      type="text" 
-                      className="form-input" 
-                      placeholder="e.g. Intel Xeon Gold 6248R" 
-                      value={cpuModel} 
+                    <label htmlFor="detail-node-cpu" className="form-label">Model Prosesor (CPU)</label>
+                    <input
+                      id="detail-node-cpu"
+                      type="text"
+                      className="form-input"
+                      placeholder="mis. Intel Xeon Gold 6248R"
+                      value={cpuModel}
                       onChange={(e) => setCpuModel(e.target.value)}
                     />
                   </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: '12px' }}>
-                  <div className="form-group">
-                    <label className="form-label">Cores CPU</label>
-                    <input 
-                      type="number" 
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label htmlFor="detail-node-cores" className="form-label">Core CPU</label>
+                    <input
+                      id="detail-node-cores"
+                      type="number"
                       min="1"
-                      className="form-input" 
-                      value={cpuCores} 
+                      className="form-input"
+                      value={cpuCores}
                       onChange={(e) => setCpuCores(e.target.value)}
                       required
                     />
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label">RAM (GB)</label>
-                    <input 
-                      type="number" 
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label htmlFor="detail-node-ram" className="form-label">RAM (GB)</label>
+                    <input
+                      id="detail-node-ram"
+                      type="number"
                       min="1"
-                      className="form-input" 
-                      value={ramGB} 
+                      className="form-input"
+                      value={ramGB}
                       onChange={(e) => setRamGB(e.target.value)}
                       required
                     />
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label">Storage (GB)</label>
-                    <input 
-                      type="number" 
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label htmlFor="detail-node-storage" className="form-label">Storage (GB)</label>
+                    <input
+                      id="detail-node-storage"
+                      type="number"
                       min="10"
-                      className="form-input" 
-                      value={storageGB} 
+                      className="form-input"
+                      value={storageGB}
                       onChange={(e) => setStorageGB(e.target.value)}
                       required
                     />

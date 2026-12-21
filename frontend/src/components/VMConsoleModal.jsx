@@ -1,18 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Terminal,
-  Maximize2,
-  Minimize2,
-  X,
-  RefreshCw,
-  Copy,
-  Check,
-  ExternalLink,
-  Monitor,
-  ShieldCheck,
-  Keyboard,
-  AlertCircle,
-} from 'lucide-react';
 import RFB from '@novnc/novnc/lib/rfb.js';
 import { api } from '../api/client';
 
@@ -68,6 +54,22 @@ const processTerminalStream = (prev, data) => {
   return current;
 };
 
+const TOOLBAR_BTN_STYLE = {
+  fontSize: '0.75rem',
+  padding: '5px 10px',
+  background: '#1e293b',
+  border: '1px solid #334155',
+  color: '#f1f5f9',
+};
+
+const TOOLBAR_BTN_ACTIVE_STYLE = {
+  fontSize: '0.75rem',
+  padding: '5px 10px',
+  background: '#0b3d91',
+  border: '1px solid #3b82f6',
+  color: '#ffffff',
+};
+
 function VMConsoleModal({ vm, onClose }) {
   const isProxmox = vm?.hypervisor_type === 'PROXMOX';
 
@@ -82,6 +84,7 @@ function VMConsoleModal({ vm, onClose }) {
   const [terminalOutput, setTerminalOutput] = useState('');
   const [connectionStatus, setConnectionStatus] = useState('IDLE'); // 'IDLE' | 'CONNECTING' | 'CONNECTED' | 'DISCONNECTED' | 'ERROR'
   const [connectionStep, setConnectionStep] = useState('Meminta tiket akses konsol...');
+  const [terminalReconnectKey, setTerminalReconnectKey] = useState(0);
   const wsRef = useRef(null);
   const terminalRef = useRef(null);
 
@@ -92,6 +95,21 @@ function VMConsoleModal({ vm, onClose }) {
   const [vncReconnectKey, setVncReconnectKey] = useState(0);
   const vncContainerRef = useRef(null);
   const rfbRef = useRef(null);
+
+  // Allow Escape to close when focus is on toolbar/dialog chrome (without intercepting Escape inside active terminal/VNC)
+  useEffect(() => {
+    const onGlobalKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      const activeEl = document.activeElement;
+      const inTerminal = terminalRef.current && terminalRef.current.contains(activeEl);
+      const inVnc = vncContainerRef.current && vncContainerRef.current.contains(activeEl);
+      if (!inTerminal && !inVnc) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, [onClose]);
 
   // 1. Embedded NoVNC lifecycle (Active whenever Proxmox VM is on 'novnc' tab)
   useEffect(() => {
@@ -124,8 +142,7 @@ function VMConsoleModal({ vm, onClose }) {
         rfb.resizeSession = false;
         rfb.clipViewport = false;
         rfb.showDotCursor = false;
-        rfb.background = '#020617';
-        // Match Proxmox native Tight+JPEG balance by default (Q6/C2), or Ultra Cepat (Q3/C6) for heavy desktop animation
+        rfb.background = '#0b1120';
         rfb.qualityLevel = fastMode ? 3 : 6;
         rfb.compressionLevel = fastMode ? 6 : 2;
 
@@ -196,7 +213,7 @@ function VMConsoleModal({ vm, onClose }) {
     async function initConsole() {
       try {
         setConnectionStatus('CONNECTING');
-        setConnectionStep('Membuat sesi Web Shell aman...');
+        setConnectionStep('Membuat sesi Web Shell...');
 
         const sess = await api.createConsoleSession(vm.id);
         if (!isMounted) return;
@@ -217,7 +234,7 @@ function VMConsoleModal({ vm, onClose }) {
           setTerminalOutput(
             `\x1b[1;32m[OK]\x1b[0m Direct tunnel provisioned via hypervisor ${vm.hypervisor_type}.\r\n` +
               `\x1b[1;32m*** VIRTUAL MACHINE CONSOLE CONNECTED (${vm.os_type || 'Linux'}) ***\x1b[0m\r\n` +
-              `Type commands or use quick action buttons below.\r\n\r\n`
+              `Type commands or use quick action buttons above.\r\n\r\n`
           );
           if (terminalRef.current) {
             terminalRef.current.focus();
@@ -261,7 +278,7 @@ function VMConsoleModal({ vm, onClose }) {
         wsRef.current = null;
       }
     };
-  }, [vm, activeTab]);
+  }, [vm, activeTab, terminalReconnectKey]);
 
   // Force NoVNC to recalculate viewport scale cleanly whenever Fullscreen toggles
   useEffect(() => {
@@ -285,7 +302,6 @@ function VMConsoleModal({ vm, onClose }) {
     }
   }, [activeTab, connectionStatus]);
 
-  // Handle keystrokes sent to terminal
   const handleKeyDown = (e) => {
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
 
@@ -342,6 +358,14 @@ function VMConsoleModal({ vm, onClose }) {
     setVncReconnectKey((k) => k + 1);
   };
 
+  const handleReconnectActive = () => {
+    if (activeTab === 'novnc' && isProxmox) {
+      handleReconnectVNC();
+    } else {
+      setTerminalReconnectKey((k) => k + 1);
+    }
+  };
+
   const toggleScaleViewport = () => {
     setScaleViewport((prev) => {
       const next = !prev;
@@ -381,11 +405,11 @@ function VMConsoleModal({ vm, onClose }) {
       .replace(/'/g, '&#39;');
 
     const colored = escaped
-      .replace(/\x1b\[1;32m/g, '<span style="color:#34d399;font-weight:bold;">')
-      .replace(/\x1b\[1;34m/g, '<span style="color:#38bdf8;font-weight:bold;">')
-      .replace(/\x1b\[1;36m/g, '<span style="color:#22d3ee;font-weight:bold;">')
-      .replace(/\x1b\[1;33m/g, '<span style="color:#fbbf24;font-weight:bold;">')
-      .replace(/\x1b\[1;31m/g, '<span style="color:#fb7185;font-weight:bold;">')
+      .replace(/\x1b\[1;32m/g, '<span style="color:#6ee7b7;font-weight:bold;">')
+      .replace(/\x1b\[1;34m/g, '<span style="color:#93c5fd;font-weight:bold;">')
+      .replace(/\x1b\[1;36m/g, '<span style="color:#67e8f9;font-weight:bold;">')
+      .replace(/\x1b\[1;33m/g, '<span style="color:#fde047;font-weight:bold;">')
+      .replace(/\x1b\[1;31m/g, '<span style="color:#fda4af;font-weight:bold;">')
       .replace(/\x1b\[0m/g, '</span>')
       .replace(/\x1b\[2J\x1b\[H/g, '')
       .replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
@@ -394,96 +418,65 @@ function VMConsoleModal({ vm, onClose }) {
   };
 
   const activeStatus = activeTab === 'novnc' ? vncStatus : connectionStatus;
+  const statusLabelMap = {
+    CONNECTED: 'Terhubung',
+    CONNECTING: 'Menghubungkan',
+    DISCONNECTED: 'Terputus',
+    ERROR: 'Gagal',
+    IDLE: 'Siaga',
+  };
 
   return (
     <div className={`modal-overlay console-modal-overlay ${isFullscreen ? 'is-fullscreen' : ''}`}>
       <div
         className={`modal-content console-modal-content ${isFullscreen ? 'fullscreen' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="console-modal-title"
       >
-        {/* Terminal / Console Header */}
-        <div className="terminal-header" style={{ padding: '10px 16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-            <div className="traffic-lights">
-              <button
-                type="button"
-                className="traffic-dot red"
-                onClick={onClose}
-                title="Tutup"
-                aria-label="Tutup jendela konsol"
-              />
-              <button
-                type="button"
-                className="traffic-dot yellow"
-                onClick={() => (activeTab === 'terminal' ? sendQuickCommand('clear') : handleReconnectVNC())}
-                title={activeTab === 'terminal' ? 'Bersihkan Layar' : 'Hubungkan Ulang VNC'}
-                aria-label={activeTab === 'terminal' ? 'Bersihkan layar terminal' : 'Hubungkan ulang VNC'}
-              />
-              <button
-                type="button"
-                className="traffic-dot green"
-                onClick={() => setIsFullscreen(!isFullscreen)}
-                title="Toggle Layar Penuh"
-                aria-label="Alihkan layar penuh konsol"
-              />
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              {activeTab === 'novnc' ? <Monitor size={15} color="#38bdf8" /> : <Terminal size={15} color="#38bdf8" />}
-              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#ffffff' }}>
+        {/* Utilitarian Console Toolbar */}
+        <div className="terminal-header" style={{ padding: '10px 16px', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <div>
+              <h2 id="console-modal-title" style={{ display: 'inline', margin: 0, fontWeight: 700, fontSize: '0.9rem', color: '#ffffff' }}>
                 {vm.name}
-              </span>
-              <span style={{ fontSize: '0.74rem', color: '#cbd5e1' }}>
-                ({vm.hypervisor_type} • {activeTab === 'novnc' ? 'NoVNC Proxy' : 'Web Shell'})
+              </h2>
+              <span style={{ fontSize: '0.75rem', color: '#cbd5e1', marginLeft: '8px' }}>
+                {vm.hypervisor_type} ({activeTab === 'novnc' ? 'NoVNC' : 'Web Shell'})
               </span>
             </div>
 
             {/* Mode Switcher Tabs */}
-            <div style={{ display: 'flex', gap: '4px', marginLeft: '6px' }}>
+            <div style={{ display: 'flex', gap: '6px' }} role="tablist" aria-label="Mode konsol VM">
               {isProxmox && (
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'novnc'}
                   onClick={() => setActiveTab('novnc')}
-                  className="btn btn-secondary btn-sm"
-                  style={{
-                    fontSize: '0.74rem',
-                    padding: '4px 10px',
-                    background: activeTab === 'novnc' ? 'rgba(56, 189, 248, 0.22)' : 'rgba(255, 255, 255, 0.05)',
-                    borderColor: activeTab === 'novnc' ? '#38bdf8' : 'rgba(148, 163, 184, 0.25)',
-                    color: activeTab === 'novnc' ? '#38bdf8' : '#cbd5e1',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                  }}
+                  className="btn btn-sm"
+                  style={activeTab === 'novnc' ? TOOLBAR_BTN_ACTIVE_STYLE : TOOLBAR_BTN_STYLE}
                 >
-                  <Monitor size={12} />
-                  <span>Display Grafis (NoVNC)</span>
+                  Display Grafis (NoVNC)
                 </button>
               )}
 
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'terminal'}
                 onClick={() => setActiveTab('terminal')}
-                className="btn btn-secondary btn-sm"
-                style={{
-                  fontSize: '0.74rem',
-                  padding: '4px 10px',
-                  background: activeTab === 'terminal' ? 'rgba(56, 189, 248, 0.22)' : 'rgba(255, 255, 255, 0.05)',
-                  borderColor: activeTab === 'terminal' ? '#38bdf8' : 'rgba(148, 163, 184, 0.25)',
-                  color: activeTab === 'terminal' ? '#38bdf8' : '#cbd5e1',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                }}
+                className="btn btn-sm"
+                style={activeTab === 'terminal' ? TOOLBAR_BTN_ACTIVE_STYLE : TOOLBAR_BTN_STYLE}
               >
-                <Terminal size={12} />
-                <span>Web Shell</span>
+                Web Shell
               </button>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {/* Status Dot */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {/* Connection Status */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginRight: '4px' }}>
               <span
                 className={`status-dot ${
                   activeStatus === 'CONNECTED'
@@ -492,142 +485,112 @@ function VMConsoleModal({ vm, onClose }) {
                     ? 'stopping'
                     : 'error'
                 }`}
-              ></span>
+                aria-hidden="true"
+              />
               <span
                 style={{
                   fontSize: '0.75rem',
-                  fontWeight: 700,
+                  fontWeight: 600,
                   color:
                     activeStatus === 'CONNECTED'
-                      ? '#34d399'
+                      ? '#6ee7b7'
                       : activeStatus === 'CONNECTING'
-                      ? '#38bdf8'
-                      : '#fb7185',
+                      ? '#93c5fd'
+                      : '#fda4af',
                 }}
               >
-                {activeStatus}
+                {statusLabelMap[activeStatus] || activeStatus}
               </span>
             </div>
 
-            {/* Quick Copy IP */}
+            {/* Copy IP */}
             {vm.ip_address && (
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn btn-sm"
                 onClick={copyIP}
-                style={{
-                  fontSize: '0.75rem',
-                  padding: '4px 10px',
-                  background: 'rgba(148, 163, 184, 0.14)',
-                  borderColor: 'rgba(148, 163, 184, 0.3)',
-                  color: '#e2e8f0',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                }}
+                style={{ ...TOOLBAR_BTN_STYLE, fontFamily: 'var(--font-mono)' }}
                 title="Salin IP Virtual Machine"
               >
-                {copied ? <Check size={12} color="#34d399" /> : <Copy size={12} color="#94a3b8" />}
-                <span style={{ fontFamily: 'var(--font-mono)' }}>{vm.ip_address}</span>
+                {copied ? 'IP Disalin' : vm.ip_address}
               </button>
             )}
 
-            {/* Fullscreen Toggle */}
+            {/* Utilitarian Action Buttons */}
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setIsFullscreen(!isFullscreen)}
-              style={{
-                padding: '5px 8px',
-                background: 'rgba(148, 163, 184, 0.12)',
-                borderColor: 'rgba(148, 163, 184, 0.25)',
-                color: '#e2e8f0',
-              }}
-              title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
+              className="btn btn-sm"
+              onClick={handleReconnectActive}
+              style={TOOLBAR_BTN_STYLE}
+              title={activeTab === 'novnc' ? 'Hubungkan ulang sesi VNC' : 'Hubungkan ulang sesi Web Shell'}
             >
-              {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              Hubungkan Ulang
             </button>
 
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-sm"
+              onClick={() => setIsFullscreen(!isFullscreen)}
+              aria-pressed={isFullscreen}
+              style={isFullscreen ? TOOLBAR_BTN_ACTIVE_STYLE : TOOLBAR_BTN_STYLE}
+            >
+              {isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-sm"
               onClick={onClose}
               style={{
-                padding: '5px 8px',
-                background: 'rgba(244, 63, 94, 0.14)',
-                borderColor: 'rgba(244, 63, 94, 0.32)',
-                color: '#fda4af',
+                fontSize: '0.75rem',
+                padding: '5px 10px',
+                background: '#3b111c',
+                border: '1px solid #9f1239',
+                color: '#fecdd3',
               }}
-              title="Tutup Konsol"
             >
-              <X size={14} />
+              Tutup
             </button>
           </div>
         </div>
 
-        {/* Ribbon for NoVNC Mode */}
+        {/* Controls Ribbon for NoVNC Mode */}
         {activeTab === 'novnc' && isProxmox && (
           <div
             style={{
-              background: '#051122',
+              background: '#0b1120',
               padding: '7px 16px',
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              borderBottom: '1px solid rgba(255,255,255,0.08)',
+              borderBottom: '1px solid #1f2937',
               flexWrap: 'wrap',
             }}
           >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                color: '#34d399',
-                background: 'rgba(16, 185, 129, 0.12)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
-                padding: '3px 9px',
-                borderRadius: '4px',
-              }}
-            >
-              <ShieldCheck size={12} />
-              Direct Secure VNC Proxy (Tanpa Login Proxmox)
-            </span>
-
             <button
               type="button"
               onClick={handleSendCtrlAltDel}
               disabled={vncStatus !== 'CONNECTED'}
-              className="btn btn-secondary btn-sm"
+              className="btn btn-sm"
               style={{
-                fontSize: '0.72rem',
-                padding: '3px 9px',
-                background: 'rgba(2, 132, 199, 0.18)',
-                borderColor: 'rgba(56, 189, 248, 0.3)',
-                color: '#e0f2fe',
+                ...TOOLBAR_BTN_STYLE,
+                fontSize: '0.73rem',
+                padding: '4px 9px',
                 opacity: vncStatus === 'CONNECTED' ? 1 : 0.45,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
               }}
               title="Kirim kombinasi tombol Ctrl+Alt+Del ke VM"
             >
-              <Keyboard size={12} />
-              <span>Ctrl + Alt + Del</span>
+              Ctrl + Alt + Del
             </button>
 
             <button
               type="button"
               onClick={toggleScaleViewport}
-              className="btn btn-secondary btn-sm"
+              className="btn btn-sm"
               style={{
-                fontSize: '0.72rem',
-                padding: '3px 9px',
-                background: scaleViewport ? 'rgba(56, 189, 248, 0.16)' : 'rgba(148, 163, 184, 0.14)',
-                borderColor: scaleViewport ? 'rgba(56, 189, 248, 0.35)' : 'rgba(148, 163, 184, 0.3)',
-                color: '#e2e8f0',
+                ...(scaleViewport ? TOOLBAR_BTN_ACTIVE_STYLE : TOOLBAR_BTN_STYLE),
+                fontSize: '0.73rem',
+                padding: '4px 9px',
               }}
               title="Ubah skala layar antara Fit-to-Window dan 1:1 Native"
             >
@@ -637,55 +600,46 @@ function VMConsoleModal({ vm, onClose }) {
             <button
               type="button"
               onClick={toggleFastMode}
-              className="btn btn-secondary btn-sm"
+              className="btn btn-sm"
               style={{
-                fontSize: '0.72rem',
-                padding: '3px 9px',
-                background: fastMode ? 'rgba(16, 185, 129, 0.18)' : 'rgba(148, 163, 184, 0.14)',
-                borderColor: fastMode ? 'rgba(16, 185, 129, 0.4)' : 'rgba(148, 163, 184, 0.3)',
-                color: fastMode ? '#6ee7b7' : '#e2e8f0',
+                ...(fastMode ? TOOLBAR_BTN_ACTIVE_STYLE : TOOLBAR_BTN_STYLE),
+                fontSize: '0.73rem',
+                padding: '4px 9px',
               }}
-              title="Beralih antara kualitas Standar Proxmox (Q6/C2) dan Ultra Cepat (Q3/C6) untuk desktop grafis"
+              title="Beralih antara kualitas Standar Proxmox (Q6/C2) dan Ultra Cepat (Q3/C6)"
             >
               {fastMode ? 'Mode: Ultra Cepat' : 'Mode: Standar Proxmox'}
             </button>
 
-            <button
-              type="button"
-              onClick={handleReconnectVNC}
-              className="btn btn-secondary btn-sm"
-              style={{
-                fontSize: '0.72rem',
-                padding: '3px 9px',
-                background: 'rgba(148, 163, 184, 0.14)',
-                borderColor: 'rgba(148, 163, 184, 0.3)',
-                color: '#e2e8f0',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-              }}
-            >
-              <RefreshCw size={12} className={vncStatus === 'CONNECTING' ? 'spin' : ''} />
-              <span>Hubungkan Ulang</span>
-            </button>
-
-            <span style={{ fontSize: '0.72rem', color: '#cbd5e1', marginLeft: 'auto' }}>
-              Klik area layar monitor di bawah untuk mengetik / menggerakkan mouse VM
+            <span style={{ fontSize: '0.74rem', color: '#cbd5e1', marginLeft: 'auto' }}>
+              Klik area layar di bawah untuk mengarahkan keyboard dan mouse ke VM.
             </span>
           </div>
         )}
 
         {/* Quick Commands Ribbon for Web Shell Mode */}
         {activeTab === 'terminal' && (
-          <div style={{ background: '#051122', padding: '7px 16px', display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid rgba(255,255,255,0.08)', overflowX: 'auto' }}>
-            <span style={{ fontSize: '0.72rem', color: '#cbd5e1', fontWeight: 600, letterSpacing: '0.04em' }}>QUICK COMMANDS:</span>
+          <div
+            style={{
+              background: '#0b1120',
+              padding: '7px 16px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              borderBottom: '1px solid #1f2937',
+              overflowX: 'auto',
+            }}
+          >
+            <span style={{ fontSize: '0.74rem', color: '#cbd5e1', fontWeight: 600, whiteSpace: 'nowrap', marginRight: '4px' }}>
+              Perintah cepat:
+            </span>
             {['uname -a', 'uptime', 'free -h', 'ip a', 'df -h', 'top', 'clear'].map((cmd) => (
               <button
                 key={cmd}
                 type="button"
                 onClick={() => sendQuickCommand(cmd)}
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: '0.72rem', padding: '3px 9px', background: 'rgba(2, 132, 199, 0.18)', borderColor: 'rgba(56, 189, 248, 0.3)', color: '#e0f2fe' }}
+                className="btn btn-sm"
+                style={{ ...TOOLBAR_BTN_STYLE, fontSize: '0.73rem', padding: '4px 9px', whiteSpace: 'nowrap' }}
               >
                 {cmd}
               </button>
@@ -693,8 +647,16 @@ function VMConsoleModal({ vm, onClose }) {
             <button
               type="button"
               onClick={() => sendQuickCommand('reboot')}
-              className="btn btn-secondary btn-sm"
-              style={{ fontSize: '0.72rem', padding: '3px 9px', background: 'rgba(244, 63, 94, 0.16)', color: '#fda4af', borderColor: 'rgba(244, 63, 94, 0.38)', marginLeft: 'auto' }}
+              className="btn btn-sm"
+              style={{
+                fontSize: '0.73rem',
+                padding: '4px 9px',
+                background: '#3b111c',
+                color: '#fecdd3',
+                border: '1px solid #9f1239',
+                marginLeft: 'auto',
+                whiteSpace: 'nowrap',
+              }}
               title="Kirim sinyal reboot ke sistem operasi"
             >
               Reboot VM
@@ -711,13 +673,15 @@ function VMConsoleModal({ vm, onClose }) {
             minWidth: 0,
             display: 'flex',
             flexDirection: 'column',
-            background: '#020617',
+            background: '#0b1120',
             overflow: 'hidden',
           }}
         >
           {/* Connecting Overlay */}
           {activeStatus === 'CONNECTING' && (
             <div
+              role="status"
+              aria-live="polite"
               style={{
                 position: 'absolute',
                 inset: 0,
@@ -728,96 +692,58 @@ function VMConsoleModal({ vm, onClose }) {
                 justifyContent: 'center',
                 zIndex: 30,
                 padding: '24px',
-                color: '#ffffff',
+                color: '#f8fafc',
               }}
             >
-              <div
-                style={{
-                  position: 'relative',
-                  width: '56px',
-                  height: '56px',
-                  marginBottom: '16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    borderRadius: '50%',
-                    border: '2px solid rgba(148, 163, 184, 0.25)',
-                    borderTopColor: '#93c5fd',
-                    animation: 'spin 0.9s linear infinite',
-                  }}
-                />
-                <div
-                  style={{
-                    width: '40px',
-                    height: '40px',
-                    borderRadius: '50%',
-                    background: '#1e293b',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {activeTab === 'novnc' ? <Monitor size={20} color="#93c5fd" aria-hidden="true" /> : <Terminal size={20} color="#93c5fd" aria-hidden="true" />}
-                </div>
-              </div>
-
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#f8fafc', marginBottom: '6px', letterSpacing: '-0.01em' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }}>
                 {activeTab === 'novnc' ? 'Menghubungkan ke Layar Grafis VM' : 'Menghubungkan ke Konsol VM'}
               </h3>
-              <p style={{ color: '#cbd5e1', fontSize: '0.84rem', marginBottom: '22px', textAlign: 'center', maxWidth: '440px', lineHeight: 1.5 }}>
-                Membangun koneksi tunnel terenkripsi ke instance <strong style={{ color: '#ffffff' }}>{vm.name}</strong> melalui Backend VNC Proxy
+              <p style={{ color: '#cbd5e1', fontSize: '0.84rem', marginBottom: '20px', textAlign: 'center', maxWidth: '420px', lineHeight: 1.5 }}>
+                Membangun koneksi terenkripsi ke instance <strong style={{ color: '#ffffff' }}>{vm.name}</strong>
               </p>
 
-              {/* VM Profile Mini Grid */}
+              {/* Flat VM Profile Summary Strip */}
               <div
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(3, 1fr)',
                   gap: '12px',
-                  background: 'rgba(30, 41, 59, 0.65)',
-                  border: '1px solid rgba(56, 189, 248, 0.25)',
-                  borderRadius: '6px',
-                  padding: '12px 20px',
-                  marginBottom: '20px',
+                  borderTop: '1px solid #334155',
+                  borderBottom: '1px solid #334155',
+                  padding: '12px 8px',
+                  marginBottom: '18px',
                   width: '100%',
-                  maxWidth: '440px',
+                  maxWidth: '420px',
                   textAlign: 'center',
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '0.68rem', color: '#cbd5e1', fontWeight: 600, textTransform: 'none' }}>Hypervisor</div>
-                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#38bdf8', marginTop: '2px' }}>{vm.hypervisor_type}</div>
+                  <div style={{ fontSize: '0.72rem', color: '#cbd5e1', fontWeight: 500 }}>Hypervisor</div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#93c5fd', marginTop: '2px' }}>{vm.hypervisor_type}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.68rem', color: '#cbd5e1', fontWeight: 600, textTransform: 'none' }}>IP Address</div>
-                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#ffffff', marginTop: '2px', fontFamily: 'var(--font-mono)' }}>
+                  <div style={{ fontSize: '0.72rem', color: '#cbd5e1', fontWeight: 500 }}>IP Address</div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#ffffff', marginTop: '2px', fontFamily: 'var(--font-mono)' }}>
                     {vm.ip_address || 'Belum diatur'}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.68rem', color: '#cbd5e1', fontWeight: 600, textTransform: 'none' }}>Sistem Operasi</div>
-                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#34d399', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.72rem', color: '#cbd5e1', fontWeight: 500 }}>Sistem Operasi</div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#6ee7b7', marginTop: '2px' }}>
                     {vm.os_type || 'Linux OS'}
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: '#38bdf8', fontWeight: 600 }}>
-                <RefreshCw size={14} className="spin" />
-                <span>{activeTab === 'novnc' ? vncStep : connectionStep}</span>
+              <div style={{ fontSize: '0.82rem', color: '#93c5fd', fontWeight: 500 }}>
+                {activeTab === 'novnc' ? vncStep : connectionStep}
               </div>
             </div>
           )}
 
           {/* Mode 1: Embedded NoVNC Graphical Canvas */}
           {activeTab === 'novnc' && isProxmox && (
-            <div style={{ position: 'relative', flex: '1 1 0%', minHeight: 0, minWidth: 0, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#020617', overflow: 'hidden' }}>
+            <div style={{ position: 'relative', flex: '1 1 0%', minHeight: 0, minWidth: 0, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#0b1120', overflow: 'hidden' }}>
               <div
                 ref={vncContainerRef}
                 className="vnc-canvas-host"
@@ -826,14 +752,14 @@ function VMConsoleModal({ vm, onClose }) {
                 }}
               />
 
-              {/* Error / Disconnected Overlay for NoVNC */}
+              {/* Error / Disconnected Overlay for NoVNC (Solid dark backdrop, no blur) */}
               {(vncStatus === 'ERROR' || vncStatus === 'DISCONNECTED') && (
                 <div
+                  role="alert"
                   style={{
                     position: 'absolute',
                     inset: 0,
-                    background: 'rgba(2, 6, 23, 0.9)',
-                    backdropFilter: 'blur(4px)',
+                    background: 'rgba(11, 17, 32, 0.94)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -843,33 +769,19 @@ function VMConsoleModal({ vm, onClose }) {
                 >
                   <div
                     style={{
-                      maxWidth: '460px',
+                      maxWidth: '440px',
                       width: '100%',
-                      background: 'rgba(15, 23, 42, 0.95)',
-                      border: '1px solid rgba(244, 63, 94, 0.35)',
+                      background: '#111827',
+                      border: '1px solid #334155',
+                      borderTop: '3px solid #be123c',
                       borderRadius: '6px',
-                      padding: '24px',
+                      padding: '22px',
                       textAlign: 'center',
                     }}
                   >
-                    <div
-                      style={{
-                        width: '48px',
-                        height: '48px',
-                        borderRadius: '6px',
-                        background: 'rgba(244, 63, 94, 0.14)',
-                        border: '1px solid rgba(244, 63, 94, 0.3)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginBottom: '12px',
-                      }}
-                    >
-                      <AlertCircle size={24} color="#fb7185" />
-                    </div>
-                    <h4 style={{ color: '#f8fafc', fontSize: '1.05rem', fontWeight: 700, marginBottom: '6px' }}>
+                    <h3 style={{ color: '#f8fafc', fontSize: '1.02rem', fontWeight: 700, marginBottom: '6px' }}>
                       {vncStatus === 'ERROR' ? 'Gagal Terhubung ke Layar VNC' : 'Sesi Layar VNC Terputus'}
-                    </h4>
+                    </h3>
                     <p style={{ color: '#cbd5e1', fontSize: '0.84rem', lineHeight: 1.5, marginBottom: '18px' }}>
                       {vncError || 'Sesi VNC telah berakhir. Pastikan VM dalam kondisi RUNNING lalu coba hubungkan ulang.'}
                     </p>
@@ -878,28 +790,17 @@ function VMConsoleModal({ vm, onClose }) {
                         type="button"
                         onClick={handleReconnectVNC}
                         className="btn btn-primary btn-sm"
-                        style={{ padding: '8px 16px', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                        style={{ padding: '7px 14px', fontSize: '0.82rem' }}
                       >
-                        <RefreshCw size={14} />
-                        <span>Hubungkan Ulang VNC</span>
+                        Hubungkan Ulang VNC
                       </button>
                       <button
                         type="button"
                         onClick={() => setActiveTab('terminal')}
-                        className="btn btn-secondary btn-sm"
-                        style={{
-                          padding: '8px 14px',
-                          fontSize: '0.82rem',
-                          background: 'rgba(30, 41, 59, 0.92)',
-                          borderColor: 'rgba(148, 163, 184, 0.35)',
-                          color: '#f1f5f9',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                        }}
+                        className="btn btn-sm"
+                        style={{ ...TOOLBAR_BTN_STYLE, padding: '7px 14px', fontSize: '0.82rem' }}
                       >
-                        <Terminal size={14} color="#38bdf8" />
-                        <span>Buka Web Shell</span>
+                        Buka Web Shell
                       </button>
                     </div>
                   </div>
@@ -914,6 +815,7 @@ function VMConsoleModal({ vm, onClose }) {
               ref={terminalRef}
               className="terminal-window"
               tabIndex={0}
+              aria-label={`Terminal konsol ${vm.name}`}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               title="Klik di sini untuk mulai mengetik ke konsol VM"

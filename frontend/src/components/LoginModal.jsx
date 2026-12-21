@@ -1,12 +1,5 @@
 import React, { useState } from 'react';
-import {
-  AlertCircle,
-  User,
-  Lock,
-  Eye,
-  EyeOff,
-  Loader2
-} from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { api } from '../api/client';
 
 export default function LoginModal({ onLoginSuccess }) {
@@ -24,7 +17,9 @@ export default function LoginModal({ onLoginSuccess }) {
       const resp = await api.login(username, password);
       onLoginSuccess(resp.user);
     } catch (err) {
-      setError(err.message || 'Autentikasi gagal. Periksa kembali akun dan kata sandi Anda.');
+      setError(
+        err.message || 'Autentikasi gagal. Periksa kembali username dan kata sandi Anda.'
+      );
     } finally {
       setLoading(false);
     }
@@ -41,112 +36,89 @@ export default function LoginModal({ onLoginSuccess }) {
       const resp = await api.login(u, p);
       onLoginSuccess(resp.user);
     } catch (err) {
-      setError(err.message || 'Gagal masuk.');
+      setError(err.message || 'Gagal masuk ke konsol.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <main className="login-page">
-      <div className="login-card">
-        <div className="login-brand-bar">
+    <div className="login-page">
+      <main className="login-card">
+        <header className="login-brand-bar">
           <img
             src="/pt-pal-logo.png"
             alt="PT PAL Indonesia"
             width="109"
             height="24"
             fetchPriority="high"
-            style={{ height: '24px', width: 'auto', display: 'block' }}
+            className="login-brand-logo"
           />
-          <div style={{ borderLeft: '1px solid var(--border-subtle)', paddingLeft: '12px' }}>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.2 }}>
-              IaaS Console
-            </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>
-              Private Cloud Controller
-            </div>
+          <span className="login-brand-divider" aria-hidden="true" />
+          <div>
+            <div className="login-brand-title">IaaS Console</div>
+            <div className="login-brand-sub">Private Cloud</div>
           </div>
-        </div>
+        </header>
 
-        <div style={{ marginBottom: '20px' }}>
-          <h1 style={{ fontSize: '1.18rem', fontWeight: 700, color: 'var(--text-main)' }}>
-            Masuk ke Dashboard
-          </h1>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-dim)', marginTop: '4px' }}>
+        <div style={{ marginBottom: '22px' }}>
+          <h1 className="login-heading">Masuk ke Konsol</h1>
+          <p className="login-sub">
             Gunakan akun direktori internal PT PAL Indonesia.
           </p>
         </div>
 
         {error && (
           <div className="error-banner" role="alert" style={{ marginBottom: '16px' }}>
-            <AlertCircle size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
             <span>{error}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label className="form-label" htmlFor="login-username">Username</label>
-            <div style={{ position: 'relative' }}>
-              <User
-                size={15}
-                color="#4b5563"
-                aria-hidden="true"
-                style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
-              />
-              <input
-                id="login-username"
-                type="text"
-                className="form-input"
-                style={{ paddingLeft: '34px', height: '40px' }}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Masukkan username"
-                autoComplete="username"
-                autoFocus
-                required
-              />
-            </div>
+            <label className="form-label" htmlFor="login-username">
+              Username
+            </label>
+            <input
+              id="login-username"
+              type="text"
+              className="form-input login-input"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Masukkan username"
+              autoComplete="username"
+              autoFocus
+              required
+            />
           </div>
 
-          <div className="form-group" style={{ marginBottom: '18px' }}>
-            <label className="form-label" htmlFor="login-password">Password</label>
-            <div style={{ position: 'relative' }}>
-              <Lock
-                size={15}
-                color="#4b5563"
-                aria-hidden="true"
-                style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
-              />
+          <div className="form-group" style={{ marginBottom: '20px' }}>
+            <label className="form-label" htmlFor="login-password">
+              Kata Sandi
+            </label>
+            <div className="login-pw-wrap">
               <input
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
-                className="form-input"
-                style={{ paddingLeft: '34px', paddingRight: '38px', height: '40px' }}
+                className="form-input login-input login-input-pw"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Masukkan password"
+                placeholder="Masukkan kata sandi"
                 autoComplete="current-password"
                 required
               />
               <button
                 type="button"
+                className="login-pw-toggle"
                 onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
-                style={{
-                  position: 'absolute',
-                  right: '6px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  border: 'none',
-                  background: 'transparent',
-                  color: '#4b5563',
-                  padding: '6px',
-                  display: 'inline-flex',
-                }}
+                aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                aria-pressed={showPassword}
               >
-                {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+                {showPassword ? (
+                  <EyeOff size={16} aria-hidden="true" />
+                ) : (
+                  <Eye size={16} aria-hidden="true" />
+                )}
               </button>
             </div>
           </div>
@@ -155,55 +127,38 @@ export default function LoginModal({ onLoginSuccess }) {
             type="submit"
             className="btn btn-primary"
             disabled={loading}
-            style={{ width: '100%', height: '40px', fontSize: '0.86rem' }}
+            style={{ width: '100%', minHeight: '44px', fontSize: '0.88rem' }}
           >
-            {loading ? (
-              <>
-                <Loader2 size={15} className="spin" aria-hidden="true" />
-                <span>Memverifikasi...</span>
-              </>
-            ) : (
-              <span>Masuk ke Konsol</span>
-            )}
+            {loading ? 'Memverifikasi...' : 'Masuk ke Konsol'}
           </button>
         </form>
 
-        <div
-          style={{
-            marginTop: '20px',
-            paddingTop: '16px',
-            borderTop: '1px solid var(--border-subtle)',
-          }}
-        >
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dim)', marginBottom: '8px' }}>
-            Akses Cepat Pengujian (Lab Internal)
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+        <div className="login-quick-section">
+          <div className="login-quick-label">Akses Cepat Pengujian (Lab Internal)</div>
+          <div className="login-quick-grid">
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-secondary btn-sm login-quick-btn"
               disabled={loading}
               onClick={() => handleQuickLogin('ADMIN')}
-              style={{ height: '36px' }}
             >
               Masuk Admin
             </button>
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-secondary btn-sm login-quick-btn"
               disabled={loading}
               onClick={() => handleQuickLogin('OPERATOR')}
-              style={{ height: '36px' }}
             >
               Masuk Operator
             </button>
           </div>
         </div>
-      </div>
+      </main>
 
-      <p className="login-footer-note">
+      <footer className="login-footer-note">
         Divisi Teknologi Informasi, PT PAL Indonesia (Persero)
-      </p>
-    </main>
+      </footer>
+    </div>
   );
 }

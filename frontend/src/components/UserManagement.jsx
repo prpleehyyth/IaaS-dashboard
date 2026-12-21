@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
-import { Users, UserPlus, ShieldCheck, UserCheck, Trash2, Key, HardDrive, Check, X, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Trash2, X } from 'lucide-react';
 import { api } from '../api/client';
 
-export default function UserManagement({ users, vms, tenants, onRefresh, showToast }) {
+export default function UserManagement({ users = [], vms = [], tenants = [], onRefresh, showToast }) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [assigningUser, setAssigningUser] = useState(null);
   const [selectedVMs, setSelectedVMs] = useState([]);
+  const [loadingAssigned, setLoadingAssigned] = useState(false);
+  const [isSavingAssign, setIsSavingAssign] = useState(false);
+  const [assignError, setAssignError] = useState('');
 
   // Form State for User Creation
   const [username, setUsername] = useState('');
@@ -18,10 +21,23 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (!isCreateModalOpen && !assigningUser) return undefined;
+    const handleEsc = (e) => {
+      if (e.key !== 'Escape') return;
+      if (assigningUser) setAssigningUser(null);
+      else if (isCreateModalOpen) setIsCreateModalOpen(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isCreateModalOpen, assigningUser]);
+
   // Open Assign Modal
   const openAssignModal = async (targetUser) => {
+    setAssignError('');
     setAssigningUser(targetUser);
     setSelectedVMs(targetUser.assigned_vm_ids || []);
+    setLoadingAssigned(true);
     try {
       const assigned = await api.getUserVMs(targetUser.id);
       if (Array.isArray(assigned)) {
@@ -29,29 +45,38 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
       }
     } catch (err) {
       console.error("Failed to load user's VMs:", err);
+      setAssignError(err.message || 'Gagal memuat daftar VM yang ditugaskan');
+    } finally {
+      setLoadingAssigned(false);
     }
   };
 
   const toggleVMSelection = (vmId) => {
-    setSelectedVMs(prev => 
+    setSelectedVMs(prev =>
       prev.includes(vmId) ? prev.filter(id => id !== vmId) : [...prev, vmId]
     );
   };
 
   const toggleInitialVM = (vmId) => {
-    setInitialVMs(prev => 
+    setInitialVMs(prev =>
       prev.includes(vmId) ? prev.filter(id => id !== vmId) : [...prev, vmId]
     );
   };
 
   const handleSaveAssignments = async () => {
+    setAssignError('');
+    setIsSavingAssign(true);
     try {
       const res = await api.assignVMsToUser(assigningUser.id, selectedVMs);
-      showToast(res.message || `Updated VM access for @${assigningUser.username}`);
+      if (showToast) showToast(res.message || `Akses VM untuk @${assigningUser.username} diperbarui`);
       setAssigningUser(null);
-      await onRefresh();
+      if (onRefresh) await onRefresh();
     } catch (err) {
-      showToast("Failed to assign VMs: " + err.message, 'error');
+      const msg = err.message || 'Gagal menyimpan penugasan VM';
+      setAssignError(msg);
+      if (showToast) showToast('Gagal menugaskan VM: ' + msg, 'error');
+    } finally {
+      setIsSavingAssign(false);
     }
   };
 
@@ -72,38 +97,37 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
         assigned_vms: role === 'OPERATOR' ? initialVMs : [],
       });
 
-      showToast(`User '${newUser.username}' created`);
+      if (showToast) showToast(`Akun '${newUser.username}' berhasil dibuat`);
       setIsCreateModalOpen(false);
       setUsername('');
       setFullName('');
       setEmail('');
       setPassword('');
       setInitialVMs([]);
-      await onRefresh();
+      if (onRefresh) await onRefresh();
     } catch (err) {
-      setFormError(err.message || "Failed to create user account");
+      setFormError(err.message || 'Gagal membuat akun pengguna');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDeleteUser = async (targetUser) => {
-    if (!window.confirm(`Permanently revoke and delete account '${targetUser.username}'?`)) {
+    if (!window.confirm(`Hapus permanen akun '${targetUser.username}' dan cabut seluruh aksesnya?`)) {
       return;
     }
 
     try {
       await api.deleteUser(targetUser.id);
-      showToast(`Account '${targetUser.username}' removed from dashboard`);
-      await onRefresh();
+      if (showToast) showToast(`Akun '${targetUser.username}' dihapus`);
+      if (onRefresh) await onRefresh();
     } catch (err) {
-      showToast("Failed to delete user: " + err.message, 'error');
+      if (showToast) showToast('Gagal menghapus pengguna: ' + err.message, 'error');
     }
   };
 
   return (
     <div>
-      {/* Clean Page Header */}
       <div className="page-header">
         <div>
           <h1 className="page-title">Pengguna &amp; Akses VM</h1>
@@ -112,13 +136,15 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
           </p>
         </div>
 
-        <button 
+        <button
           type="button"
           className="btn btn-primary"
-          onClick={() => setIsCreateModalOpen(true)}
+          onClick={() => {
+            setFormError('');
+            setIsCreateModalOpen(true);
+          }}
         >
-          <UserPlus size={15} aria-hidden="true" />
-          <span>Tambah Pengguna Baru</span>
+          Tambah Pengguna Baru
         </button>
       </div>
 
@@ -130,112 +156,119 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
               <th>Nama &amp; Username</th>
               <th>Role</th>
               <th>Organisasi / Tenant</th>
-              <th>Akses Virtual Machine (VM)</th>
+              <th>Akses Virtual Machine</th>
               <th>Status</th>
               <th style={{ textAlign: 'right' }}>Aksi</th>
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => {
-              const isAdmin = u.role === 'ADMIN';
+            {users.length === 0 ? (
+              <tr>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-dim)' }}>
+                  Belum ada akun pengguna terdaftar.
+                </td>
+              </tr>
+            ) : (
+              users.map((u) => {
+                const isAdmin = u.role === 'ADMIN';
 
-              return (
-                <tr key={u.id}>
-                  {/* User info */}
-                  <td>
-                    <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.88rem' }}>
-                      {u.full_name || u.username}
-                    </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-dim)', marginTop: '1px' }}>
-                      <span style={{ fontFamily: 'var(--font-mono)' }}>@{u.username}</span>{u.email ? ` (${u.email})` : ''}
-                    </div>
-                  </td>
-
-                  {/* Role */}
-                  <td>
-                    <span className={`role-pill ${isAdmin ? 'admin' : 'operator'}`}>
-                      {u.role}
-                    </span>
-                  </td>
-
-                  {/* Tenant */}
-                  <td style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                    {u.tenant_name || 'Organisasi Utama'}
-                  </td>
-
-                  {/* Accessible VMs */}
-                  <td>
-                    {isAdmin ? (
-                      <span style={{ fontSize: '0.82rem', color: 'var(--text-main)', fontWeight: 600 }}>
-                        Semua VM ({vms.length})
-                      </span>
-                    ) : (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span className="tag-neutral">
-                          {u.assigned_vm_count || 0} VM Ditugaskan
-                        </span>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                          Power, Backup, Konsol
-                        </span>
+                return (
+                  <tr key={u.id}>
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.88rem' }}>
+                        {u.full_name || u.username}
                       </div>
-                    )}
-                  </td>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-dim)', marginTop: '1px' }}>
+                        <span style={{ fontFamily: 'var(--font-mono)' }}>@{u.username}</span>{u.email ? ` (${u.email})` : ''}
+                      </div>
+                    </td>
 
-                  {/* Status */}
-                  <td>
-                    <span className="status-pill online">
-                      <span className="status-dot online" aria-hidden="true" />
-                      Aktif
-                    </span>
-                  </td>
+                    <td>
+                      <span className={`role-pill ${isAdmin ? 'admin' : 'operator'}`}>
+                        {u.role}
+                      </span>
+                    </td>
 
-                  {/* Actions */}
-                  <td style={{ textAlign: 'right' }}>
-                    <div className="action-btn-group">
-                      {!isAdmin && (
-                        <button 
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => openAssignModal(u)}
-                          title="Tugaskan Virtual Machine ke Operator"
-                        >
-                          <HardDrive size={12} aria-hidden="true" />
-                          <span>Tugaskan VM</span>
-                        </button>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+                      {u.tenant_name || 'Organisasi Utama'}
+                    </td>
+
+                    <td>
+                      {isAdmin ? (
+                        <span style={{ fontSize: '0.82rem', color: 'var(--text-main)', fontWeight: 600 }}>
+                          Semua VM ({vms.length})
+                        </span>
+                      ) : (
+                        <div style={{ fontSize: '0.82rem', color: 'var(--text-main)' }}>
+                          <span style={{ fontWeight: 600 }}>{u.assigned_vm_count || 0} VM Ditugaskan</span>
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginLeft: '8px' }}>
+                            (Power, Backup, Konsol)
+                          </span>
+                        </div>
                       )}
+                    </td>
 
-                      {u.username !== 'admin' && (
-                        <button 
-                          type="button"
-                          className="btn btn-danger btn-sm"
-                          onClick={() => handleDeleteUser(u)}
-                          title="Hapus akun"
-                          aria-label={`Hapus akun ${u.username}`}
-                        >
-                          <Trash2 size={12} aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+                    <td>
+                      <span className="status-pill online">
+                        <span className="status-dot online" aria-hidden="true" />
+                        Aktif
+                      </span>
+                    </td>
+
+                    <td style={{ textAlign: 'right' }}>
+                      <div className="action-btn-group">
+                        {!isAdmin && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => openAssignModal(u)}
+                          >
+                            Tugaskan VM
+                          </button>
+                        )}
+
+                        {u.username !== 'admin' && (
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleDeleteUser(u)}
+                            title="Hapus akun"
+                            aria-label={`Hapus akun ${u.username}`}
+                            style={{ padding: '5px 8px' }}
+                          >
+                            <Trash2 size={13} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
 
       {/* Modal: Create New User */}
       {isCreateModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '640px' }}>
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="create-user-title">
+          <div className="modal-content" style={{ maxWidth: '620px' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)' }}>Tambah Pengguna Baru</h2>
+                <h2 id="create-user-title" style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  Tambah Pengguna Baru
+                </h2>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                  Daftarkan akun Administrator atau VM Operator baru untuk akses konsol.
+                  Daftarkan akun Administrator atau Operator VM baru untuk akses konsol.
                 </p>
               </div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setIsCreateModalOpen(false)} aria-label="Tutup form tambah pengguna" style={{ padding: '6px' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setIsCreateModalOpen(false)}
+                aria-label="Tutup dialog tambah pengguna"
+                style={{ padding: '6px' }}
+              >
                 <X size={15} aria-hidden="true" />
               </button>
             </div>
@@ -243,18 +276,18 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
             <form onSubmit={handleCreateUser}>
               <div className="modal-body">
                 {formError && (
-                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: '4px', color: '#dc2626', fontSize: '0.85rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <AlertCircle size={16} />
-                    <span>{formError}</span>
+                  <div className="error-banner" role="alert" style={{ marginBottom: '16px' }}>
+                    {formError}
                   </div>
                 )}
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
                   <div className="form-group">
-                    <label className="form-label">Username</label>
-                    <input 
-                      type="text" 
-                      className="form-input" 
+                    <label htmlFor="user-username" className="form-label">Username</label>
+                    <input
+                      id="user-username"
+                      type="text"
+                      className="form-input"
                       placeholder="mis. operator-divisi"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
@@ -263,10 +296,11 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Full Name</label>
-                    <input 
-                      type="text" 
-                      className="form-input" 
+                    <label htmlFor="user-fullname" className="form-label">Nama Lengkap</label>
+                    <input
+                      id="user-fullname"
+                      type="text"
+                      className="form-input"
                       placeholder="Masukkan nama lengkap"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
@@ -277,10 +311,11 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
                   <div className="form-group">
-                    <label className="form-label">Email</label>
-                    <input 
-                      type="email" 
-                      className="form-input" 
+                    <label htmlFor="user-email" className="form-label">Email</label>
+                    <input
+                      id="user-email"
+                      type="email"
+                      className="form-input"
                       placeholder="operator@cloud.local"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -289,11 +324,12 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Security Password</label>
-                    <input 
-                      type="password" 
-                      className="form-input" 
-                      placeholder="Minimum 6 characters"
+                    <label htmlFor="user-password" className="form-label">Kata Sandi</label>
+                    <input
+                      id="user-password"
+                      type="password"
+                      className="form-input"
+                      placeholder="Minimal 6 karakter"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -304,20 +340,22 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
                   <div className="form-group">
-                    <label className="form-label">Role Pengguna</label>
-                    <select 
+                    <label htmlFor="user-role" className="form-label">Role Pengguna</label>
+                    <select
+                      id="user-role"
                       className="form-select"
                       value={role}
                       onChange={(e) => setRole(e.target.value)}
                     >
-                      <option value="OPERATOR">VM Operator (Power, Backup &amp; Console)</option>
-                      <option value="ADMIN">Administrator (Full Access)</option>
+                      <option value="OPERATOR">Operator VM (Power, Backup, Konsol)</option>
+                      <option value="ADMIN">Administrator (Akses Penuh)</option>
                     </select>
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Division / Tenant</label>
-                    <select 
+                    <label htmlFor="user-tenant" className="form-label">Divisi / Tenant</label>
+                    <select
+                      id="user-tenant"
                       className="form-select"
                       value={tenantId}
                       onChange={(e) => setTenantId(e.target.value)}
@@ -329,57 +367,73 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
                   </div>
                 </div>
 
-                {/* If role is OPERATOR, allow immediate VM assignment */}
+                {/* Flat Hairline VM Assignment List */}
                 {role === 'OPERATOR' && (
-                  <div style={{ marginTop: '10px', background: '#f8fafc', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                      <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                        Penugasan Awal Virtual Machine ({initialVMs.length} dipilih):
-                      </span>
+                  <div style={{ marginTop: '8px', paddingTop: '14px', borderTop: '1px solid var(--border-subtle)' }}>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '8px' }}>
+                      Penugasan Awal Virtual Machine ({initialVMs.length} dipilih)
                     </div>
 
-                    <div style={{ maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {vms.map(vm => (
-                        <label 
-                          key={vm.id} 
-                          style={{ 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'space-between', 
-                            padding: '8px 12px', 
-                            borderRadius: '4px', 
-                            background: initialVMs.includes(vm.id) ? '#eff6ff' : '#ffffff',
-                            border: `1px solid ${initialVMs.includes(vm.id) ? 'rgba(56, 189, 248, 0.45)' : 'transparent'}`,
-                            cursor: 'pointer' 
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <input 
-                              type="checkbox" 
-                              checked={initialVMs.includes(vm.id)} 
-                              onChange={() => toggleInitialVM(vm.id)} 
-                              className="checkbox-input"
-                            />
-                            <div>
-                              <span style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.85rem' }}>{vm.name}</span>
-                              <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginLeft: '8px' }}>
-                                ({vm.ip_address})
+                    {vms.length === 0 ? (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', padding: '12px 0' }}>
+                        Belum ada virtual machine tersedia untuk ditugaskan.
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          maxHeight: '180px',
+                          overflowY: 'auto',
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: 'var(--radius-sm)',
+                        }}
+                      >
+                        {vms.map((vm, idx) => {
+                          const isChecked = initialVMs.includes(vm.id);
+                          const isLast = idx === vms.length - 1;
+                          return (
+                            <label
+                              key={vm.id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '10px',
+                                padding: '9px 12px',
+                                background: isChecked ? 'var(--navy-light)' : '#ffffff',
+                                borderBottom: isLast ? 'none' : '1px solid var(--border-subtle)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => toggleInitialVM(vm.id)}
+                                />
+                                <div style={{ minWidth: 0 }}>
+                                  <span style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.84rem' }}>{vm.name}</span>
+                                  {vm.ip_address && (
+                                    <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginLeft: '8px' }}>
+                                      ({vm.ip_address})
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <span className={vm.hypervisor_type === 'VMWARE' ? 'badge-vmware' : 'badge-proxmox'}>
+                                {vm.hypervisor_type}
                               </span>
-                            </div>
-                          </div>
-                          <span className={vm.hypervisor_type === 'VMWARE' ? 'badge-vmware' : 'badge-proxmox'} style={{ fontSize: '0.7rem' }}>
-                            {vm.hypervisor_type}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setIsCreateModalOpen(false)}>
-                  Cancel
+                  Batal
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
                   {isSubmitting ? 'Mendaftarkan...' : 'Buat Akun'}
@@ -392,103 +446,134 @@ export default function UserManagement({ users, vms, tenants, onRefresh, showToa
 
       {/* Modal: Assign VMs to Existing Operator */}
       {assigningUser && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '620px' }}>
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="assign-vm-title">
+          <div className="modal-content" style={{ maxWidth: '600px' }}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>Tugaskan Virtual Machine (VM)</h2>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                <h2 id="assign-vm-title" style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  Tugaskan Virtual Machine
+                </h2>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '2px' }}>
                   Operator: <strong style={{ color: 'var(--text-main)' }}>@{assigningUser.username}</strong>
                 </p>
               </div>
-              <button className="btn btn-secondary btn-sm" onClick={() => setAssigningUser(null)} style={{ padding: '6px' }}>
-                <X size={16} />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setAssigningUser(null)}
+                aria-label="Tutup dialog penugasan VM"
+                style={{ padding: '6px' }}
+              >
+                <X size={15} aria-hidden="true" />
               </button>
             </div>
 
             <div className="modal-body">
-              {/* Quick Select Buttons */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                  Dipilih: <strong style={{ color: '#1e3a8a' }}>{selectedVMs.length}</strong> dari {vms.length} Virtual Machine
+              {assignError && (
+                <div className="error-banner" role="alert" style={{ marginBottom: '14px' }}>
+                  {assignError}
+                </div>
+              )}
+
+              {/* Quick Select Controls */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Dipilih: <strong style={{ color: 'var(--navy-primary)' }}>{selectedVMs.length}</strong> dari {vms.length} VM
                 </span>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button 
-                    type="button" 
-                    className="btn btn-secondary btn-sm" 
-                    style={{ fontSize: '0.75rem', padding: '4px 10px' }}
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
                     onClick={() => setSelectedVMs(vms.map(v => v.id))}
+                    disabled={vms.length === 0 || loadingAssigned}
                   >
-                    Select All
+                    Pilih Semua
                   </button>
-                  <button 
-                    type="button" 
-                    className="btn btn-secondary btn-sm" 
-                    style={{ fontSize: '0.75rem', padding: '4px 10px' }}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
                     onClick={() => setSelectedVMs([])}
+                    disabled={selectedVMs.length === 0 || loadingAssigned}
                   >
-                    Clear All
+                    Hapus Pilihan
                   </button>
                 </div>
               </div>
 
-              {/* VM Checklist */}
-              <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {vms.map((vm) => {
-                  const isChecked = selectedVMs.includes(vm.id);
-                  const isVMware = vm.hypervisor_type === 'VMWARE';
+              {/* Flat Hairline VM Checklist */}
+              {loadingAssigned ? (
+                <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '0.84rem' }}>
+                  Memuat daftar penugasan VM...
+                </div>
+              ) : vms.length === 0 ? (
+                <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '0.84rem' }}>
+                  Belum ada virtual machine tersedia untuk ditugaskan.
+                </div>
+              ) : (
+                <div
+                  style={{
+                    maxHeight: '340px',
+                    overflowY: 'auto',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 'var(--radius-sm)',
+                  }}
+                >
+                  {vms.map((vm, idx) => {
+                    const isChecked = selectedVMs.includes(vm.id);
+                    const isVMware = vm.hypervisor_type === 'VMWARE';
+                    const isLast = idx === vms.length - 1;
 
-                  return (
-                    <label
-                      key={vm.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '10px 14px',
-                        borderRadius: '4px',
-                        background: isChecked ? '#eff6ff' : '#ffffff',
-                        border: `1px solid ${isChecked ? 'rgba(56, 189, 248, 0.45)' : 'var(--border-subtle)'}`,
-                        cursor: 'pointer',
-                        transition: 'all 0.15s'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleVMSelection(vm.id)}
-                          style={{ width: '16px', height: '16px' }}
-                        />
-                        <div>
-                          <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.92rem' }}>
-                            {vm.name}
-                          </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '2px' }}>
-                            Node: {vm.node_id} • IP: {vm.ip_address} • {vm.cpu_cores} vCPU, {Math.round(vm.ram_mb / 1024)}GB
+                    return (
+                      <label
+                        key={vm.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          padding: '10px 14px',
+                          background: isChecked ? 'var(--navy-light)' : '#ffffff',
+                          borderBottom: isLast ? 'none' : '1px solid var(--border-subtle)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleVMSelection(vm.id)}
+                            style={{ width: '16px', height: '16px', flexShrink: 0 }}
+                          />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.88rem' }}>
+                              {vm.name}
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '1px' }}>
+                              Node: {vm.node_id}, IP: {vm.ip_address || 'Belum ditetapkan'}, {vm.cpu_cores} vCPU, {Math.round(vm.ram_mb / 1024)} GB RAM
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span className={`status-dot ${vm.status === 'RUNNING' ? 'running' : 'stopped'}`}></span>
-                        <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'} style={{ fontSize: '0.72rem' }}>
-                          {vm.hypervisor_type}
-                        </span>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                          <span className={`status-dot ${vm.status === 'RUNNING' ? 'running' : 'stopped'}`} aria-hidden="true" />
+                          <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
+                            {vm.hypervisor_type}
+                          </span>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="modal-footer">
               <button type="button" className="btn btn-secondary" onClick={() => setAssigningUser(null)}>
                 Batal
               </button>
-              <button type="button" className="btn btn-primary" onClick={handleSaveAssignments}>
-                Simpan Penugasan
+              <button type="button" className="btn btn-primary" onClick={handleSaveAssignments} disabled={isSavingAssign || loadingAssigned}>
+                {isSavingAssign ? 'Menyimpan...' : 'Simpan Penugasan'}
               </button>
             </div>
           </div>

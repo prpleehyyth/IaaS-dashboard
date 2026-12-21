@@ -1,25 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Plus,
-  Search,
-  Play,
-  Square,
-  RotateCw,
-  Monitor,
-  Edit3,
-  Trash2,
-  Activity,
-  Disc,
-  Copy,
-  Check,
-  X,
-  HardDrive
-} from 'lucide-react';
+import { RotateCw, Trash2, Copy, Check, X } from 'lucide-react';
 
 export default function VMManagement({
-  vms,
+  vms = [],
   user,
-  clusters,
+  clusters = [],
   fleetTelemetry = {},
   onStartVM,
   onStopVM,
@@ -82,6 +67,7 @@ export default function VMManagement({
   });
 
   const handleAction = async (actionFn, vm) => {
+    if (!actionFn) return;
     setLoadingActionId(vm.id);
     try {
       await actionFn(vm);
@@ -101,10 +87,9 @@ export default function VMManagement({
 
   return (
     <div>
-      {/* Clean Page Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Virtual Machines</h1>
+          <h1 className="page-title">Virtual Machine</h1>
           <p className="page-subtitle">
             Menampilkan <strong>{filteredVMs.length}</strong> dari {vms.length} instance terdaftar
             {' '}({runningCount} berjalan, {stoppedCount} berhenti).
@@ -117,40 +102,31 @@ export default function VMManagement({
             className="btn btn-primary"
             onClick={onOpenCreateModal}
           >
-            <Plus size={15} />
-            <span>Buat VM Baru</span>
+            Buat VM Baru
           </button>
         )}
       </div>
 
-      {/* Modern Toolbar with Quick Status Chips */}
+      {/* Flat Control Bar */}
       <div
-        className="glass-panel"
         style={{
-          padding: '10px 14px',
-          marginBottom: '16px',
+          marginBottom: '14px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '12px'
+          gap: '10px'
         }}
       >
-        <div style={{ position: 'relative', flex: 1, minWidth: '240px', maxWidth: '380px' }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: '220px', maxWidth: '360px' }}>
           <label htmlFor="vm-search-input" className="sr-only">Cari virtual machine</label>
-          <Search
-            size={14}
-            color="#4b5563"
-            aria-hidden="true"
-            style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
-          />
           <input
             id="vm-search-input"
             ref={searchInputRef}
             type="text"
             placeholder="Cari nama VM, IP, OS, atau VMID... (tekan /)"
             className="form-input"
-            style={{ paddingLeft: '32px', paddingRight: searchTerm ? '30px' : '12px', height: '34px', fontSize: '0.82rem' }}
+            style={{ paddingRight: searchTerm ? '38px' : '11px', height: '36px', fontSize: '0.82rem' }}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -161,14 +137,17 @@ export default function VMManagement({
               aria-label="Bersihkan pencarian"
               style={{
                 position: 'absolute',
-                right: '8px',
+                right: '2px',
                 top: '50%',
                 transform: 'translateY(-50%)',
                 border: 'none',
                 background: 'transparent',
-                color: '#4b5563',
+                color: 'var(--text-dim)',
                 display: 'inline-flex',
-                padding: '2px'
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '32px',
+                height: '32px'
               }}
             >
               <X size={13} aria-hidden="true" />
@@ -194,7 +173,7 @@ export default function VMManagement({
               onClick={() => setFilterStatus('RUNNING')}
             >
               <span className="status-dot running" aria-hidden="true" />
-              <span>Running</span>
+              <span>Berjalan</span>
               <span className="filter-chip-count">{runningCount}</span>
             </button>
             <button
@@ -204,7 +183,7 @@ export default function VMManagement({
               onClick={() => setFilterStatus('STOPPED')}
             >
               <span className="status-dot stopped" aria-hidden="true" />
-              <span>Stopped</span>
+              <span>Berhenti</span>
               <span className="filter-chip-count">{stoppedCount}</span>
             </button>
           </div>
@@ -213,7 +192,7 @@ export default function VMManagement({
             <select
               aria-label="Filter cluster"
               className="form-select"
-              style={{ width: 'auto', height: '34px', padding: '0 10px', fontSize: '0.8rem' }}
+              style={{ width: 'auto', height: '36px', padding: '0 10px', fontSize: '0.8rem' }}
               value={filterCluster}
               onChange={(e) => setFilterCluster(e.target.value)}
             >
@@ -226,15 +205,15 @@ export default function VMManagement({
         </div>
       </div>
 
-      {/* Dense Enterprise VM Table */}
+      {/* Primary VM Table */}
       <div className="table-container">
         <table>
           <thead>
             <tr>
               <th>Nama Instance</th>
-              <th>{isAdmin ? 'Platform / Node' : 'Platform'}</th>
+              <th>{isAdmin ? 'Platform / Host' : 'Platform'}</th>
               <th>Alamat IP / MAC</th>
-              <th>Spesifikasi & Beban</th>
+              <th>Spesifikasi &amp; Beban</th>
               <th>Kebijakan Backup</th>
               <th>Status</th>
               <th style={{ textAlign: 'right' }}>Kontrol</th>
@@ -245,26 +224,23 @@ export default function VMManagement({
               <tr>
                 <td colSpan="7" style={{ padding: 0 }}>
                   <div className="empty-state">
-                    <span className="empty-state-icon">
-                      <HardDrive size={22} />
-                    </span>
                     <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.95rem' }}>
                       {vms.length === 0
-                        ? (isAdmin ? 'Belum ada Virtual Machine' : 'Belum ada VM ditugaskan')
+                        ? (isAdmin ? 'Belum ada virtual machine' : 'Belum ada VM ditugaskan')
                         : 'Tidak ada VM yang cocok dengan filter'}
                     </div>
-                    <div style={{ color: 'var(--text-dim)', fontSize: '0.82rem', maxWidth: '380px' }}>
+                    <div style={{ color: 'var(--text-dim)', fontSize: '0.83rem', maxWidth: '400px' }}>
                       {vms.length === 0
                         ? (isAdmin
-                            ? 'Mulai provisioning virtual machine baru pada cluster Proxmox VE atau VMware vSphere Anda.'
-                            : 'Hubungi administrator infrastruktur untuk mendapatkan penugasan akses VM.')
-                        : 'Coba ubah kata kunci pencarian atau reset filter status untuk melihat seluruh instance.'}
+                            ? 'Buat virtual machine baru pada cluster Proxmox VE atau VMware vSphere.'
+                            : 'Hubungi administrator infrastruktur untuk penugasan akses VM.')
+                        : 'Ubah kata kunci pencarian atau atur ulang filter status untuk melihat seluruh instance.'}
                     </div>
                     {hasActiveFilters ? (
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        style={{ marginTop: '4px' }}
+                        style={{ marginTop: '6px' }}
                         onClick={() => {
                           setSearchTerm('');
                           setFilterCluster('ALL');
@@ -278,11 +254,10 @@ export default function VMManagement({
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
-                          style={{ marginTop: '4px' }}
+                          style={{ marginTop: '6px' }}
                           onClick={onOpenCreateModal}
                         >
-                          <Plus size={14} />
-                          <span>Buat VM Baru</span>
+                          Buat VM Baru
                         </button>
                       )
                     )}
@@ -300,8 +275,13 @@ export default function VMManagement({
                   ? vm.backup_provider
                   : (isVMware ? 'NETAPP' : 'PBS');
                 const telem = fleetTelemetry[vm.id];
-                const cpuVal = telem?.cpu_usage_pct ?? 0;
-                const ramVal = telem?.ram_usage_pct ?? 0;
+                const hasTelemetry =
+                  isRunning &&
+                  telem &&
+                  telem.cpu_usage_pct !== undefined &&
+                  telem.ram_usage_pct !== undefined;
+                const cpuVal = hasTelemetry ? telem.cpu_usage_pct : null;
+                const ramVal = hasTelemetry ? telem.ram_usage_pct : null;
 
                 return (
                   <tr key={vm.id}>
@@ -313,8 +293,8 @@ export default function VMManagement({
                       >
                         {vm.name}
                       </button>
-                      <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '1px' }}>
-                        {vm.os_type} {vm.vmid > 0 ? `#${vm.vmid}` : ''}
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', marginTop: '1px' }}>
+                        {vm.os_type || 'Tidak diketahui'}{vm.vmid > 0 ? ` #${vm.vmid}` : ''}
                       </div>
                     </td>
 
@@ -323,46 +303,47 @@ export default function VMManagement({
                         {vm.hypervisor_type}
                       </span>
                       {isAdmin && (
-                        <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: '3px' }}>
-                          {vm.node_name || vm.node_id}
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+                          {vm.node_name || vm.node_id || '-'}
                         </div>
                       )}
                     </td>
 
-                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
+                    <td style={{ fontSize: '0.8rem' }}>
                       {vm.ip_address ? (
                         <button
                           type="button"
                           className="copy-ip-btn"
                           onClick={() => handleCopyIP(vm)}
-                          title="Klik untuk menyalin alamat IP"
+                          aria-label={copiedVmId === vm.id ? `Alamat IP ${vm.ip_address} tersalin` : `Salin alamat IP ${vm.ip_address}`}
+                          title="Salin alamat IP"
                         >
                           <span>{vm.ip_address}</span>
                           {copiedVmId === vm.id ? (
-                            <Check size={12} color="#059669" />
+                            <Check size={12} style={{ color: 'var(--accent-emerald)' }} aria-hidden="true" />
                           ) : (
-                            <Copy size={11} color="#94a3b8" />
+                            <Copy size={11} style={{ color: 'var(--text-dim)' }} aria-hidden="true" />
                           )}
                         </button>
                       ) : (
-                        <div style={{ color: 'var(--text-dim)', fontFamily: 'var(--font-sans)', fontSize: '0.76rem' }}>
+                        <div style={{ color: 'var(--text-dim)', fontSize: '0.78rem' }}>
                           Belum diatur
                         </div>
                       )}
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>{vm.mac_address || '-'}</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>{vm.mac_address || '-'}</div>
                     </td>
 
                     <td>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', fontWeight: 600 }}>
-                        {vm.cpu_cores} vCPU • {Math.round(vm.ram_mb / 1024)} GB • {vm.disk_gb} GB
+                      <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                        {vm.cpu_cores} vCPU / {Math.round(vm.ram_mb / 1024)} GB / {vm.disk_gb} GB
                       </div>
-                      {isRunning && telem && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', fontSize: '0.71rem', fontFamily: 'var(--font-mono)' }}>
-                          <span style={{ color: cpuVal > 80 ? '#dc2626' : 'var(--text-muted)' }}>
+                      {hasTelemetry && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px', fontSize: '0.73rem' }}>
+                          <span style={{ color: cpuVal > 80 ? 'var(--accent-rose)' : 'var(--text-muted)' }}>
                             CPU <strong>{cpuVal}%</strong>
                           </span>
                           <span style={{ color: 'var(--text-dim)' }}>/</span>
-                          <span style={{ color: ramVal > 85 ? '#dc2626' : 'var(--text-muted)' }}>
+                          <span style={{ color: ramVal > 85 ? 'var(--accent-rose)' : 'var(--text-muted)' }}>
                             RAM <strong>{ramVal}%</strong>
                           </span>
                         </div>
@@ -370,23 +351,26 @@ export default function VMManagement({
                     </td>
 
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        {hasBackupAddon ? (
-                          <span className={bMode === 'WARM' ? 'tag-warm' : 'tag-cold'}>
-                            {bMode} • {bProvider}
-                          </span>
-                        ) : (
-                          <span className="tag-neutral">OFF • {bProvider}</span>
-                        )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            fontSize: '0.78rem',
+                            fontWeight: hasBackupAddon ? 600 : 500,
+                            color: hasBackupAddon ? 'var(--text-main)' : 'var(--text-dim)'
+                          }}
+                        >
+                          {hasBackupAddon
+                            ? `${bMode === 'WARM' ? 'Warm' : 'Cold'} (${bProvider})`
+                            : `Nonaktif (${bProvider})`}
+                        </span>
                         {(onOpenBackupModal || onBackupVM) && (
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
                             disabled={isLoading}
                             onClick={() => (onOpenBackupModal ? onOpenBackupModal(vm) : handleAction(onBackupVM, vm))}
-                            style={{ height: '25px', padding: '0 8px', fontSize: '0.72rem' }}
                           >
-                            Restore ({vm.backup_count || 0})
+                            Backup ({vm.backup_count || 0})
                           </button>
                         )}
                       </div>
@@ -394,7 +378,7 @@ export default function VMManagement({
 
                     <td>
                       <span className={`status-pill ${isRunning ? 'running' : 'stopped'}`}>
-                        <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} />
+                        <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} aria-hidden="true" />
                         {vm.status}
                       </span>
                     </td>
@@ -409,8 +393,7 @@ export default function VMManagement({
                             disabled={isLoading}
                             onClick={() => handleAction(onStopVM, vm)}
                           >
-                            <Square size={11} color="#b91c1c" />
-                            <span>Stop</span>
+                            Matikan
                           </button>
                         ) : (
                           <button
@@ -420,16 +403,15 @@ export default function VMManagement({
                             disabled={isLoading}
                             onClick={() => handleAction(onStartVM, vm)}
                           >
-                            <Play size={11} />
-                            <span>Start</span>
+                            Nyalakan
                           </button>
                         )}
 
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          title="Reboot VM"
-                          aria-label={`Reboot VM ${vm.name}`}
+                          title="Mulai ulang VM"
+                          aria-label={`Mulai ulang VM ${vm.name}`}
                           disabled={!isRunning || isLoading}
                           onClick={() => handleAction(onRestartVM, vm)}
                         >
@@ -439,32 +421,27 @@ export default function VMManagement({
                         <button
                           type="button"
                           className="btn btn-console btn-sm"
-                          title={isRunning ? 'Buka Layar Konsol VM (NoVNC / Web Shell)' : 'VM harus menyala untuk konsol'}
+                          title={isRunning ? 'Buka layar konsol VM (NoVNC / Web Shell)' : 'VM harus berjalan untuk membuka konsol'}
                           disabled={!isRunning}
-                          onClick={() => onOpenConsole(vm)}
+                          onClick={() => onOpenConsole && onOpenConsole(vm)}
                         >
-                          <Monitor size={12} aria-hidden="true" />
-                          <span>Konsol</span>
+                          Konsol
                         </button>
 
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          title="Metrik Resource"
-                          aria-label={`Metrik resource ${vm.name}`}
                           onClick={() => onOpenResourceModal && onOpenResourceModal(vm)}
                         >
-                          <Activity size={12} aria-hidden="true" />
+                          Metrik
                         </button>
 
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          title="Rebuild OS"
-                          aria-label={`Rebuild OS ${vm.name}`}
                           onClick={() => onOpenRebuildModal && onOpenRebuildModal(vm)}
                         >
-                          <Disc size={12} aria-hidden="true" />
+                          Rebuild
                         </button>
 
                         {isAdmin && (
@@ -472,18 +449,16 @@ export default function VMManagement({
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"
-                              title="Ubah Spesifikasi VM"
-                              aria-label={`Ubah spesifikasi ${vm.name}`}
-                              onClick={() => onOpenEditModal(vm)}
+                              onClick={() => onOpenEditModal && onOpenEditModal(vm)}
                             >
-                              <Edit3 size={12} aria-hidden="true" />
+                              Ubah
                             </button>
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
                               title="Hapus VM"
                               aria-label={`Hapus VM ${vm.name}`}
-                              onClick={() => onDeleteVM(vm)}
+                              onClick={() => onDeleteVM && onDeleteVM(vm)}
                             >
                               <Trash2 size={12} aria-hidden="true" />
                             </button>

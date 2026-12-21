@@ -1,57 +1,72 @@
-import React, { useState } from 'react';
-import {
-  Sliders,
-  LayoutDashboard,
-  Server,
-  HardDrive,
-  Database,
-  Receipt,
-  Users,
-  LogOut,
-  RefreshCw,
-  Menu,
-  X
-} from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Menu, X } from 'lucide-react';
 
-export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onSwitchRole, onLogout }) {
+export default function Navbar({
+  activeTab,
+  setActiveTab,
+  user,
+  counts = {},
+  onSwitchRole,
+  onLogout,
+  onRefresh,
+  isRefreshing = false,
+}) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isAdmin = (user?.role || '').toUpperCase() === 'ADMIN';
 
-  const displayName = user?.full_name || user?.username || 'User';
-  const initials = displayName
-    .split(/[\s._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join('') || 'U';
+  const displayName = user?.full_name || user?.username || 'Pengguna';
+  const initials =
+    displayName
+      .split(/[\s._-]+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join('') || 'U';
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [mobileMenuOpen]);
 
   const sections = [
     {
       label: 'Operasional',
       items: [
-        { id: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
-        { id: 'vms', label: 'Virtual Machines', icon: HardDrive, badge: typeof counts.vms === 'number' ? counts.vms : undefined },
-        { id: 'backups', label: 'Backup & Restore', icon: Database },
-      ]
+        { id: 'overview', label: 'Ringkasan' },
+        {
+          id: 'vms',
+          label: 'Virtual Machines',
+          badge: typeof counts.vms === 'number' ? counts.vms : undefined,
+        },
+        { id: 'backups', label: 'Backup & Restore' },
+      ],
     },
     ...(isAdmin
       ? [
           {
             label: 'Infrastruktur & Akses',
             items: [
-              { id: 'clusters', label: 'Cluster & Host', icon: Server, badge: typeof counts.clusters === 'number' ? counts.clusters : undefined },
-              { id: 'users', label: 'Pengguna & ACL', icon: Users },
-            ]
+              {
+                id: 'clusters',
+                label: 'Cluster & Host',
+                badge: typeof counts.clusters === 'number' ? counts.clusters : undefined,
+              },
+              { id: 'users', label: 'Pengguna & ACL' },
+            ],
           },
           {
             label: 'Keuangan',
             items: [
-              { id: 'billing', label: 'Laporan Billing', icon: Receipt },
-              { id: 'billing-rates', label: 'Konfigurasi Tarif', icon: Sliders },
-            ]
-          }
+              { id: 'billing', label: 'Laporan Billing' },
+              { id: 'billing-rates', label: 'Konfigurasi Tarif' },
+            ],
+          },
         ]
-      : [])
+      : []),
   ];
 
   const handleSelectTab = (id) => {
@@ -61,7 +76,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
 
   return (
     <>
-      {/* Desktop Left Sidebar */}
+      {/* Desktop Naval Hull Command Sidebar */}
       <aside className="sidebar" aria-label="Menu navigasi konsol">
         <div className="sidebar-brand">
           <div className="sidebar-logo-box">
@@ -72,9 +87,10 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
               height="22"
             />
           </div>
+          <span className="sidebar-brand-divider" aria-hidden="true" />
           <div>
             <div className="sidebar-brand-title">IaaS Console</div>
-            <div className="sidebar-brand-sub">PT PAL Indonesia</div>
+            <div className="sidebar-brand-sub">Private Cloud</div>
           </div>
         </div>
 
@@ -83,7 +99,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
             <div key={sec.label}>
               <div className="sidebar-section-label">{sec.label}</div>
               <div className="sidebar-group">
-                {sec.items.map(({ id, label, icon: Icon, badge }) => (
+                {sec.items.map(({ id, label, badge }) => (
                   <button
                     key={id}
                     type="button"
@@ -91,7 +107,6 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
                     aria-current={activeTab === id ? 'page' : undefined}
                     onClick={() => handleSelectTab(id)}
                   >
-                    <Icon size={15} aria-hidden="true" />
                     <span>{label}</span>
                     {badge !== undefined && (
                       <span className="sidebar-link-badge">{badge}</span>
@@ -105,15 +120,15 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
 
         <div className="sidebar-footer">
           <div className="sidebar-user-row">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
-              <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              <span className="sidebar-avatar" aria-hidden="true">
+                {initials}
+              </span>
               <div style={{ minWidth: 0 }}>
                 <div className="sidebar-user-name" title={displayName}>
                   {displayName}
                 </div>
-                <div className="sidebar-user-handle">
-                  @{user?.username}
-                </div>
+                <div className="sidebar-user-handle">@{user?.username}</div>
               </div>
             </div>
             <span className="sidebar-user-role">{user?.role}</span>
@@ -125,8 +140,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
               onClick={onSwitchRole}
               title={isAdmin ? 'Beralih ke akun Operator' : 'Beralih ke akun Admin'}
             >
-              <RefreshCw size={12} aria-hidden="true" />
-              <span>{isAdmin ? 'Operator' : 'Admin'}</span>
+              Ke {isAdmin ? 'Operator' : 'Admin'}
             </button>
             <button
               type="button"
@@ -134,8 +148,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
               onClick={onLogout}
               title="Keluar dari sesi"
             >
-              <LogOut size={12} aria-hidden="true" />
-              <span>Keluar</span>
+              Keluar
             </button>
           </div>
         </div>
@@ -143,17 +156,25 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
 
       {/* Mobile Header & Drawer */}
       <div className="mobile-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           <div className="sidebar-logo-box">
             <img
               src="/pt-pal-logo.png"
               alt="PT PAL Indonesia"
               width="91"
               height="20"
-              style={{ height: '20px', width: 'auto' }}
+              style={{ height: '20px', width: 'auto', objectFit: 'contain' }}
             />
           </div>
-          <span style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-main)' }}>
+          <span className="sidebar-brand-divider" aria-hidden="true" />
+          <span
+            style={{
+              fontWeight: 700,
+              fontSize: '0.86rem',
+              color: 'var(--text-main)',
+              whiteSpace: 'nowrap',
+            }}
+          >
             IaaS Console
           </span>
         </div>
@@ -162,15 +183,20 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
           className="sidebar-util-btn mobile-menu-btn"
           aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
           aria-expanded={mobileMenuOpen}
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          aria-controls="mobile-nav-drawer"
+          onClick={() => setMobileMenuOpen((open) => !open)}
         >
-          {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+          {mobileMenuOpen ? (
+            <X size={18} aria-hidden="true" />
+          ) : (
+            <Menu size={18} aria-hidden="true" />
+          )}
         </button>
       </div>
 
       {mobileMenuOpen && (
-        <nav className="mobile-drawer" aria-label="Navigasi seluler">
-          {sections.flatMap((s) => s.items).map(({ id, label, icon: Icon }) => (
+        <nav id="mobile-nav-drawer" className="mobile-drawer" aria-label="Navigasi seluler">
+          {sections.flatMap((s) => s.items).map(({ id, label, badge }) => (
             <button
               key={id}
               type="button"
@@ -178,11 +204,26 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
               aria-current={activeTab === id ? 'page' : undefined}
               onClick={() => handleSelectTab(id)}
             >
-              <Icon size={15} aria-hidden="true" />
               <span>{label}</span>
+              {badge !== undefined && (
+                <span className="sidebar-link-badge">{badge}</span>
+              )}
             </button>
           ))}
-          <div style={{ display: 'flex', gap: '8px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)', marginTop: '6px' }}>
+          <div className="mobile-drawer-footer">
+            {onRefresh && (
+              <button
+                type="button"
+                className="sidebar-util-btn"
+                disabled={isRefreshing}
+                onClick={() => {
+                  onRefresh();
+                  setMobileMenuOpen(false);
+                }}
+              >
+                {isRefreshing ? 'Menyinkronkan...' : 'Muat Ulang'}
+              </button>
+            )}
             <button
               type="button"
               className="sidebar-util-btn"
@@ -191,8 +232,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
                 setMobileMenuOpen(false);
               }}
             >
-              <RefreshCw size={12} aria-hidden="true" />
-              <span>Ke {isAdmin ? 'Operator' : 'Admin'}</span>
+              Ke {isAdmin ? 'Operator' : 'Admin'}
             </button>
             <button
               type="button"
@@ -202,8 +242,7 @@ export default function Navbar({ activeTab, setActiveTab, user, counts = {}, onS
                 setMobileMenuOpen(false);
               }}
             >
-              <LogOut size={12} aria-hidden="true" />
-              <span>Keluar</span>
+              Keluar
             </button>
           </div>
         </nav>

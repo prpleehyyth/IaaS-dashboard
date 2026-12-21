@@ -1,22 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  X, 
-  Activity, 
-  Cpu, 
-  Database, 
-  HardDrive, 
-  Wifi, 
-  Clock, 
-  RefreshCw, 
-  AlertCircle, 
-  TrendingUp, 
-  BarChart2, 
-  PieChart, 
-  ArrowDown, 
-  ArrowUp,
-  Maximize2,
-  CheckCircle2
-} from 'lucide-react';
+import { X, RefreshCw } from 'lucide-react';
 import { api } from '../api/client';
 
 export default function VMResourceModal({ vm, onClose }) {
@@ -25,27 +8,28 @@ export default function VMResourceModal({ vm, onClose }) {
   const [error, setError] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [history, setHistory] = useState([]);
-  const [activeMetricTab, setActiveMetricTab] = useState('all'); // 'all' | 'cpu' | 'ram' | 'network'
+  const [activeMetricTab, setActiveMetricTab] = useState('all'); // 'all' | 'cpu' | 'ram'
   const prevNetRef = useRef({ in: 0, out: 0, time: Date.now() });
   const [netRates, setNetRates] = useState({ rxRate: 0, txRate: 0 });
 
-  // Initialize baseline history points
   useEffect(() => {
-    if (!vm) return;
-    const initialPoints = [];
-    const now = Date.now();
-    for (let i = 10; i >= 0; i--) {
-      const t = new Date(now - i * 3500);
-      const timeStr = t.toTimeString().slice(0, 8);
-      initialPoints.push({
-        time: timeStr,
-        cpu: vm.status === 'RUNNING' ? Math.max(5, Math.min(100, Math.round(15 + Math.sin(i) * 8))) : 0,
-        ram: vm.status === 'RUNNING' ? Math.max(10, Math.min(100, Math.round(25 + Math.cos(i) * 5))) : 0,
-        rx: 0,
-        tx: 0
-      });
-    }
-    setHistory(initialPoints);
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  // Reset telemetry history when switching VM (no synthetic baseline data)
+  useEffect(() => {
+    setTelemetry(null);
+    setHistory([]);
+    setNetRates({ rxRate: 0, txRate: 0 });
+    prevNetRef.current = { in: 0, out: 0, time: Date.now() };
+    setLoading(true);
+    setError('');
   }, [vm?.id]);
 
   const fetchTelemetry = async () => {
@@ -55,7 +39,6 @@ export default function VMResourceModal({ vm, onClose }) {
       setTelemetry(data);
       setError('');
 
-      // Calculate instantaneous network rates (KB/s)
       const now = Date.now();
       const elapsedSec = (now - prevNetRef.current.time) / 1000;
       if (elapsedSec > 0 && prevNetRef.current.in > 0) {
@@ -68,7 +51,6 @@ export default function VMResourceModal({ vm, onClose }) {
       }
       prevNetRef.current = { in: data.net_in_bytes || 0, out: data.net_out_bytes || 0, time: now };
 
-      // Append to live historical diagram stream
       const timeLabel = new Date().toTimeString().slice(0, 8);
       const isRunning = vm.status === 'RUNNING';
       const newPoint = {
@@ -81,9 +63,8 @@ export default function VMResourceModal({ vm, onClose }) {
 
       setHistory(prev => {
         const next = [...prev, newPoint];
-        return next.slice(-20); // Keep last 20 snapshots
+        return next.slice(-20);
       });
-
     } catch (err) {
       console.warn('Telemetry fetch error:', err);
       setError(err.message || 'Gagal memuat telemetri resource VM');
@@ -94,17 +75,20 @@ export default function VMResourceModal({ vm, onClose }) {
 
   useEffect(() => {
     fetchTelemetry();
-    if (!autoRefresh) return;
+    if (!autoRefresh) return undefined;
     const interval = setInterval(fetchTelemetry, 3500);
     return () => clearInterval(interval);
   }, [vm, autoRefresh]);
 
   const isRunning = vm?.status === 'RUNNING';
-  const cpuPct = telemetry?.cpu_usage_pct || 0;
-  const ramPct = telemetry?.ram_usage_pct || 0;
-  const diskPct = telemetry?.disk_usage_pct || 0;
+  const hasTelemetry = telemetry !== null;
+  const cpuPct = hasTelemetry ? (telemetry.cpu_usage_pct || 0) : 0;
+  const ramPct = hasTelemetry ? (telemetry.ram_usage_pct || 0) : 0;
+  const diskPct = hasTelemetry ? (telemetry.disk_usage_pct || 0) : 0;
 
   const formatUptime = (seconds) => {
+    if (!hasTelemetry && loading) return 'Memuat...';
+    if (!hasTelemetry) return '-';
     if (!seconds || seconds <= 0) return 'Nonaktif / Stopped';
     const hrs = Math.floor(seconds / 3600);
     const mins = Math.floor((seconds % 3600) / 60);
@@ -115,32 +99,36 @@ export default function VMResourceModal({ vm, onClose }) {
   };
 
   const formatBytes = (bytes) => {
+    if (!hasTelemetry) return '-';
     if (!bytes || bytes <= 0) return '0 KB';
     if (bytes >= 1024 * 1024 * 1024) return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
     if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     return (bytes / 1024).toFixed(0) + ' KB';
   };
 
-  // Helper for rendering SVG Circular Donut Radial Gauge
-  const renderRadialGauge = (pct, color, size = 110, strokeWidth = 9, label = '', sublabel = '') => {
+  const renderRadialGauge = (pct, color, size = 96, strokeWidth = 8, label = '', isAvailable = true) => {
     const radius = (size - strokeWidth) / 2;
     const circumference = 2 * Math.PI * radius;
-    const validPct = Math.max(0, Math.min(100, pct));
+    const validPct = isAvailable ? Math.max(0, Math.min(100, pct)) : 0;
     const offset = circumference - (validPct / 100) * circumference;
 
     return (
-      <div style={{ position: 'relative', width: size, height: size, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-          {/* Background circle track */}
+      <div style={{ position: 'relative', width: size, height: size, margin: '8px auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg
+          width={size}
+          height={size}
+          role="img"
+          aria-label={isAvailable ? `${label}: ${validPct.toFixed(1)}%` : `${label}: belum tersedia`}
+          style={{ transform: 'rotate(-90deg)' }}
+        >
           <circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
             fill="transparent"
-            stroke="#e2e8f0"
+            stroke="#dce2ea"
             strokeWidth={strokeWidth}
           />
-          {/* Animated active stroke */}
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -151,15 +139,15 @@ export default function VMResourceModal({ vm, onClose }) {
             strokeDasharray={circumference}
             strokeDashoffset={offset}
             strokeLinecap="round"
-            style={{ transition: 'stroke-dashoffset 0.8s ease, stroke 0.3s ease' }}
+            style={{ transition: 'stroke-dashoffset 0.5s ease' }}
           />
         </svg>
         <div style={{ position: 'absolute', textAlign: 'center', pointerEvents: 'none' }}>
-          <div style={{ fontSize: size > 90 ? '1.25rem' : '1.05rem', fontWeight: 900, color: 'var(--text-main)', lineHeight: 1.1 }}>
-            {pct > 100 ? `${pct}%` : `${validPct.toFixed(1)}%`}
+          <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.1 }}>
+            {!isAvailable ? '-' : (pct > 100 ? `${pct}%` : `${validPct.toFixed(1)}%`)}
           </div>
           {label && (
-            <div style={{ fontSize: '0.66rem', color: 'var(--text-dim)', fontWeight: 700, textTransform: 'none', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)', fontWeight: 600, marginTop: '2px' }}>
               {label}
             </div>
           )}
@@ -168,26 +156,26 @@ export default function VMResourceModal({ vm, onClose }) {
     );
   };
 
-  // Helper for generating smooth SVG Area/Line Chart from data points
-  const renderAreaChart = (data, dataKey, strokeColor, fillColor, gradientId, yMax = 100, unit = '%') => {
+  const renderAreaChart = (data, dataKey, strokeColor, gradientId, chartLabel, yMax = 100, unit = '%') => {
     const svgWidth = 620;
-    const svgHeight = 160;
-    const padTop = 18;
-    const padBottom = 28;
+    const svgHeight = 148;
+    const padTop = 14;
+    const padBottom = 26;
     const padLeft = 42;
-    const padRight = 16;
+    const padRight = 14;
     const chartW = svgWidth - padLeft - padRight;
     const chartH = svgHeight - padTop - padBottom;
 
     if (!data || data.length < 2) {
       return (
-        <div style={{ height: svgHeight, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)', fontSize: '0.85rem' }}>
-          Mengumpulkan data telemetri...
+        <div style={{ height: 112, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)', fontSize: '0.82rem' }}>
+          {loading
+            ? 'Memuat data telemetri...'
+            : 'Menunggu sampel telemetri berikutnya untuk membentuk grafik tren...'}
         </div>
       );
     }
 
-    // Determine scale
     let maxVal = yMax;
     data.forEach(d => {
       if (d[dataKey] > maxVal) maxVal = Math.ceil(d[dataKey] * 1.15);
@@ -200,7 +188,6 @@ export default function VMResourceModal({ vm, onClose }) {
       return { x, y, val: d[dataKey], time: d.time };
     });
 
-    // Build SVG Path string
     let pathD = `M ${coords[0].x} ${coords[0].y}`;
     for (let i = 1; i < coords.length; i++) {
       const prev = coords[i - 1];
@@ -214,15 +201,19 @@ export default function VMResourceModal({ vm, onClose }) {
 
     return (
       <div style={{ width: '100%', overflowX: 'auto' }}>
-        <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
+        <svg
+          viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+          role="img"
+          aria-label={`Grafik tren ${chartLabel}`}
+          style={{ width: '100%', height: 'auto', display: 'block' }}
+        >
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={fillColor} stopOpacity="0.45" />
-              <stop offset="100%" stopColor={fillColor} stopOpacity="0.02" />
+              <stop offset="0%" stopColor={strokeColor} stopOpacity="0.16" />
+              <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
-          {/* Grid lines and Y labels */}
           {[0, 25, 50, 75, 100].map(pct => {
             const y = padTop + chartH - (pct / 100) * chartH;
             return (
@@ -232,15 +223,15 @@ export default function VMResourceModal({ vm, onClose }) {
                   y1={y}
                   x2={svgWidth - padRight}
                   y2={y}
-                  stroke="#e2e8f0"
-                  strokeDasharray="4 4"
+                  stroke="#dce2ea"
+                  strokeDasharray="3 3"
                   strokeWidth="1"
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 3}
                   textAnchor="end"
-                  fill="#94a3b8"
+                  fill="#4b5563"
                   fontSize="9.5"
                   fontWeight="600"
                 >
@@ -250,29 +241,17 @@ export default function VMResourceModal({ vm, onClose }) {
             );
           })}
 
-          {/* Area fill */}
           <path d={areaD} fill={`url(#${gradientId})`} />
 
-          {/* Trend line */}
           <path
             d={pathD}
             fill="none"
             stroke={strokeColor}
-            strokeWidth="2.5"
+            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
-          {/* Pulsing indicator on the latest real-time point */}
-          <circle
-            cx={lastCoord.x}
-            cy={lastCoord.y}
-            r="6"
-            fill={strokeColor}
-            opacity="0.3"
-            className="spin"
-            style={{ animationDuration: '2s' }}
-          />
           <circle
             cx={lastCoord.x}
             cy={lastCoord.y}
@@ -282,20 +261,21 @@ export default function VMResourceModal({ vm, onClose }) {
             strokeWidth="2"
           />
 
-          {/* X Axis Timeline Labels */}
-          {coords.filter((_, idx) => idx % Math.ceil(coords.length / 5) === 0 || idx === coords.length - 1).map((c, i) => (
-            <text
-              key={i}
-              x={c.x}
-              y={svgHeight - 6}
-              textAnchor="middle"
-              fill="#94a3b8"
-              fontSize="9"
-              fontWeight="600"
-            >
-              {c.time}
-            </text>
-          ))}
+          {coords
+            .filter((_, idx) => idx % Math.ceil(coords.length / 5) === 0 || idx === coords.length - 1)
+            .map((c, i) => (
+              <text
+                key={i}
+                x={c.x}
+                y={svgHeight - 6}
+                textAnchor="middle"
+                fill="#4b5563"
+                fontSize="9.5"
+                fontWeight="500"
+              >
+                {c.time}
+              </text>
+            ))}
         </svg>
       </div>
     );
@@ -303,333 +283,283 @@ export default function VMResourceModal({ vm, onClose }) {
 
   return (
     <div className="modal-overlay">
-      <div className="modal-content" style={{ maxWidth: '780px', width: '95%' }}>
+      <div
+        className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="resource-modal-title"
+        style={{ maxWidth: '780px', width: '95%' }}
+      >
         {/* Header */}
-        <div className="modal-header" style={{ borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ 
-              width: '36px', 
-              height: '36px', 
-              borderRadius: '4px', 
-              background: isRunning ? '#ecfdf5' : '#f3f5f8', 
-              border: `1px solid ${isRunning ? '#bbf7d0' : 'var(--border-subtle)'}`,
-              color: isRunning ? '#166534' : 'var(--text-dim)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <Activity size={18} aria-hidden="true" />
+        <div className="modal-header">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h2 id="resource-modal-title" style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+                Monitor Resource VM
+              </h2>
+              <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} aria-hidden="true" />
+              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: isRunning ? 'var(--accent-emerald)' : 'var(--text-dim)' }}>
+                {vm?.status}
+              </span>
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)' }}>Live Resource Telemetry Diagram</h2>
-                <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`}></span>
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: isRunning ? '#059669' : 'var(--text-dim)', letterSpacing: '0.04em' }}>
-                  {vm?.status}
-                </span>
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                VM: <strong style={{ color: 'var(--text-main)' }}>{vm?.name}</strong> • Node: <strong style={{ color: '#1e3a8a' }}>{vm?.node_name || vm?.node_id}</strong> • Hypervisor: <span style={{ color: 'var(--navy-primary)', fontWeight: 600 }}>{vm?.hypervisor_type}</span>
-              </div>
-            </div>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '2px' }}>
+              <strong style={{ color: 'var(--text-main)' }}>{vm?.name}</strong>, Node {vm?.node_name || vm?.node_id} ({vm?.hypervisor_type})
+            </p>
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} style={{ padding: '6px' }} title="Tutup Monitor" aria-label="Tutup monitor resource">
-            <X size={16} aria-hidden="true" />
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onClose}
+            style={{ padding: '6px', minWidth: '34px', minHeight: '34px' }}
+            title="Tutup Monitor"
+            aria-label="Tutup monitor resource"
+          >
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="modal-body" style={{ padding: '20px 24px' }}>
+        <div className="modal-body">
           {error && (
-            <div className="error-banner" style={{ marginBottom: '16px' }}>
-              <AlertCircle size={15} />
+            <div className="error-banner" role="alert" style={{ marginBottom: '16px' }}>
               <span>{error}</span>
             </div>
           )}
 
-          {/* Top Radial Diagram Rings Grid */}
-          <div style={{ 
-            display: 'grid', 
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', 
-            gap: '14px', 
-            marginBottom: '20px' 
+          {/* Top Operational Telemetry Strip (Flat, zero nested cards) */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+            gap: '20px',
+            paddingBottom: '18px',
+            borderBottom: '1px solid var(--border-subtle)',
+            marginBottom: '18px'
           }}>
-            {/* 1. CPU Gauge Card */}
-            <div className="glass-panel" style={{ padding: '16px', textAlign: 'center', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 700, color: '#1e3a8a' }}>
-                  <Cpu size={15} />
-                  <span>CPU UTILIZATION</span>
-                </div>
-                <span style={{ 
-                  fontSize: '0.7rem', 
-                  fontWeight: 700, 
-                  padding: '2px 8px', 
-                  borderRadius: '6px',
-                  background: cpuPct > 80 ? '#fef2f2' : '#f0fdf4',
-                  color: cpuPct > 80 ? '#dc2626' : '#15803d',
-                  border: `1px solid ${cpuPct > 80 ? '#fecaca' : '#bbf7d0'}`
-                }}>
-                  {cpuPct > 80 ? 'Heavy Load' : 'Normal'}
+            {/* 1. CPU */}
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                  Penggunaan CPU
                 </span>
+                {cpuPct > 80 && (
+                  <span style={{ fontSize: '0.73rem', fontWeight: 600, color: 'var(--accent-rose)' }}>
+                    Beban tinggi
+                  </span>
+                )}
               </div>
-              
+
               {renderRadialGauge(
-                isRunning ? cpuPct : 0, 
-                cpuPct > 80 ? '#dc2626' : '#2563eb', 
-                96, 
-                8, 
-                'vCPU', 
-                `${vm?.cpu_cores} Core`
+                isRunning ? cpuPct : 0,
+                cpuPct > 80 ? '#991b1b' : '#0b3d91',
+                96,
+                8,
+                'vCPU',
+                hasTelemetry || !isRunning
               )}
 
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '8px' }}>
-                Alokasi: <strong style={{ color: 'var(--text-main)' }}>{vm?.cpu_cores} vCPU Core</strong>
+              <div style={{ fontSize: '0.76rem', color: 'var(--text-dim)' }}>
+                Alokasi: <strong style={{ color: 'var(--text-main)' }}>{vm?.cpu_cores} vCPU</strong>
               </div>
             </div>
 
-            {/* 2. RAM Gauge Card */}
-            <div className="glass-panel" style={{ padding: '16px', textAlign: 'center', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                  <Database size={15} />
-                  <span>MEMORY (RAM)</span>
-                </div>
-                <span style={{ 
-                  fontSize: '0.7rem', 
-                  fontWeight: 700, 
-                  padding: '2px 8px', 
-                  borderRadius: '6px',
-                  background: ramPct > 85 ? '#fef2f2' : '#eff6ff',
-                  color: ramPct > 85 ? '#dc2626' : '#1d4ed8',
-                  border: `1px solid ${ramPct > 85 ? '#fecaca' : '#bfdbfe'}`
-                }}>
-                  {isRunning ? `${telemetry?.ram_usage_mb || 0} MB` : '0 MB'}
+            {/* 2. RAM */}
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                  Penggunaan RAM
+                </span>
+                <span style={{ fontSize: '0.74rem', fontWeight: 600, color: ramPct > 85 ? 'var(--accent-rose)' : 'var(--text-muted)' }}>
+                  {!hasTelemetry && isRunning ? '-' : (isRunning ? `${telemetry?.ram_usage_mb || 0} MB` : '0 MB')}
                 </span>
               </div>
 
               {renderRadialGauge(
-                isRunning ? ramPct : 0, 
-                ramPct > 85 ? '#dc2626' : '#10b981', 
-                96, 
-                8, 
-                'RAM', 
-                `${vm?.ram_mb} MB`
+                isRunning ? ramPct : 0,
+                ramPct > 85 ? '#991b1b' : '#334155',
+                96,
+                8,
+                'RAM',
+                hasTelemetry || !isRunning
               )}
 
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '8px' }}>
+              <div style={{ fontSize: '0.76rem', color: 'var(--text-dim)' }}>
                 Kapasitas: <strong style={{ color: 'var(--text-main)' }}>{vm?.ram_mb} MB ({Math.round((vm?.ram_mb || 0) / 1024)} GB)</strong>
               </div>
             </div>
 
-            {/* 3. Storage & Network Card */}
-            <div className="glass-panel" style={{ padding: '16px', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            {/* 3. Storage & Network */}
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                    <HardDrive size={15} />
-                    <span>STORAGE DRIVE</span>
-                  </div>
-                  <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)' }}>{diskPct}%</strong>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                    Kapasitas Disk
+                  </span>
+                  <strong style={{ fontSize: '0.84rem', color: 'var(--text-main)' }}>
+                    {hasTelemetry ? `${diskPct}%` : '-'}
+                  </strong>
                 </div>
 
                 <div style={{ width: '100%', height: '6px', background: '#e5eaf0', borderRadius: '2px', overflow: 'hidden', marginBottom: '6px' }}>
-                  <div style={{ 
-                    width: `${Math.min(diskPct, 100)}%`, 
-                    height: '100%', 
-                    background: '#4b5563',
+                  <div style={{
+                    width: `${Math.min(diskPct, 100)}%`,
+                    height: '100%',
+                    background: 'var(--navy-primary)',
                     borderRadius: '2px'
                   }} />
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', marginBottom: '14px' }}>
-                  {telemetry?.disk_usage_gb !== undefined ? `${telemetry.disk_usage_gb} GB terpakai dari ${vm?.disk_gb} GB` : `Alokasi disk ${vm?.disk_gb} GB`}
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                  {telemetry?.disk_usage_gb !== undefined
+                    ? `${telemetry.disk_usage_gb} GB terpakai dari ${vm?.disk_gb} GB`
+                    : `Alokasi disk ${vm?.disk_gb} GB`}
                 </div>
               </div>
 
-              {/* Network Throughput Flow */}
-              <div style={{ paddingTop: '10px', borderTop: '1px solid #f1f5f9' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                    <Wifi size={13} />
-                    <span>NETWORK I/O</span>
-                  </div>
-                  <span style={{ fontSize: '0.72rem', color: isRunning ? '#15803d' : '#94a3b8', fontWeight: 700 }}>
-                    {isRunning ? 'Connected' : 'Offline'}
+              <div style={{ paddingTop: '12px', marginTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                    Lalu Lintas Jaringan
+                  </span>
+                  <span style={{ fontSize: '0.74rem', color: isRunning ? 'var(--accent-emerald)' : 'var(--text-dim)', fontWeight: 600 }}>
+                    {isRunning ? 'Terhubung' : 'Offline'}
                   </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  <div style={{ background: '#f8fafc', padding: '6px 8px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.66rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <ArrowDown size={10} color="#0284c7" /> RX Inbound
-                    </div>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>Masuk (RX)</div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>
                       {formatBytes(telemetry?.net_in_bytes)}
                     </div>
+                    {netRates.rxRate > 0 && (
+                      <div style={{ fontSize: '0.71rem', color: 'var(--text-dim)' }}>{netRates.rxRate} KB/s</div>
+                    )}
                   </div>
-                  <div style={{ background: '#f8fafc', padding: '6px 8px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.66rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <ArrowUp size={10} color="#16a34a" /> TX Outbound
-                    </div>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', fontFamily: 'var(--font-mono)' }}>
+                  <div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>Keluar (TX)</div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>
                       {formatBytes(telemetry?.net_out_bytes)}
                     </div>
+                    {netRates.txRate > 0 && (
+                      <div style={{ fontSize: '0.71rem', color: 'var(--text-dim)' }}>{netRates.txRate} KB/s</div>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Main Interactive Live Diagram Chart Panel */}
-          <div className="glass-panel" style={{ padding: '18px 20px', border: '1px solid var(--border-subtle)', borderRadius: '6px', marginBottom: '18px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <TrendingUp size={18} color="#1e3a8a" />
-                <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                  Diagram Tren Real-Time (Live Wave Timeline)
-                </h3>
-              </div>
+          {/* Live Trend Chart Section (Flat, zero nested panel) */}
+          <div style={{ paddingBottom: '16px', borderBottom: '1px solid var(--border-subtle)', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
+              <h3 style={{ fontSize: '0.94rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+                Tren Penggunaan Real-Time
+              </h3>
 
-              {/* Chart Tabs */}
-              <div style={{ display: 'flex', gap: '4px', background: '#f1f5f9', padding: '3px', borderRadius: '4px' }}>
-                <button
-                  type="button"
-                  onClick={() => setActiveMetricTab('all')}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    background: activeMetricTab === 'all' ? '#ffffff' : 'transparent',
-                    color: activeMetricTab === 'all' ? '#1e3a8a' : '#64748b',
-                    boxShadow: 'none'
-                  }}
-                >
-                  CPU & RAM
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveMetricTab('cpu')}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    background: activeMetricTab === 'cpu' ? '#ffffff' : 'transparent',
-                    color: activeMetricTab === 'cpu' ? '#2563eb' : '#64748b',
-                    boxShadow: 'none'
-                  }}
-                >
-                  CPU Only
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveMetricTab('ram')}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    background: activeMetricTab === 'ram' ? '#ffffff' : 'transparent',
-                    color: activeMetricTab === 'ram' ? '#059669' : '#64748b',
-                    boxShadow: 'none'
-                  }}
-                >
-                  RAM Only
-                </button>
+              <div className="filter-chip-group" role="tablist" aria-label="Pilih metrik grafik">
+                {[
+                  { id: 'all', label: 'CPU & RAM' },
+                  { id: 'cpu', label: 'CPU' },
+                  { id: 'ram', label: 'RAM' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeMetricTab === tab.id}
+                    className={`filter-chip ${activeMetricTab === tab.id ? 'active' : ''}`}
+                    onClick={() => setActiveMetricTab(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Live Chart Legend */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '18px', marginBottom: '10px', fontSize: '0.76rem' }}>
+            {/* Chart Legend */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '8px', fontSize: '0.78rem', flexWrap: 'wrap' }}>
               {(activeMetricTab === 'all' || activeMetricTab === 'cpu') && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ width: '12px', height: '3px', background: '#2563eb', borderRadius: '2px', display: 'inline-block' }}></span>
-                  <span style={{ fontWeight: 600, color: '#334155' }}>CPU Load:</span>
-                  <strong style={{ color: 'var(--navy-primary)' }}>{isRunning ? `${cpuPct}%` : '0%'}</strong>
+                  <span style={{ width: '12px', height: '3px', background: '#0b3d91', borderRadius: '1px', display: 'inline-block' }} aria-hidden="true" />
+                  <span style={{ color: 'var(--text-muted)' }}>CPU:</span>
+                  <strong style={{ color: 'var(--navy-primary)' }}>
+                    {!hasTelemetry && isRunning ? '-' : (isRunning ? `${cpuPct}%` : '0%')}
+                  </strong>
                 </div>
               )}
               {(activeMetricTab === 'all' || activeMetricTab === 'ram') && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ width: '12px', height: '3px', background: '#10b981', borderRadius: '2px', display: 'inline-block' }}></span>
-                  <span style={{ fontWeight: 600, color: '#334155' }}>RAM Usage:</span>
-                  <strong style={{ color: '#166534' }}>{isRunning ? `${ramPct}%` : '0%'}</strong>
+                  <span style={{ width: '12px', height: '3px', background: '#334155', borderRadius: '1px', display: 'inline-block' }} aria-hidden="true" />
+                  <span style={{ color: 'var(--text-muted)' }}>RAM:</span>
+                  <strong style={{ color: 'var(--text-main)' }}>
+                    {!hasTelemetry && isRunning ? '-' : (isRunning ? `${ramPct}%` : '0%')}
+                  </strong>
                 </div>
               )}
-              <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: 'var(--text-dim)' }}>
-                Interval Sampling: 3.5 Detik
+              <span style={{ marginLeft: 'auto', fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+                Interval sampling: 3,5 detik
               </span>
             </div>
 
-            {/* Rendered SVG Diagram */}
             {activeMetricTab === 'cpu' && (
-              renderAreaChart(history, 'cpu', '#2563eb', '#3b82f6', 'cpuGrad', Math.max(100, Math.ceil(cpuPct * 1.1)), '%')
+              renderAreaChart(history, 'cpu', '#0b3d91', 'cpuGrad', 'CPU', Math.max(100, Math.ceil(cpuPct * 1.1)), '%')
             )}
             {activeMetricTab === 'ram' && (
-              renderAreaChart(history, 'ram', '#10b981', '#34d399', 'ramGrad', 100, '%')
+              renderAreaChart(history, 'ram', '#334155', 'ramGrad', 'RAM', 100, '%')
             )}
             {activeMetricTab === 'all' && (
-              <div style={{ position: 'relative' }}>
-                {renderAreaChart(history, 'cpu', '#2563eb', '#3b82f6', 'cpuCombinedGrad', Math.max(100, Math.ceil(cpuPct * 1.1)), '%')}
-                <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
-                  {renderAreaChart(history, 'ram', '#10b981', '#34d399', 'ramCombinedGrad', 100, '%')}
+              <div>
+                {renderAreaChart(history, 'cpu', '#0b3d91', 'cpuCombinedGrad', 'CPU', Math.max(100, Math.ceil(cpuPct * 1.1)), '%')}
+                <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
+                  {renderAreaChart(history, 'ram', '#334155', 'ramCombinedGrad', 'RAM', 100, '%')}
                 </div>
               </div>
             )}
           </div>
 
-          {/* System Uptime & Refresh Control Bar */}
-          <div style={{ 
-            background: '#f8fafc', 
-            border: '1px solid var(--border-subtle)', 
-            padding: '12px 16px', 
-            borderRadius: '6px', 
+          {/* Uptime & Refresh Control Bar (Flat) */}
+          <div style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '12px'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Clock size={16} color="#1e3a8a" />
-              <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', fontWeight: 600 }}>SYSTEM UPTIME</div>
-                <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                  {formatUptime(telemetry?.uptime_seconds)}
-                </div>
+            <div>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', fontWeight: 500 }}>Uptime Sistem</div>
+              <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>
+                {formatUptime(telemetry?.uptime_seconds)}
               </div>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-muted)', cursor: 'pointer' }}>
-                <input 
-                  type="checkbox" 
-                  checked={autoRefresh} 
-                  onChange={(e) => setAutoRefresh(e.target.checked)} 
+              <label
+                htmlFor="resource-auto-refresh"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-muted)' }}
+              >
+                <input
+                  id="resource-auto-refresh"
+                  type="checkbox"
+                  checked={autoRefresh}
+                  onChange={(e) => setAutoRefresh(e.target.checked)}
                 />
-                <span>Auto-refresh (3.5s)</span>
+                <span>Pembaruan otomatis (3,5 dtk)</span>
               </label>
-              <button 
-                className="btn btn-secondary btn-sm" 
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
                 onClick={fetchTelemetry}
                 disabled={loading}
+                style={{ padding: '6px', minWidth: '34px', minHeight: '34px' }}
                 title="Perbarui telemetri sekarang"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                aria-label="Perbarui telemetri sekarang"
               >
-                <RefreshCw size={13} className={loading ? 'spin' : ''} />
-                <span>Refresh</span>
+                <RefreshCw size={14} className={loading ? 'spin' : ''} aria-hidden="true" />
               </button>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="modal-footer" style={{ borderTop: '1px solid var(--border-subtle)', padding: '12px 24px' }}>
+        <div className="modal-footer">
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
             Tutup Monitor
           </button>
