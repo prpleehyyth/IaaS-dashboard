@@ -15,6 +15,7 @@ export default function VMManagement({
   onOpenRebuildModal,
   onOpenResourceModal,
   onOpenBackupModal,
+  onOpenMigrateModal,
   onNavigateVM,
   onBackupVM,
   onDeleteVM
@@ -49,7 +50,8 @@ export default function VMManagement({
   }, []);
 
   const runningCount = vms.filter((v) => v.status === 'RUNNING').length;
-  const stoppedCount = vms.filter((v) => v.status !== 'RUNNING').length;
+  const migratingCount = vms.filter((v) => v.status === 'MIGRATING').length;
+  const stoppedCount = vms.filter((v) => v.status !== 'RUNNING' && v.status !== 'MIGRATING').length;
 
   const filteredVMs = vms.filter((vm) => {
     const q = searchTerm.trim().toLowerCase();
@@ -62,7 +64,11 @@ export default function VMManagement({
     const matchesCluster = filterCluster === 'ALL' || vm.cluster_id === filterCluster;
     const matchesStatus =
       filterStatus === 'ALL' ||
-      (filterStatus === 'RUNNING' ? vm.status === 'RUNNING' : vm.status !== 'RUNNING');
+      (filterStatus === 'RUNNING'
+        ? vm.status === 'RUNNING'
+        : filterStatus === 'MIGRATING'
+          ? vm.status === 'MIGRATING'
+          : vm.status !== 'RUNNING' && vm.status !== 'MIGRATING');
     return matchesSearch && matchesCluster && matchesStatus;
   });
 
@@ -92,7 +98,7 @@ export default function VMManagement({
           <h1 className="page-title">Virtual Machine</h1>
           <p className="page-subtitle">
             Menampilkan <strong>{filteredVMs.length}</strong> dari {vms.length} instance terdaftar
-            {' '}({runningCount} berjalan, {stoppedCount} berhenti).
+            {' '}({runningCount} berjalan, {stoppedCount} berhenti{migratingCount > 0 ? `, ${migratingCount} migrasi` : ''}).
           </p>
         </div>
 
@@ -186,6 +192,18 @@ export default function VMManagement({
               <span>Berhenti</span>
               <span className="filter-chip-count">{stoppedCount}</span>
             </button>
+            {migratingCount > 0 && (
+              <button
+                type="button"
+                className={`filter-chip ${filterStatus === 'MIGRATING' ? 'active' : ''}`}
+                aria-pressed={filterStatus === 'MIGRATING'}
+                onClick={() => setFilterStatus('MIGRATING')}
+              >
+                <span className="status-dot" style={{ background: 'var(--navy-primary)' }} aria-hidden="true" />
+                <span>Migrasi</span>
+                <span className="filter-chip-count">{migratingCount}</span>
+              </button>
+            )}
           </div>
 
           {isAdmin && clusters.length > 1 && (
@@ -267,8 +285,10 @@ export default function VMManagement({
             ) : (
               filteredVMs.map((vm) => {
                 const isRunning = vm.status === 'RUNNING';
+                const isMigrating = vm.status === 'MIGRATING';
                 const isVMware = vm.hypervisor_type === 'VMWARE';
                 const isLoading = loadingActionId === vm.id;
+                const lockTitle = 'Tidak tersedia saat VM sedang dimigrasi';
                 const bMode = (vm.backup_mode || 'NONE').toUpperCase();
                 const hasBackupAddon = bMode === 'WARM' || bMode === 'COLD';
                 const bProvider = vm.backup_provider && vm.backup_provider !== 'NONE'
@@ -367,7 +387,8 @@ export default function VMManagement({
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            disabled={isLoading}
+                            disabled={isLoading || isMigrating}
+                            title={isMigrating ? lockTitle : 'Kelola backup VM'}
                             onClick={() => (onOpenBackupModal ? onOpenBackupModal(vm) : handleAction(onBackupVM, vm))}
                           >
                             Backup ({vm.backup_count || 0})
@@ -377,10 +398,28 @@ export default function VMManagement({
                     </td>
 
                     <td>
-                      <span className={`status-pill ${isRunning ? 'running' : 'stopped'}`}>
-                        <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} aria-hidden="true" />
-                        {vm.status}
-                      </span>
+                      {isMigrating ? (
+                        <span
+                          className="status-pill"
+                          style={{
+                            background: 'var(--navy-light)',
+                            color: 'var(--navy-primary)',
+                            border: '1px solid var(--navy-border)',
+                          }}
+                        >
+                          <span
+                            className="status-dot"
+                            style={{ background: 'var(--navy-primary)' }}
+                            aria-hidden="true"
+                          />
+                          MIGRATING
+                        </span>
+                      ) : (
+                        <span className={`status-pill ${isRunning ? 'running' : 'stopped'}`}>
+                          <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} aria-hidden="true" />
+                          {vm.status}
+                        </span>
+                      )}
                     </td>
 
                     <td style={{ textAlign: 'right' }}>
@@ -389,8 +428,8 @@ export default function VMManagement({
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            title="Matikan VM"
-                            disabled={isLoading}
+                            title={isMigrating ? lockTitle : 'Matikan VM'}
+                            disabled={isLoading || isMigrating}
                             onClick={() => handleAction(onStopVM, vm)}
                           >
                             Matikan
@@ -399,8 +438,8 @@ export default function VMManagement({
                           <button
                             type="button"
                             className="btn btn-success btn-sm"
-                            title="Nyalakan VM"
-                            disabled={isLoading}
+                            title={isMigrating ? lockTitle : 'Nyalakan VM'}
+                            disabled={isLoading || isMigrating}
                             onClick={() => handleAction(onStartVM, vm)}
                           >
                             Nyalakan
@@ -410,9 +449,9 @@ export default function VMManagement({
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          title="Mulai ulang VM"
+                          title={isMigrating ? lockTitle : 'Mulai ulang VM'}
                           aria-label={`Mulai ulang VM ${vm.name}`}
-                          disabled={!isRunning || isLoading}
+                          disabled={!isRunning || isLoading || isMigrating}
                           onClick={() => handleAction(onRestartVM, vm)}
                         >
                           <RotateCw size={12} className={isLoading ? 'spin' : ''} aria-hidden="true" />
@@ -421,8 +460,14 @@ export default function VMManagement({
                         <button
                           type="button"
                           className="btn btn-console btn-sm"
-                          title={isRunning ? 'Buka layar konsol VM (NoVNC / Web Shell)' : 'VM harus berjalan untuk membuka konsol'}
-                          disabled={!isRunning}
+                          title={
+                            isMigrating
+                              ? lockTitle
+                              : isRunning
+                                ? 'Buka layar konsol VM (NoVNC / Web Shell)'
+                                : 'VM harus berjalan untuk membuka konsol'
+                          }
+                          disabled={!isRunning || isMigrating}
                           onClick={() => onOpenConsole && onOpenConsole(vm)}
                         >
                           Konsol
@@ -439,6 +484,8 @@ export default function VMManagement({
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
+                          title={isMigrating ? lockTitle : 'Rebuild OS VM'}
+                          disabled={isMigrating}
                           onClick={() => onOpenRebuildModal && onOpenRebuildModal(vm)}
                         >
                           Rebuild
@@ -449,6 +496,17 @@ export default function VMManagement({
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"
+                              title={isMigrating ? lockTitle : 'Migrasi VM ke cluster atau hypervisor lain'}
+                              disabled={isLoading || isMigrating}
+                              onClick={() => onOpenMigrateModal && onOpenMigrateModal(vm)}
+                            >
+                              Migrate
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              title={isMigrating ? lockTitle : 'Ubah spesifikasi VM'}
+                              disabled={isMigrating}
                               onClick={() => onOpenEditModal && onOpenEditModal(vm)}
                             >
                               Ubah
@@ -456,8 +514,9 @@ export default function VMManagement({
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
-                              title="Hapus VM"
+                              title={isMigrating ? lockTitle : 'Hapus VM'}
                               aria-label={`Hapus VM ${vm.name}`}
+                              disabled={isMigrating}
                               onClick={() => onDeleteVM && onDeleteVM(vm)}
                             >
                               <Trash2 size={12} aria-hidden="true" />

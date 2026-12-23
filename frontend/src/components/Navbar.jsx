@@ -55,6 +55,14 @@ export default function Navbar({
                 label: 'Cluster & Host',
                 badge: typeof counts.clusters === 'number' ? counts.clusters : undefined,
               },
+              {
+                id: 'migrations',
+                label: 'Migrations',
+                badge:
+                  typeof counts.activeMigrations === 'number' && counts.activeMigrations > 0
+                    ? counts.activeMigrations
+                    : undefined,
+              },
               { id: 'users', label: 'Pengguna & ACL' },
             ],
           },
@@ -104,6 +112,11 @@ export default function Navbar({
                     key={id}
                     type="button"
                     className={`sidebar-link ${activeTab === id ? 'active' : ''}`}
+                    style={
+                      activeTab === id
+                        ? { boxShadow: 'inset 2px 0 0 var(--navy-primary)' }
+                        : undefined
+                    }
                     aria-current={activeTab === id ? 'page' : undefined}
                     onClick={() => handleSelectTab(id)}
                   >
@@ -201,6 +214,11 @@ export default function Navbar({
               key={id}
               type="button"
               className={`sidebar-link ${activeTab === id ? 'active' : ''}`}
+              style={
+                activeTab === id
+                  ? { boxShadow: 'inset 2px 0 0 var(--navy-primary)' }
+                  : undefined
+              }
               aria-current={activeTab === id ? 'page' : undefined}
               onClick={() => handleSelectTab(id)}
             >

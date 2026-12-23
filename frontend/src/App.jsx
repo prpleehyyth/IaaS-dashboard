@@ -15,9 +15,11 @@ import RebuildVMModal from './components/RebuildVMModal';
 import VMResourceModal from './components/VMResourceModal';
 import VMBackupModal from './components/VMBackupModal';
 import BackupCenter from './components/BackupCenter';
+import MigrationCenter from './components/MigrationCenter';
+import MigrateVMModal from './components/MigrateVMModal';
 import VMDetail from './components/VMDetail';
 import ClusterDetail from './components/ClusterDetail';
-import { api } from './api/client';
+import { api, migrationsAPI } from './api/client';
 
 export default function App() {
   const [user, setUser] = useState(api.getUser());
@@ -51,6 +53,9 @@ export default function App() {
   const [rebuildVM, setRebuildVM] = useState(null);
   const [resourceVM, setResourceVM] = useState(null);
   const [backupModalVM, setBackupModalVM] = useState(null);
+  const [migrateVM, setMigrateVM] = useState(null);
+  const [selectedMigrationId, setSelectedMigrationId] = useState(null);
+  const [activeMigrationCount, setActiveMigrationCount] = useState(0);
 
   // Notification Toast
   const [toast, setToast] = useState(null);
@@ -83,7 +88,7 @@ export default function App() {
       setClusters(isAdmin && Array.isArray(clusterData) ? clusterData : []);
       if (
         !isAdmin &&
-        (['clusters', 'users', 'billing-rates', 'billing'].includes(activeTabRef.current) ||
+        (['clusters', 'migrations', 'users', 'billing-rates', 'billing'].includes(activeTabRef.current) ||
           selectedClusterIdRef.current)
       ) {
         setActiveTab('overview');
@@ -111,14 +116,25 @@ export default function App() {
       setRebuildVM((prev) =>
         prev ? uniqueVMs.find((v) => v.id === prev.id) || prev : null
       );
+      setMigrateVM((prev) =>
+        prev ? uniqueVMs.find((v) => v.id === prev.id) || prev : null
+      );
 
       if (api.isAdmin()) {
-        const [tenantData, userData] = await Promise.all([
+        const [tenantData, userData, migResp] = await Promise.all([
           api.getTenants(),
           api.getUsers(),
+          migrationsAPI.list().catch(() => null),
         ]);
         setTenants(Array.isArray(tenantData) ? tenantData : []);
         setUsers(Array.isArray(userData) ? userData : []);
+        const migList = Array.isArray(migResp) ? migResp : migResp?.migrations || [];
+        const activeMigs = migList.filter(
+          (m) => !['COMPLETED', 'FAILED', 'CANCELLED'].includes((m.state || '').toUpperCase())
+        ).length;
+        setActiveMigrationCount(activeMigs);
+      } else {
+        setActiveMigrationCount(0);
       }
 
       // Fetch live telemetry for VMs
@@ -160,10 +176,11 @@ export default function App() {
       else if (rebuildVM) setRebuildVM(null);
       else if (resourceVM) setResourceVM(null);
       else if (backupModalVM) setBackupModalVM(null);
+      else if (migrateVM) setMigrateVM(null);
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [isCreateModalOpen, editingVM, rebuildVM, resourceVM, backupModalVM]);
+  }, [isCreateModalOpen, editingVM, rebuildVM, resourceVM, backupModalVM, migrateVM]);
 
   useEffect(() => {
     if (api.isAuthenticated()) {
@@ -184,6 +201,8 @@ export default function App() {
       setRebuildVM(null);
       setResourceVM(null);
       setBackupModalVM(null);
+      setMigrateVM(null);
+      setSelectedMigrationId(null);
       showToast('Sesi Anda telah berakhir (batas 15 menit). Silakan masuk kembali.', 'error');
     };
     window.addEventListener('auth:expired', handleAuthExpired);
@@ -233,6 +252,8 @@ export default function App() {
       setRebuildVM(null);
       setResourceVM(null);
       setBackupModalVM(null);
+      setMigrateVM(null);
+      setSelectedMigrationId(null);
 
       await loadData();
       showToast(
@@ -352,6 +373,7 @@ export default function App() {
   const tabLabels = {
     overview: 'Ringkasan Sistem',
     clusters: 'Cluster & Host',
+    migrations: 'Migrations',
     vms: 'Virtual Machines',
     backups: 'Backup & Restore',
     users: 'Pengguna & ACL',
@@ -376,7 +398,11 @@ export default function App() {
           setActiveTab(tab);
         }}
         user={user}
-        counts={{ vms: vms.length, clusters: clusters.length }}
+        counts={{
+          vms: vms.length,
+          clusters: clusters.length,
+          activeMigrations: activeMigrationCount,
+        }}
         onSwitchRole={handleSwitchRole}
         onLogout={handleLogout}
         onRefresh={handleManualRefresh}
@@ -483,6 +509,12 @@ export default function App() {
               onOpenRebuildModal={(vm) => setRebuildVM(vm)}
               onOpenResourceModal={(vm) => setResourceVM(vm)}
               onOpenBackupModal={(vm) => setBackupModalVM(vm)}
+              onOpenMigrateModal={(vm) => setMigrateVM(vm)}
+              onNavigateMigrations={() => {
+                setSelectedVMId(null);
+                setSelectedClusterId(null);
+                setActiveTab('migrations');
+              }}
               onDeleteVM={(vm) => {
                 handleDeleteVM(vm);
                 setSelectedVMId(null);
@@ -542,6 +574,18 @@ export default function App() {
                 />
               )}
 
+              {activeTab === 'migrations' && user?.role === 'ADMIN' && (
+                <MigrationCenter
+                  clusters={clusters}
+                  vms={vms}
+                  initialMigrationId={selectedMigrationId}
+                  onClearInitialMigration={() => setSelectedMigrationId(null)}
+                  onNavigateVM={(vid) => setSelectedVMId(vid)}
+                  onRefresh={loadData}
+                  showToast={showToast}
+                />
+              )}
+
               {activeTab === 'vms' && (
                 <VMManagement
                   vms={vms}
@@ -557,6 +601,7 @@ export default function App() {
                   onOpenRebuildModal={(vm) => setRebuildVM(vm)}
                   onOpenResourceModal={(vm) => setResourceVM(vm)}
                   onOpenBackupModal={(vm) => setBackupModalVM(vm)}
+                  onOpenMigrateModal={(vm) => setMigrateVM(vm)}
                   onNavigateVM={(vid) => setSelectedVMId(vid)}
                   onBackupVM={handleBackupVM}
                   onDeleteVM={handleDeleteVM}
@@ -661,6 +706,23 @@ export default function App() {
           user={user}
           onClose={() => setBackupModalVM(null)}
           onBackupSuccess={() => loadData()}
+          showToast={showToast}
+        />
+      )}
+
+      {migrateVM && (
+        <MigrateVMModal
+          vm={migrateVM}
+          clusters={clusters}
+          onClose={() => setMigrateVM(null)}
+          onMigrationCreated={(createdJob) => {
+            setMigrateVM(null);
+            setSelectedVMId(null);
+            setSelectedClusterId(null);
+            setSelectedMigrationId(createdJob?.id || null);
+            setActiveTab('migrations');
+            loadData();
+          }}
           showToast={showToast}
         />
       )}

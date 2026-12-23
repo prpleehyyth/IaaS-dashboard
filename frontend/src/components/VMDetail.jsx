@@ -12,6 +12,8 @@ export default function VMDetail({
   onOpenRebuildModal,
   onOpenResourceModal,
   onOpenBackupModal,
+  onOpenMigrateModal,
+  onNavigateMigrations,
   onDeleteVM,
   onRefresh,
   showToast
@@ -208,7 +210,9 @@ export default function VMDetail({
   }
 
   const isRunning = vm.status === 'RUNNING';
+  const isMigrating = vm.status === 'MIGRATING';
   const isVMware = vm.hypervisor_type === 'VMWARE';
+  const lockTitle = 'Tidak tersedia saat VM sedang dimigrasi';
   const hasCpuTelemetry = isRunning && telemetry && telemetry.cpu_usage_pct !== undefined && telemetry.cpu_usage_pct !== null;
   const hasRamTelemetry = isRunning && telemetry && telemetry.ram_usage_pct !== undefined && telemetry.ram_usage_pct !== null;
   const cpuUsage = hasCpuTelemetry ? telemetry.cpu_usage_pct : null;
@@ -309,7 +313,8 @@ export default function VMDetail({
             <button
               type="button"
               className="btn btn-danger btn-sm"
-              disabled={actionLoading}
+              disabled={actionLoading || isMigrating}
+              title={isMigrating ? lockTitle : 'Matikan VM'}
               onClick={() => handlePowerAction('stop')}
             >
               Matikan
@@ -318,7 +323,8 @@ export default function VMDetail({
             <button
               type="button"
               className="btn btn-success btn-sm"
-              disabled={actionLoading}
+              disabled={actionLoading || isMigrating}
+              title={isMigrating ? lockTitle : 'Nyalakan VM'}
               onClick={() => handlePowerAction('start')}
             >
               Nyalakan
@@ -328,7 +334,8 @@ export default function VMDetail({
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            disabled={!isRunning || actionLoading}
+            disabled={!isRunning || actionLoading || isMigrating}
+            title={isMigrating ? lockTitle : 'Mulai ulang VM'}
             onClick={() => handlePowerAction('restart')}
           >
             Mulai Ulang
@@ -337,6 +344,8 @@ export default function VMDetail({
           <button
             type="button"
             className="btn btn-secondary btn-sm"
+            disabled={isMigrating}
+            title={isMigrating ? lockTitle : 'Kelola backup VM'}
             onClick={() => (onOpenBackupModal ? onOpenBackupModal(vm) : setActiveTab('backups'))}
           >
             Backup ({backups.length})
@@ -345,6 +354,8 @@ export default function VMDetail({
           <button
             type="button"
             className="btn btn-secondary btn-sm"
+            disabled={isMigrating}
+            title={isMigrating ? lockTitle : 'Rebuild OS VM'}
             onClick={() => onOpenRebuildModal && onOpenRebuildModal(vm)}
           >
             Rebuild OS
@@ -361,7 +372,8 @@ export default function VMDetail({
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            disabled={!isRunning}
+            disabled={!isRunning || isMigrating}
+            title={isMigrating ? lockTitle : 'Buka konsol VM'}
             onClick={() => onOpenConsole && onOpenConsole(vm)}
           >
             Konsol
@@ -372,6 +384,18 @@ export default function VMDetail({
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
+                disabled={isMigrating || actionLoading}
+                title={isMigrating ? lockTitle : 'Migrasi VM ke cluster atau hypervisor lain'}
+                onClick={() => onOpenMigrateModal && onOpenMigrateModal(vm)}
+              >
+                Migrate
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={isMigrating}
+                title={isMigrating ? lockTitle : 'Ubah spesifikasi VM'}
                 onClick={() => onOpenEditModal && onOpenEditModal(vm)}
               >
                 Ubah Spesifikasi
@@ -380,8 +404,9 @@ export default function VMDetail({
               <button
                 type="button"
                 className="btn btn-danger btn-sm"
+                disabled={isMigrating}
                 onClick={() => onDeleteVM && onDeleteVM(vm)}
-                title="Hapus Virtual Machine"
+                title={isMigrating ? lockTitle : 'Hapus Virtual Machine'}
                 aria-label={`Hapus virtual machine ${vm.name}`}
               >
                 <Trash2 size={13} aria-hidden="true" />
@@ -391,15 +416,65 @@ export default function VMDetail({
         </div>
       </div>
 
+      {isMigrating && (
+        <div
+          role="status"
+          style={{
+            background: 'var(--navy-light)',
+            border: '1px solid var(--navy-border)',
+            borderTop: '3px solid var(--navy-primary)',
+            borderRadius: '4px',
+            padding: '12px 16px',
+            marginBottom: '16px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ fontSize: '0.83rem', color: 'var(--text-main)' }}>
+            <strong>Migrasi Sedang Berjalan:</strong> Kontrol daya, backup, edit spesifikasi, dan penghapusan VM dikunci sementara hingga proses migrasi selesai atau dibatalkan.
+          </div>
+          {isAdmin && onNavigateMigrations && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={onNavigateMigrations}
+            >
+              Pantau di Migration Center
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Editorial VM Identity Header */}
       <div className="page-header" style={{ alignItems: 'center' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <h1 className="page-title" style={{ margin: 0 }}>{vm.name}</h1>
-            <span className={`status-pill ${isRunning ? 'running' : 'stopped'}`}>
-              <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} aria-hidden="true" />
-              {vm.status}
-            </span>
+            {isMigrating ? (
+              <span
+                className="status-pill"
+                style={{
+                  background: 'var(--navy-light)',
+                  color: 'var(--navy-primary)',
+                  border: '1px solid var(--navy-border)',
+                }}
+              >
+                <span
+                  className="status-dot"
+                  style={{ background: 'var(--navy-primary)' }}
+                  aria-hidden="true"
+                />
+                MIGRATING
+              </span>
+            ) : (
+              <span className={`status-pill ${isRunning ? 'running' : 'stopped'}`}>
+                <span className={`status-dot ${isRunning ? 'running' : 'stopped'}`} aria-hidden="true" />
+                {vm.status}
+              </span>
+            )}
             <span className={isVMware ? 'badge-vmware' : 'badge-proxmox'}>
               {vm.hypervisor_type}
             </span>
@@ -755,7 +830,8 @@ export default function VMDetail({
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            disabled={restoringBackupId === b.id}
+                            disabled={restoringBackupId === b.id || isMigrating}
+                            title={isMigrating ? lockTitle : 'Pulihkan snapshot'}
                             onClick={() => setConfirmRestoreBackup(b)}
                           >
                             {restoringBackupId === b.id ? 'Memulihkan...' : 'Pulihkan'}
@@ -764,8 +840,9 @@ export default function VMDetail({
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
+                              disabled={isMigrating}
                               onClick={() => handleDeleteBackupInline(b)}
-                              title="Hapus snapshot"
+                              title={isMigrating ? lockTitle : 'Hapus snapshot'}
                               aria-label={`Hapus snapshot ${b.snapshot_name}`}
                             >
                               <Trash2 size={12} aria-hidden="true" />
