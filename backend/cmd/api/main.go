@@ -34,6 +34,10 @@ func main() {
 	}
 	defer db.Close()
 
+	if err := database.EnsureMigrationSchema(db); err != nil {
+		log.Printf("Warning: EnsureMigrationSchema returned an error: %v", err)
+	}
+
 	redisClient, err := database.ConnectRedis(cfg.RedisAddr, cfg.RedisPassword)
 	if err != nil {
 		log.Fatalf("Fatal: Unable to connect to Redis: %v", err)
@@ -48,6 +52,7 @@ func main() {
 	consoleService := services.NewConsoleService(db, redisClient, driverFactory, vmService)
 	meteringService := services.NewMeteringService(db)
 	userService := services.NewUserService(db, redisClient)
+	migrationService := services.NewMigrationService(db, redisClient, driverFactory, cfg)
 
 	// 4. Handlers
 	authHandler := handlers.NewAuthHandler(authService)
@@ -57,14 +62,16 @@ func main() {
 	tenantHandler := handlers.NewTenantHandler(db)
 	meteringHandler := handlers.NewMeteringHandler(meteringService)
 	userHandler := handlers.NewUserHandler(userService)
+	migrationHandler := handlers.NewMigrationHandler(migrationService, redisClient, cfg.JWTSecret)
 
 	// Rate limiter for authentication (max 10 login attempts per minute per IP)
 	loginLimiter := middleware.NewLoginRateLimiter(10, 1*time.Minute)
 
-	// 5. Background Workers (Metering, Real-Time Hypervisor Status Sync & Auto-Backup Scheduler)
+	// 5. Background Workers (Metering, Real-Time Hypervisor Status Sync, Auto-Backup Scheduler & Migration Crash Recovery)
 	go startMeteringWorker(db)
 	go startLiveVMStatusSyncWorker(vmService)
 	go startAutoBackupWorker(vmService)
+	go migrationService.Orchestrator().RecoverInProgressMigrations(context.Background())
 
 	// 6. Router Setup
 	r := gin.Default()
@@ -95,6 +102,8 @@ func main() {
 	r.POST("/api/v1/auth/login", loginLimiter.Middleware(), authHandler.Login)
 	r.GET("/api/v1/vms/:id/console/ws", consoleHandler.HandleConsoleWebSocket)
 	r.GET("/api/v1/vms/:id/console/vnc", consoleHandler.HandleVNCWebSocket)
+	r.GET("/api/v1/migrations/:id/ws", migrationHandler.HandleMigrationWebSocket)
+	r.POST("/api/v1/migration-workers/:id/heartbeat", migrationHandler.WorkerHeartbeat)
 
 	// Authenticated Routes
 	api := r.Group("/api/v1")
@@ -159,6 +168,18 @@ func main() {
 			adminOnly.PUT("/users/:id/vms", userHandler.AssignVMs)
 			adminOnly.GET("/users/:id/vms", userHandler.GetUserVMs)
 			adminOnly.DELETE("/users/:id", userHandler.DeleteUser)
+
+			// Cross-Hypervisor VM Migration Engine (Admin Only)
+			adminOnly.POST("/migrations/preflight", migrationHandler.Preflight)
+			adminOnly.POST("/migrations", migrationHandler.CreateMigration)
+			adminOnly.GET("/migrations", migrationHandler.ListMigrations)
+			adminOnly.GET("/migrations/:id", migrationHandler.GetMigrationDetail)
+			adminOnly.POST("/migrations/:id/cutover", migrationHandler.TriggerCutover)
+			adminOnly.POST("/migrations/:id/cancel", migrationHandler.CancelMigration)
+			adminOnly.POST("/migrations/:id/cleanup-source", migrationHandler.CleanupSourceVM)
+			adminOnly.GET("/migration-workers", migrationHandler.ListWorkers)
+			adminOnly.POST("/migration-workers", migrationHandler.RegisterWorker)
+			adminOnly.DELETE("/migration-workers/:id", migrationHandler.DeleteWorker)
 
 			// System Reset (Admin Only)
 			adminOnly.POST("/system/reset-virgin", clusterHandler.ResetVirgin)

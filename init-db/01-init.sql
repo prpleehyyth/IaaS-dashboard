@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS virtual_machines (
     node_id VARCHAR(50) REFERENCES nodes(id),
     hypervisor_type VARCHAR(20) NOT NULL CHECK (hypervisor_type IN ('VMWARE', 'PROXMOX')),
     name VARCHAR(100) NOT NULL,
-    status VARCHAR(20) DEFAULT 'RUNNING' CHECK (status IN ('RUNNING', 'STOPPED', 'STARTING', 'STOPPING', 'ERROR')),
+    status VARCHAR(20) DEFAULT 'RUNNING' CHECK (status IN ('RUNNING', 'STOPPED', 'STARTING', 'STOPPING', 'ERROR', 'MIGRATING')),
     cpu_cores INT NOT NULL DEFAULT 2,
     ram_mb INT NOT NULL DEFAULT 4096,
     disk_gb INT NOT NULL DEFAULT 50,
@@ -197,6 +197,110 @@ CREATE TABLE IF NOT EXISTS billing_rates (
 INSERT INTO billing_rates (id, currency, cpu_rate_hourly, ram_rate_hourly, storage_rate_hourly, network_rate_hourly)
 VALUES ('default', 'IDR', 250.00, 100.00, 1.50, 50.00)
 ON CONFLICT (id) DO NOTHING;
+
+-- =========================================================================
+-- 10. CROSS-HYPERVISOR VM MIGRATION ENGINE (Veeam-Style: Proxmox <-> VMware)
+-- =========================================================================
+
+-- 10a. Migration Workers Registry (Data Movers per Cluster)
+CREATE TABLE IF NOT EXISTS migration_workers (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    cluster_id VARCHAR(50) REFERENCES clusters(id) ON DELETE CASCADE,
+    node_id VARCHAR(50) REFERENCES nodes(id) ON DELETE SET NULL,
+    name VARCHAR(100) NOT NULL,
+    worker_type VARCHAR(30) NOT NULL CHECK (worker_type IN ('PROXMOX_VM', 'VMWARE_PROXY', 'CONTAINER')),
+    endpoint_url VARCHAR(255) NOT NULL,
+    worker_vmid INT DEFAULT 0,
+    auth_token_hash VARCHAR(255) NOT NULL,
+    status VARCHAR(20) DEFAULT 'ONLINE' CHECK (status IN ('ONLINE', 'BUSY', 'OFFLINE')),
+    max_concurrent_jobs INT DEFAULT 2,
+    active_jobs INT DEFAULT 0,
+    last_heartbeat_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 10b. Master VM Migration Jobs
+CREATE TABLE IF NOT EXISTS vm_migrations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    vm_id UUID REFERENCES virtual_machines(id) ON DELETE SET NULL,
+    tenant_id UUID REFERENCES tenants(id) ON DELETE CASCADE,
+    initiated_by UUID REFERENCES users(id) ON DELETE SET NULL,
+
+    -- Source & Target Topology
+    source_cluster_id VARCHAR(50) NOT NULL,
+    source_node_id VARCHAR(50) NOT NULL,
+    source_hypervisor VARCHAR(20) NOT NULL,
+    source_vmid INT NOT NULL,
+    source_vm_status VARCHAR(20) DEFAULT 'RUNNING',
+    source_cleaned_up BOOLEAN DEFAULT false,
+
+    target_cluster_id VARCHAR(50) NOT NULL,
+    target_node_id VARCHAR(50) NOT NULL,
+    target_hypervisor VARCHAR(20) NOT NULL,
+    target_vmid INT DEFAULT 0,
+    target_storage VARCHAR(120) NOT NULL,
+    target_network_mapping JSONB DEFAULT '{}'::jsonb,
+    disk_bus_override VARCHAR(30) DEFAULT '',
+
+    -- Mode & Policy
+    migration_mode VARCHAR(20) NOT NULL CHECK (migration_mode IN ('COLD', 'WARM')),
+    auto_cutover BOOLEAN DEFAULT true,
+    keep_source_vm BOOLEAN DEFAULT true,
+    bandwidth_limit_mbps INT DEFAULT 0,
+
+    -- State Machine & Telemetry
+    state VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+    progress_pct NUMERIC(5, 2) DEFAULT 0.0,
+    bytes_total BIGINT DEFAULT 0,
+    bytes_transferred BIGINT DEFAULT 0,
+    transfer_speed_mbps NUMERIC(8, 2) DEFAULT 0.0,
+    eta_seconds INT DEFAULT 0,
+    error_message TEXT DEFAULT '',
+
+    -- Cutover & Rollback Tracking
+    cbt_change_id VARCHAR(255) DEFAULT '',
+    worker_id UUID REFERENCES migration_workers(id) ON DELETE SET NULL,
+    started_at TIMESTAMP WITH TIME ZONE,
+    cutover_started_at TIMESTAMP WITH TIME ZONE,
+    completed_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 10c. Per-Disk Transfer Progress & Block Hash Checkpoints
+CREATE TABLE IF NOT EXISTS vm_migration_disks (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    migration_id UUID REFERENCES vm_migrations(id) ON DELETE CASCADE,
+    disk_index INT NOT NULL,
+    source_disk_path VARCHAR(255) NOT NULL,
+    target_disk_path VARCHAR(255) DEFAULT '',
+    size_bytes BIGINT NOT NULL,
+    transferred_bytes BIGINT DEFAULT 0,
+    bus_type_target VARCHAR(30) DEFAULT 'scsi',
+    cbt_change_id VARCHAR(255) DEFAULT '',
+    block_hashes_path VARCHAR(255) DEFAULT '',
+    status VARCHAR(20) DEFAULT 'PENDING'
+);
+
+-- 10d. Step-by-Step Migration Execution Logs
+CREATE TABLE IF NOT EXISTS vm_migration_logs (
+    id BIGSERIAL PRIMARY KEY,
+    migration_id UUID REFERENCES vm_migrations(id) ON DELETE CASCADE,
+    phase VARCHAR(30) NOT NULL,
+    level VARCHAR(10) DEFAULT 'INFO',
+    message TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Migration Engine Indexes
+CREATE INDEX IF NOT EXISTS idx_migration_workers_cluster ON migration_workers(cluster_id);
+CREATE INDEX IF NOT EXISTS idx_migration_workers_status ON migration_workers(status);
+CREATE INDEX IF NOT EXISTS idx_vm_migrations_vm ON vm_migrations(vm_id);
+CREATE INDEX IF NOT EXISTS idx_vm_migrations_tenant ON vm_migrations(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_vm_migrations_state ON vm_migrations(state);
+CREATE INDEX IF NOT EXISTS idx_vm_migrations_created ON vm_migrations(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_vm_migration_disks_mig ON vm_migration_disks(migration_id);
+CREATE INDEX IF NOT EXISTS idx_vm_migration_logs_mig ON vm_migration_logs(migration_id, created_at);
 
 -- Clusters, Nodes, Virtual Machines, Activity Logs, and User Assignments are 100% VIRGIN (0 records).
 
