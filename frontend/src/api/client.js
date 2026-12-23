@@ -366,4 +366,83 @@ class ApiClient {
 }
 
 export const api = new ApiClient();
+
+// Cross-Hypervisor VM Migration Engine API
+export const migrationsAPI = {
+  async preflight(payload) {
+    return api.request('/migrations/preflight', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async create(payload) {
+    return api.request('/migrations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async list(params = {}) {
+    const qs = new URLSearchParams();
+    if (params.state && params.state !== 'ALL') qs.append('state', params.state);
+    if (params.status && params.status !== 'ALL') qs.append('status', params.status);
+    if (params.cluster_id && params.cluster_id !== 'ALL') qs.append('cluster_id', params.cluster_id);
+    if (params.tenant_id && params.tenant_id !== 'ALL') qs.append('tenant_id', params.tenant_id);
+    if (params.vm_id) qs.append('vm_id', params.vm_id);
+    if (params.limit !== undefined) qs.append('limit', String(params.limit));
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return api.request(`/migrations${query}`);
+  },
+
+  async getDetail(id) {
+    return api.request(`/migrations/${encodeURIComponent(id)}`);
+  },
+
+  async cutover(id) {
+    return api.request(`/migrations/${encodeURIComponent(id)}/cutover`, {
+      method: 'POST',
+    });
+  },
+
+  async cancel(id) {
+    return api.request(`/migrations/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST',
+    });
+  },
+
+  async cleanupSource(id) {
+    return api.request(`/migrations/${encodeURIComponent(id)}/cleanup-source`, {
+      method: 'POST',
+    });
+  },
+
+  getWebSocketURL(id) {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = window.location.host;
+    const token = api.getToken() || '';
+    return `${proto}//${host}/api/v1/migrations/${encodeURIComponent(id)}/ws?token=${encodeURIComponent(token)}`;
+  },
+};
+
+// Migration Workers Management API
+export const migrationWorkersAPI = {
+  async list() {
+    return api.request('/migration-workers');
+  },
+
+  async register(payload) {
+    return api.request('/migration-workers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async remove(id) {
+    return api.request(`/migration-workers/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+};
+
 export default api;
