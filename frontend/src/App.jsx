@@ -167,16 +167,15 @@ export default function App() {
     await loadData();
   };
 
-  // Close standard modals on Escape key (skip when NoVNC console is active so Esc goes to VM)
+  // Close standard modals on Escape key (skip when NoVNC console is active; MigrateVMModal owns its own Escape guard)
   useEffect(() => {
     const handleEsc = (e) => {
-      if (e.key !== 'Escape' || consoleOpenRef.current) return;
+      if (e.key !== 'Escape' || consoleOpenRef.current || migrateVM) return;
       if (isCreateModalOpen) setIsCreateModalOpen(false);
       else if (editingVM) setEditingVM(null);
       else if (rebuildVM) setRebuildVM(null);
       else if (resourceVM) setResourceVM(null);
       else if (backupModalVM) setBackupModalVM(null);
-      else if (migrateVM) setMigrateVM(null);
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
@@ -373,7 +372,7 @@ export default function App() {
   const tabLabels = {
     overview: 'Ringkasan Sistem',
     clusters: 'Cluster & Host',
-    migrations: 'Migrations',
+    migrations: 'Migrasi VM',
     vms: 'Virtual Machines',
     backups: 'Backup & Restore',
     users: 'Pengguna & ACL',

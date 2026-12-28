@@ -388,7 +388,7 @@ export default function VMDetail({
                 title={isMigrating ? lockTitle : 'Migrasi VM ke cluster atau hypervisor lain'}
                 onClick={() => onOpenMigrateModal && onOpenMigrateModal(vm)}
               >
-                Migrate
+                Migrasi VM
               </button>
 
               <button
@@ -442,7 +442,7 @@ export default function VMDetail({
               className="btn btn-primary btn-sm"
               onClick={onNavigateMigrations}
             >
-              Pantau di Migration Center
+              Pantau di Pusat Migrasi
             </button>
           )}
         </div>

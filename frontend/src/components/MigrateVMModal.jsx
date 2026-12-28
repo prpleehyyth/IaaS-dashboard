@@ -1,4 +1,15 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+/*
+ * Design Read: Multi-step VM Migration Wizard modal for PT PAL Private Cloud
+ * administrators, in maritime-industrial operational-editorial style.
+ * Dial: ENERGY 2 / RHYTHM 2 / MOTION 1 (aligned with DESIGN.md & index.css).
+ * R-04 / R-31 Notes:
+ * - Icons: lucide-react utility glyphs (X, RefreshCw) match existing console
+ *   modals (EditVMModal, VMBackupModal) and carry aria-hidden="true" alongside
+ *   text labels or aria-label.
+ * - Typography & Palette: Plus Jakarta Sans + tabular-nums, flat #FFFFFF
+ *   surface with #D9D4CA hairlines and single PT PAL Maritime Navy (#0B3D91).
+ */
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { X, RefreshCw } from 'lucide-react';
 import { migrationsAPI } from '../api/client';
 
@@ -108,11 +119,54 @@ export default function MigrateVMModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  // Close on Escape unless actively submitting
+  const modalRef = useRef(null);
+
+  // Manage initial focus, restore focus on close, Escape guard, and Tab focus trap (R-32)
+  useEffect(() => {
+    const previousFocused = document.activeElement;
+    const dialogEl = modalRef.current;
+    if (dialogEl) {
+      const focusables = dialogEl.querySelectorAll(
+        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      } else {
+        dialogEl.focus();
+      }
+    }
+    return () => {
+      if (previousFocused && typeof previousFocused.focus === 'function') {
+        previousFocused.focus();
+      }
+    };
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && !isSubmitting) {
+        e.preventDefault();
         onClose();
+        return;
+      }
+      if (e.key === 'Tab' && modalRef.current) {
+        const focusables = Array.from(
+          modalRef.current.querySelectorAll(
+            'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !modalRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !modalRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -311,6 +365,8 @@ export default function MigrateVMModal({
   return (
     <div className="modal-overlay">
       <div
+        ref={modalRef}
+        tabIndex={-1}
         className="modal-content"
         role="dialog"
         aria-modal="true"
@@ -338,10 +394,9 @@ export default function MigrateVMModal({
           </div>
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary btn-sm mig-icon-close"
             onClick={onClose}
             disabled={isSubmitting}
-            style={{ padding: '6px', minWidth: '34px', minHeight: '34px' }}
             title="Tutup"
             aria-label="Tutup wizard migrasi VM"
           >
@@ -361,35 +416,36 @@ export default function MigrateVMModal({
           }}
         >
           {STEPS.map((s) => {
-            const isActive = step === s.id;
-            const isPast = step > s.id;
+            if (step === s.id) {
+              return (
+                <div
+                  key={s.id}
+                  className="mig-stepper-item active"
+                  aria-current="step"
+                >
+                  {s.label}
+                </div>
+              );
+            }
+            if (s.id < step) {
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  className="mig-stepper-btn past"
+                  disabled={isSubmitting}
+                  onClick={() => setStep(s.id)}
+                >
+                  {s.label}
+                </button>
+              );
+            }
             return (
               <button
                 key={s.id}
                 type="button"
-                disabled={isSubmitting || (s.id > step && !isPast)}
-                onClick={() => {
-                  if (s.id < step) setStep(s.id);
-                }}
-                aria-current={isActive ? 'step' : undefined}
-                style={{
-                  padding: '11px 12px',
-                  border: 'none',
-                  borderBottom: isActive
-                    ? '2px solid var(--navy-primary)'
-                    : '2px solid transparent',
-                  background: isActive ? 'var(--navy-light)' : '#ffffff',
-                  color: isActive
-                    ? 'var(--navy-primary)'
-                    : isPast
-                      ? 'var(--text-main)'
-                      : 'var(--text-dim)',
-                  fontSize: '0.8rem',
-                  fontWeight: isActive ? 700 : 600,
-                  textAlign: 'center',
-                  cursor: s.id < step && !isSubmitting ? 'pointer' : 'default',
-                  opacity: s.id > step ? 0.65 : 1,
-                }}
+                className="mig-stepper-btn future"
+                disabled
               >
                 {s.label}
               </button>
@@ -441,8 +497,8 @@ export default function MigrateVMModal({
                       }}
                     >
                       {isCrossHypervisor
-                        ? `Cross-Hypervisor: ${sourceHypervisor} -> ${targetHypervisor}`
-                        : `Same-Hypervisor: ${sourceHypervisor} -> ${targetHypervisor}`}
+                        ? `Lintas Hypervisor: ${sourceHypervisor} -> ${targetHypervisor}`
+                        : `Sesama Hypervisor: ${sourceHypervisor} -> ${targetHypervisor}`}
                     </span>
                   </div>
                 )}
@@ -475,7 +531,7 @@ export default function MigrateVMModal({
                         <option value="">Pilih cluster tujuan...</option>
                         {clusters.map((c) => {
                           const cType = (c.type || '').toUpperCase();
-                          const tag = cType !== sourceHypervisor ? 'Cross-Hypervisor' : 'Same-Hypervisor';
+                          const tag = cType !== sourceHypervisor ? 'Lintas Hypervisor' : 'Sesama Hypervisor';
                           return (
                             <option key={c.id} value={c.id}>
                               {c.name} ({cType}, {tag})
@@ -534,14 +590,14 @@ export default function MigrateVMModal({
                       {[
                         {
                           id: 'WARM',
-                          title: 'Warm Pre-Seed (Near-Zero Downtime)',
-                          badge: 'Veeam-Style CBT / Delta',
+                          title: 'Migrasi Warm (Downtime Minimal)',
+                          meta: 'Pre-Seed CBT / Delta',
                           desc: 'Menyalin blok disk utama saat VM sumber tetap berjalan. Downtime hanya terjadi sebentar saat Final Delta Sync dan cutover.',
                         },
                         {
                           id: 'COLD',
-                          title: 'Cold Migration (Single Pass)',
-                          badge: 'Universal / Native Import',
+                          title: 'Migrasi Cold (Single Pass)',
+                          meta: 'Transfer Penuh / Native Import',
                           desc: 'VM sumber dimatikan secara graceful, seluruh disk dialirkan dan dikonversi langsung ke SAN target, lalu VM dinyalakan di target.',
                         },
                       ].map((mode) => {
@@ -550,21 +606,9 @@ export default function MigrateVMModal({
                           <button
                             key={mode.id}
                             type="button"
+                            className={`mig-mode-card ${active ? 'active' : ''}`}
                             aria-pressed={active}
                             onClick={() => setMigrationMode(mode.id)}
-                            style={{
-                              padding: '12px 14px',
-                              borderRadius: '4px',
-                              border: active
-                                ? '1px solid var(--navy-primary)'
-                                : '1px solid var(--border-subtle)',
-                              background: active ? 'var(--navy-light)' : '#ffffff',
-                              boxShadow: active ? 'inset 0 2px 0 var(--navy-primary)' : 'none',
-                              textAlign: 'left',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '4px',
-                            }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                               <span
@@ -577,9 +621,12 @@ export default function MigrateVMModal({
                                 {mode.title}
                               </span>
                               <span className={mode.id === 'WARM' ? 'tag-warm' : 'tag-cold'}>
-                                {mode.badge}
+                                {mode.id}
                               </span>
                             </div>
+                            <span style={{ fontSize: '0.73rem', fontWeight: 600, color: 'var(--text-dim)' }}>
+                              {mode.meta}
+                            </span>
                             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
                               {mode.desc}
                             </span>
@@ -914,7 +961,7 @@ export default function MigrateVMModal({
                           onChange={(e) => setBandwidthLimitMbps(e.target.value)}
                         />
                         <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '4px' }}>
-                          Isi 0 untuk kecepatan penuh tanpa pembatasan (unlimited).
+                          Isi 0 untuk kecepatan penuh tanpa pembatasan.
                         </div>
                       </div>
                     </div>
@@ -961,7 +1008,7 @@ export default function MigrateVMModal({
                             style={{ marginTop: '3px', width: '15px', height: '15px' }}
                           />
                           <span>
-                            <strong>Auto-Cutover setelah Pre-Seed selesai</strong>. Jika dimatikan, job berhenti di status READY_FOR_CUTOVER menunggu konfirmasi manual admin.
+                            <strong>Cutover Otomatis setelah Pre-Seed selesai</strong>. Jika dimatikan, job berhenti di status READY_FOR_CUTOVER menunggu konfirmasi manual admin.
                           </span>
                         </label>
                       )}
@@ -1028,14 +1075,14 @@ export default function MigrateVMModal({
                       dt: 'Mode Migrasi',
                       dd:
                         migrationMode === 'WARM'
-                          ? `WARM Pre-Seed (${autoCutover ? 'Auto-Cutover aktif' : 'Cutover manual oleh admin'})`
-                          : 'COLD Migration (Single Pass)',
+                          ? `WARM Pre-Seed (${autoCutover ? 'Cutover otomatis aktif' : 'Cutover manual oleh admin'})`
+                          : 'COLD (Single Pass)',
                     },
                     {
                       dt: 'Jaringan & MAC',
                       dd: `${targetNetwork || 'Default'}${
                         targetHypervisor === 'PROXMOX' && targetVlanTag ? `, VLAN ${targetVlanTag}` : ''
-                      } (${preserveMac ? 'Preserve MAC' : 'Generate MAC Baru'})`,
+                      } (${preserveMac ? 'Pertahankan MAC' : 'Buat MAC Baru'})`,
                     },
                     {
                       dt: 'Firmware & Controller Disk',
@@ -1046,7 +1093,7 @@ export default function MigrateVMModal({
                       dd:
                         Number(bandwidthLimitMbps) > 0
                           ? `${bandwidthLimitMbps} MB/s`
-                          : 'Tanpa batas (Unlimited)',
+                          : 'Tanpa batas',
                     },
                     {
                       dt: 'Kebijakan VM Sumber',

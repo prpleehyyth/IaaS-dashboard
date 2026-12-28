@@ -1,5 +1,17 @@
+/*
+ * Design Read: Cross-Hypervisor VM Migration Center for PT PAL Private Cloud
+ * administrators, in maritime-industrial operational-editorial style.
+ * Dial: ENERGY 2 / RHYTHM 2 / MOTION 1 (aligned with DESIGN.md & index.css).
+ * R-04 / R-31 Notes:
+ * - Icons: lucide-react utility glyphs (RefreshCw, Copy, Check, X, ChevronDown,
+ *   ChevronUp) match existing console toolbars and always carry aria-hidden="true"
+ *   paired with visible text or aria-label.
+ * - Typography & Palette: Plus Jakarta Sans + tabular-nums uniformly across KPIs,
+ *   tables, logs, and worker tokens; flat #FFFFFF data surfaces with #D9D4CA
+ *   hairlines and single PT PAL Maritime Navy (#0B3D91) accent.
+ */
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { RefreshCw, Trash2, Copy, Check, X, ChevronDown, ChevronUp } from 'lucide-react';
+import { RefreshCw, Copy, Check, X, ChevronDown, ChevronUp } from 'lucide-react';
 import { migrationsAPI, migrationWorkersAPI } from '../api/client';
 
 const ACTIVE_STATES = new Set([
@@ -134,6 +146,7 @@ export default function MigrationCenter({
   const [workersError, setWorkersError] = useState('');
   const [showRegisterForm, setShowRegisterForm] = useState(false);
   const [registeringWorker, setRegisteringWorker] = useState(false);
+  const [confirmDeleteWorker, setConfirmDeleteWorker] = useState(null);
   const [deletingWorkerId, setDeletingWorkerId] = useState(null);
   const [newWorkerTokenInfo, setNewWorkerTokenInfo] = useState(null);
   const [copiedToken, setCopiedToken] = useState(false);
@@ -192,11 +205,12 @@ export default function MigrationCenter({
       if (e.key !== 'Escape') return;
       if (confirmCleanupJob) setConfirmCleanupJob(null);
       else if (confirmCancelJob) setConfirmCancelJob(null);
+      else if (confirmDeleteWorker) setConfirmDeleteWorker(null);
       else if (selectedJobId) setSelectedJobId(null);
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [confirmCleanupJob, confirmCancelJob, selectedJobId]);
+  }, [confirmCleanupJob, confirmCancelJob, confirmDeleteWorker, selectedJobId]);
 
   const loadMigrations = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setJobsLoading(true);
@@ -560,12 +574,14 @@ export default function MigrationCenter({
     }
   };
 
-  const handleDeleteWorker = async (worker) => {
-    if (!window.confirm(`Hapus migration worker '${worker.name}' dari registry?`)) return;
+  const handleConfirmDeleteWorker = async () => {
+    if (!confirmDeleteWorker) return;
+    const worker = confirmDeleteWorker;
     setDeletingWorkerId(worker.id);
     try {
       await migrationWorkersAPI.remove(worker.id);
-      if (showToast) showToast(`Migration worker '${worker.name}' berhasil dihapus.`);
+      if (showToast) showToast(`Worker migrasi '${worker.name}' berhasil dihapus.`);
+      setConfirmDeleteWorker(null);
       await loadWorkers({ silent: true });
     } catch (err) {
       if (showToast) showToast(err.message || 'Gagal menghapus worker.', 'error');
@@ -633,7 +649,7 @@ export default function MigrationCenter({
       {/* Page Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Migration Center</h1>
+          <h1 className="page-title">Pusat Migrasi VM</h1>
           <p className="page-subtitle">
             Orkestrasi migrasi VM lintas hypervisor (Proxmox VE SAN dan VMware vSphere) dengan pemantauan transfer real-time.
           </p>
@@ -659,7 +675,7 @@ export default function MigrationCenter({
       {/* Unified Compact KPI Strip */}
       <div className="stat-grid">
         <div className="stat-card">
-          <div className="stat-lbl">Active Jobs</div>
+          <div className="stat-lbl">Job Aktif</div>
           <div className="stat-val" style={{ color: kpis.activeCount > 0 ? 'var(--navy-primary)' : 'var(--text-main)' }}>
             {kpis.activeCount}
           </div>
@@ -669,7 +685,7 @@ export default function MigrationCenter({
         </div>
 
         <div className="stat-card">
-          <div className="stat-lbl">Ready for Cutover</div>
+          <div className="stat-lbl">Siap Cutover</div>
           <div className="stat-val" style={{ color: kpis.cutoverCount > 0 ? '#92400e' : 'var(--text-main)' }}>
             {kpis.cutoverCount}
           </div>
@@ -679,7 +695,7 @@ export default function MigrationCenter({
         </div>
 
         <div className="stat-card">
-          <div className="stat-lbl">Completed</div>
+          <div className="stat-lbl">Selesai</div>
           <div className="stat-val" style={{ color: kpis.completedCount > 0 ? 'var(--accent-emerald)' : 'var(--text-main)' }}>
             {kpis.completedCount}
           </div>
@@ -689,10 +705,10 @@ export default function MigrationCenter({
         </div>
 
         <div className="stat-card">
-          <div className="stat-lbl">Registered Workers</div>
+          <div className="stat-lbl">Worker Terdaftar</div>
           <div className="stat-val">{kpis.totalWorkers}</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-            {kpis.onlineWorkers} worker online
+            {kpis.onlineWorkers} worker aktif
           </div>
         </div>
       </div>
@@ -700,7 +716,7 @@ export default function MigrationCenter({
       {/* Section Tabs: Migrations vs Workers */}
       <div
         role="tablist"
-        aria-label="Bagian Migration Center"
+        aria-label="Bagian Pusat Migrasi VM"
         style={{
           display: 'flex',
           gap: '4px',
@@ -710,8 +726,8 @@ export default function MigrationCenter({
         }}
       >
         {[
-          { id: 'jobs', label: `Migration Jobs (${migrations.length})` },
-          { id: 'workers', label: `Migration Workers (${workers.length})` },
+          { id: 'jobs', label: `Job Migrasi (${migrations.length})` },
+          { id: 'workers', label: `Worker Migrasi (${workers.length})` },
         ].map((tab) => {
           const isActive = activeSectionTab === tab.id;
           return (
@@ -720,21 +736,10 @@ export default function MigrationCenter({
               id={`mig-tab-${tab.id}`}
               type="button"
               role="tab"
+              className={`mig-section-tab ${isActive ? 'active' : ''}`}
               aria-selected={isActive}
               aria-controls={`mig-panel-${tab.id}`}
               onClick={() => setActiveSectionTab(tab.id)}
-              style={{
-                padding: '10px 14px',
-                border: 'none',
-                background: 'transparent',
-                fontSize: '0.84rem',
-                fontWeight: isActive ? 700 : 500,
-                color: isActive ? 'var(--navy-primary)' : 'var(--text-dim)',
-                borderBottom: isActive
-                  ? '2px solid var(--navy-primary)'
-                  : '2px solid transparent',
-                whiteSpace: 'nowrap',
-              }}
             >
               {tab.label}
             </button>
@@ -779,7 +784,7 @@ export default function MigrationCenter({
             >
               <div>
                 <div style={{ fontWeight: 700, color: '#991b1b', fontSize: '0.88rem' }}>
-                  Konfirmasi Cancel &amp; Rollback: {confirmCancelJob.vm_name || vmMap[confirmCancelJob.vm_id]?.name || confirmCancelJob.id.slice(0, 8)}
+                  Konfirmasi Batalkan &amp; Rollback: {confirmCancelJob.vm_name || vmMap[confirmCancelJob.vm_id]?.name || confirmCancelJob.id.slice(0, 8)}
                 </div>
                 <div style={{ fontSize: '0.8rem', color: '#7f1d1d', marginTop: '3px' }}>
                   Stream transfer akan dihentikan, disk sementara dilepas dari worker, shell VM target dihapus, dan status VM sumber dikembalikan.
@@ -800,7 +805,7 @@ export default function MigrationCenter({
                   onClick={handleConfirmCancel}
                   disabled={actionJobId === confirmCancelJob.id}
                 >
-                  {actionJobId === confirmCancelJob.id ? 'Membatalkan...' : 'Ya, Cancel & Rollback'}
+                  {actionJobId === confirmCancelJob.id ? 'Membatalkan...' : 'Ya, Batalkan & Rollback'}
                 </button>
               </div>
             </div>
@@ -827,7 +832,7 @@ export default function MigrationCenter({
             >
               <div>
                 <div style={{ fontWeight: 700, color: '#78350f', fontSize: '0.88rem' }}>
-                  Konfirmasi Cleanup Source VM: {confirmCleanupJob.vm_name || vmMap[confirmCleanupJob.vm_id]?.name || confirmCleanupJob.id.slice(0, 8)}
+                  Konfirmasi Hapus VM Sumber: {confirmCleanupJob.vm_name || vmMap[confirmCleanupJob.vm_id]?.name || confirmCleanupJob.id.slice(0, 8)}
                 </div>
                 <div style={{ fontSize: '0.8rem', color: '#78350f', marginTop: '3px' }}>
                   VM sumber rollback standby (VMID {confirmCleanupJob.source_vmid} pada {confirmCleanupJob.source_cluster_id}) akan dihapus permanen setelah Anda memastikan VM target berjalan normal.
@@ -859,21 +864,25 @@ export default function MigrationCenter({
             style={{
               marginBottom: '12px',
               display: 'flex',
-              alignItems: 'center',
+              alignItems: 'flex-end',
               justifyContent: 'space-between',
               flexWrap: 'wrap',
               gap: '10px',
             }}
           >
             <div style={{ flex: 1, minWidth: '220px', maxWidth: '360px' }}>
-              <label htmlFor="mig-search-input" className="sr-only">
-                Cari job migrasi
+              <label
+                htmlFor="mig-search-input"
+                className="form-label"
+                style={{ marginBottom: '4px', fontSize: '0.76rem' }}
+              >
+                Cari Migrasi
               </label>
               <input
                 id="mig-search-input"
                 type="search"
                 className="form-input"
-                placeholder="Cari nama VM, cluster, storage, atau status..."
+                placeholder="Nama VM, cluster, storage, atau status..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 style={{ height: '36px', fontSize: '0.82rem' }}
@@ -884,7 +893,7 @@ export default function MigrationCenter({
               {[
                 { id: 'ALL', label: 'Semua', count: migrations.length },
                 { id: 'ACTIVE', label: 'Aktif', count: kpis.activeCount },
-                { id: 'CUTOVER', label: 'Ready Cutover', count: kpis.cutoverCount },
+                { id: 'CUTOVER', label: 'Siap Cutover', count: kpis.cutoverCount },
                 { id: 'COMPLETED', label: 'Selesai', count: kpis.completedCount },
                 {
                   id: 'FAILED',
@@ -923,7 +932,12 @@ export default function MigrationCenter({
               <tbody>
                 {jobsLoading ? (
                   <tr>
-                    <td colSpan="5" style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                    <td
+                      colSpan="5"
+                      role="status"
+                      aria-live="polite"
+                      style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)' }}
+                    >
                       Memuat daftar job migrasi...
                     </td>
                   </tr>
@@ -938,7 +952,7 @@ export default function MigrationCenter({
                         </div>
                         <div style={{ color: 'var(--text-dim)', fontSize: '0.82rem', maxWidth: '420px' }}>
                           {migrations.length === 0
-                            ? 'Mulai migrasi dari tombol Migrate pada daftar Virtual Machines atau halaman detail VM.'
+                            ? 'Mulai migrasi dari tombol Migrasi pada daftar Virtual Machines atau halaman detail VM.'
                             : 'Ubah kata kunci pencarian atau pilih filter status lain.'}
                         </div>
                         {(searchTerm || statusFilter !== 'ALL') && (
@@ -1098,7 +1112,7 @@ export default function MigrationCenter({
                                 disabled={isBusy}
                                 onClick={() => handleTriggerCutover(job)}
                               >
-                                {isBusy ? 'Memproses...' : 'Trigger Cutover'}
+                                {isBusy ? 'Memproses...' : 'Jalankan Cutover'}
                               </button>
                             )}
 
@@ -1109,7 +1123,7 @@ export default function MigrationCenter({
                                 disabled={isBusy}
                                 onClick={() => setConfirmCancelJob(job)}
                               >
-                                Cancel &amp; Rollback
+                                Batalkan &amp; Rollback
                               </button>
                             )}
 
@@ -1120,7 +1134,7 @@ export default function MigrationCenter({
                                 disabled={isBusy}
                                 onClick={() => setConfirmCleanupJob(job)}
                               >
-                                Cleanup Source VM
+                                Hapus VM Sumber
                               </button>
                             )}
 
@@ -1176,7 +1190,7 @@ export default function MigrationCenter({
                       disabled={actionJobId === activeDetailMigration.id}
                       onClick={() => handleTriggerCutover(activeDetailMigration)}
                     >
-                      Trigger Cutover
+                      Jalankan Cutover
                     </button>
                   )}
                   {isCancellableState(activeDetailMigration.state) && (
@@ -1186,7 +1200,7 @@ export default function MigrationCenter({
                       disabled={actionJobId === activeDetailMigration.id}
                       onClick={() => setConfirmCancelJob(activeDetailMigration)}
                     >
-                      Cancel &amp; Rollback
+                      Batalkan &amp; Rollback
                     </button>
                   )}
                   {(activeDetailMigration.state || '').toUpperCase() === 'COMPLETED' &&
@@ -1197,7 +1211,7 @@ export default function MigrationCenter({
                         disabled={actionJobId === activeDetailMigration.id}
                         onClick={() => setConfirmCleanupJob(activeDetailMigration)}
                       >
-                        Cleanup Source VM
+                        Hapus VM Sumber
                       </button>
                     )}
                   <button
@@ -1212,10 +1226,9 @@ export default function MigrationCenter({
                   </button>
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-secondary btn-sm mig-icon-close"
                     onClick={() => setSelectedJobId(null)}
                     aria-label="Tutup panel detail job"
-                    style={{ padding: '6px', minWidth: '32px' }}
                   >
                     <X size={14} aria-hidden="true" />
                   </button>
@@ -1266,8 +1279,8 @@ export default function MigrationCenter({
                   <div>
                     <div style={{ color: 'var(--text-dim)', fontSize: '0.73rem', fontWeight: 600 }}>Kebijakan</div>
                     <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>
-                      {activeDetailMigration.auto_cutover ? 'Auto-Cutover' : 'Manual Cutover'},{' '}
-                      {activeDetailMigration.keep_source_vm ? 'Standby Rollback' : 'Source Dibersihkan'}
+                      {activeDetailMigration.auto_cutover ? 'Cutover Otomatis' : 'Cutover Manual'},{' '}
+                      {activeDetailMigration.keep_source_vm ? 'Standby Rollback' : 'VM Sumber Dibersihkan'}
                     </div>
                   </div>
                   <div>
@@ -1275,7 +1288,7 @@ export default function MigrationCenter({
                     <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>
                       {Number(activeDetailMigration.bandwidth_limit_mbps || 0) > 0
                         ? `${activeDetailMigration.bandwidth_limit_mbps} MB/s`
-                        : 'Unlimited'}
+                        : 'Tanpa batas'}
                     </div>
                   </div>
                 </div>
@@ -1300,7 +1313,12 @@ export default function MigrationCenter({
                       <tbody>
                         {detailLoading && detailDisks.length === 0 ? (
                           <tr>
-                            <td colSpan="5" style={{ textAlign: 'center', padding: '18px', color: 'var(--text-dim)' }}>
+                            <td
+                              colSpan="5"
+                              role="status"
+                              aria-live="polite"
+                              style={{ textAlign: 'center', padding: '18px', color: 'var(--text-dim)' }}
+                            >
                               Memuat progres disk...
                             </td>
                           </tr>
@@ -1388,7 +1406,12 @@ export default function MigrationCenter({
                       <tbody>
                         {detailLoading && detailLogs.length === 0 ? (
                           <tr>
-                            <td colSpan="4" style={{ textAlign: 'center', padding: '18px', color: 'var(--text-dim)' }}>
+                            <td
+                              colSpan="4"
+                              role="status"
+                              aria-live="polite"
+                              style={{ textAlign: 'center', padding: '18px', color: 'var(--text-dim)' }}
+                            >
                               Memuat log eksekusi...
                             </td>
                           </tr>
@@ -1488,6 +1511,54 @@ export default function MigrationCenter({
             </div>
           )}
 
+          {/* Inline Confirmation: Delete Worker (C-4, replacing window.confirm) */}
+          {confirmDeleteWorker && (
+            <div
+              role="region"
+              aria-label="Konfirmasi penghapusan worker"
+              style={{
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
+                borderTop: '3px solid #991b1b',
+                borderRadius: '4px',
+                padding: '14px 16px',
+                marginBottom: '14px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '14px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 700, color: '#991b1b', fontSize: '0.88rem' }}>
+                  Konfirmasi Hapus Worker: {confirmDeleteWorker.name}
+                </div>
+                <div style={{ fontSize: '0.8rem', color: '#7f1d1d', marginTop: '3px' }}>
+                  Worker ({confirmDeleteWorker.worker_type}, {confirmDeleteWorker.endpoint_url}) akan dihapus dari registry dan token autentikasinya tidak lagi berlaku.
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setConfirmDeleteWorker(null)}
+                  disabled={deletingWorkerId === confirmDeleteWorker.id}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={handleConfirmDeleteWorker}
+                  disabled={deletingWorkerId === confirmDeleteWorker.id}
+                >
+                  {deletingWorkerId === confirmDeleteWorker.id ? 'Menghapus...' : 'Ya, Hapus Worker'}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* One-Time Auth Token Notice after Registration */}
           {newWorkerTokenInfo && (
             <div
@@ -1517,8 +1588,10 @@ export default function MigrationCenter({
                         background: '#ffffff',
                         border: '1px solid var(--border-medium)',
                         borderRadius: '4px',
-                        fontFamily: 'var(--font-terminal)',
+                        fontFamily: 'var(--font-sans)',
+                        fontVariantNumeric: 'tabular-nums',
                         fontSize: '0.8rem',
+                        fontWeight: 600,
                         color: 'var(--text-main)',
                         wordBreak: 'break-all',
                       }}
@@ -1682,7 +1755,7 @@ export default function MigrationCenter({
 
                 <div>
                   <label htmlFor="worker-max-jobs-input" className="form-label">
-                    Max Concurrent Jobs
+                    Maks. Job Paralel
                   </label>
                   <input
                     id="worker-max-jobs-input"
@@ -1732,8 +1805,13 @@ export default function MigrationCenter({
               <tbody>
                 {workersLoading ? (
                   <tr>
-                    <td colSpan="6" style={{ textAlign: 'center', padding: '28px', color: 'var(--text-muted)' }}>
-                      Memuat daftar migration worker...
+                    <td
+                      colSpan="6"
+                      role="status"
+                      aria-live="polite"
+                      style={{ textAlign: 'center', padding: '28px', color: 'var(--text-muted)' }}
+                    >
+                      Memuat daftar worker migrasi...
                     </td>
                   </tr>
                 ) : workers.length === 0 ? (
@@ -1823,13 +1901,12 @@ export default function MigrationCenter({
                           <button
                             type="button"
                             className="btn btn-danger btn-sm"
-                            onClick={() => handleDeleteWorker(w)}
+                            onClick={() => setConfirmDeleteWorker(w)}
                             disabled={deletingWorkerId === w.id}
                             title={`Hapus worker ${w.name}`}
                             aria-label={`Hapus worker ${w.name}`}
                           >
-                            <Trash2 size={12} aria-hidden="true" />
-                            <span>Hapus</span>
+                            Hapus
                           </button>
                         </td>
                       </tr>

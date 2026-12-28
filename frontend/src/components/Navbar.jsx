@@ -57,7 +57,7 @@ export default function Navbar({
               },
               {
                 id: 'migrations',
-                label: 'Migrations',
+                label: 'Migrasi VM',
                 badge:
                   typeof counts.activeMigrations === 'number' && counts.activeMigrations > 0
                     ? counts.activeMigrations
