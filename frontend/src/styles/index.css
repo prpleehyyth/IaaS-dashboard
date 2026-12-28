@@ -1626,6 +1626,149 @@ input[type="radio"] {
   flex-wrap: nowrap;
 }
 
+/* ================================================================ MIGRATION CONTROLS (R-03, R-25, R-39) */
+.mig-stepper-item,
+.mig-stepper-btn {
+  width: 100%;
+  padding: 11px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.mig-stepper-item.active {
+  background: var(--navy-light);
+  color: var(--navy-primary);
+  font-weight: 700;
+  border-bottom-color: var(--navy-primary);
+}
+
+.mig-stepper-btn.past {
+  background: #ffffff;
+  color: var(--text-main);
+}
+
+.mig-stepper-btn.past:hover:not(:disabled) {
+  background: var(--bg-surface);
+  border-bottom-color: var(--border-medium);
+}
+
+.mig-stepper-btn.past:active:not(:disabled) {
+  background: #e1dcd1;
+  border-bottom-color: var(--navy-primary);
+}
+
+.mig-stepper-btn.future:disabled {
+  background: var(--bg-deck);
+  color: var(--text-dim);
+  opacity: 1;
+}
+
+.mig-stepper-btn:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.mig-mode-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.mig-mode-card:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--border-medium);
+}
+
+.mig-mode-card:active:not(:disabled) {
+  background: var(--bg-surface);
+  border-color: var(--navy-primary);
+}
+
+.mig-mode-card.active {
+  border-color: var(--navy-primary);
+  background: var(--navy-light);
+  box-shadow: inset 0 2px 0 var(--navy-primary);
+}
+
+.mig-mode-card.active:hover:not(:disabled) {
+  background: #dce8fa;
+  border-color: var(--navy-deep);
+}
+
+.mig-mode-card.active:active:not(:disabled) {
+  background: #ccddf7;
+}
+
+.mig-mode-card:disabled {
+  opacity: 0.6;
+  background: var(--bg-deck);
+}
+
+.mig-section-tab {
+  padding: 10px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.mig-section-tab:hover:not(:disabled) {
+  background: var(--bg-surface);
+  color: var(--text-main);
+  border-bottom-color: var(--border-medium);
+}
+
+.mig-section-tab:active:not(:disabled) {
+  background: #e1dcd1;
+  color: var(--text-main);
+}
+
+.mig-section-tab.active {
+  color: var(--navy-primary);
+  font-weight: 700;
+  border-bottom-color: var(--navy-primary);
+}
+
+.mig-section-tab.active:hover:not(:disabled) {
+  background: var(--navy-light);
+  color: var(--navy-deep);
+  border-bottom-color: var(--navy-deep);
+}
+
+.mig-section-tab:disabled {
+  opacity: 0.6;
+}
+
+.mig-section-tab:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.mig-icon-close {
+  padding: 6px;
+  min-width: 34px;
+  min-height: 34px;
+}
+
 /* ================================================================ LOADING INDICATOR & SCROLLBAR */
 .spin {
   animation: spin 1s linear infinite;
@@ -1753,11 +1896,16 @@ input[type="radio"] {
   .form-select,
   .topbar-refresh-btn,
   .toast-close-btn,
-  .login-pw-toggle {
+  .login-pw-toggle,
+  .mig-stepper-btn,
+  .mig-stepper-item,
+  .mig-section-tab,
+  .mig-icon-close {
     min-height: 44px;
   }
   .toast-close-btn,
-  .login-pw-toggle {
+  .login-pw-toggle,
+  .mig-icon-close {
     min-width: 44px;
   }
   .rates-config-grid {

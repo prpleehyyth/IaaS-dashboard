@@ -118,47 +118,55 @@ export default function VMManagement({
         style={{
           marginBottom: '14px',
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-end',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: '10px'
         }}
       >
-        <div style={{ position: 'relative', flex: 1, minWidth: '220px', maxWidth: '360px' }}>
-          <label htmlFor="vm-search-input" className="sr-only">Cari virtual machine</label>
-          <input
-            id="vm-search-input"
-            ref={searchInputRef}
-            type="text"
-            placeholder="Cari nama VM, IP, OS, atau VMID... (tekan /)"
-            className="form-input"
-            style={{ paddingRight: searchTerm ? '38px' : '11px', height: '36px', fontSize: '0.82rem' }}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              onClick={() => setSearchTerm('')}
-              aria-label="Bersihkan pencarian"
-              style={{
-                position: 'absolute',
-                right: '2px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--text-dim)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '32px',
-                height: '32px'
-              }}
-            >
-              <X size={13} aria-hidden="true" />
-            </button>
-          )}
+        <div style={{ flex: 1, minWidth: '220px', maxWidth: '360px' }}>
+          <label
+            htmlFor="vm-search-input"
+            className="form-label"
+            style={{ marginBottom: '4px', fontSize: '0.76rem' }}
+          >
+            Cari VM
+          </label>
+          <div style={{ position: 'relative' }}>
+            <input
+              id="vm-search-input"
+              ref={searchInputRef}
+              type="text"
+              placeholder="Nama VM, IP, OS, atau VMID... (tekan /)"
+              className="form-input"
+              style={{ paddingRight: searchTerm ? '38px' : '11px', height: '36px', fontSize: '0.82rem' }}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                aria-label="Bersihkan pencarian"
+                style={{
+                  position: 'absolute',
+                  right: '2px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--text-dim)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '32px',
+                  height: '32px'
+                }}
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -500,7 +508,7 @@ export default function VMManagement({
                               disabled={isLoading || isMigrating}
                               onClick={() => onOpenMigrateModal && onOpenMigrateModal(vm)}
                             >
-                              Migrate
+                              Migrasi
                             </button>
                             <button
                               type="button"

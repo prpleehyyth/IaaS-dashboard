@@ -558,7 +558,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
 
                               <td>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
-                                  <span style={{ color: 'var(--text-dim)' }}>{node.ram_usage_gb || 0} / {node.ram_total_gb} GB</span>
+                                  <span style={{ color: 'var(--text-dim)' }}>{Number(node.ram_usage_gb || 0).toFixed(1)} / {node.ram_total_gb} GB</span>
                                   <strong style={{ color: 'var(--text-main)' }}>{ramPct}%</strong>
                                 </div>
                                 <div className="progress-track">
@@ -574,7 +574,7 @@ export default function ClusterTopology({ clusters = [], onRefresh, onNavigateCl
 
                               <td>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
-                                  <span style={{ color: 'var(--text-dim)' }}>{node.storage_usage_gb || 0} / {node.storage_total_gb} GB</span>
+                                  <span style={{ color: 'var(--text-dim)' }}>{Number(node.storage_usage_gb || 0).toFixed(1)} / {node.storage_total_gb} GB</span>
                                   <strong style={{ color: 'var(--text-main)' }}>{storagePct}%</strong>
                                 </div>
                                 <div className="progress-track">

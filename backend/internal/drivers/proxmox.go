@@ -313,9 +313,9 @@ func (p *ProxmoxDriver) RefreshNodeStats(ctx context.Context, cluster *models.Cl
 			} `json:"data"`
 		}
 		if json.NewDecoder(resp.Body).Decode(&pveResp) == nil {
-			node.CPUUsagePct = float64(int(pveResp.Data.CPU*1000)) / 10.0
-			node.RAMUsageGB = float64(pveResp.Data.Memory.Used) / (1024 * 1024 * 1024)
-			node.StorageUsageGB = float64(pveResp.Data.RootFS.Used) / (1024 * 1024 * 1024)
+			node.CPUUsagePct = math.Round(pveResp.Data.CPU*1000) / 10
+			node.RAMUsageGB = math.Round(float64(pveResp.Data.Memory.Used)/(1024*1024*1024)*10) / 10
+			node.StorageUsageGB = math.Round(float64(pveResp.Data.RootFS.Used)/(1024*1024*1024)*10) / 10
 			node.UptimeSeconds = pveResp.Data.Uptime
 			node.Status = "READY"
 			return node, nil

@@ -12,10 +12,9 @@ ARG CACHEBUST=1
 # Copy all source code so go mod tidy can resolve all imported packages
 COPY . .
 
-# Generate go.sum, tidy dependencies, and build binary with BuildKit cache mounts
+# Build binary directly with -mod=mod (skips go mod tidy crawling unused transitive test deps)
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go mod tidy && \
     CGO_ENABLED=0 GOOS=linux go build -mod=mod -ldflags="-w -s" -o /iaas-api ./cmd/api/main.go
 
 # Final minimal runner stage
