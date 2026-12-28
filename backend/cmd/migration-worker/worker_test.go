@@ -373,3 +373,111 @@ func TestParseQemuImgProgress(t *testing.T) {
 		}
 	}
 }
+
+func TestControlPlaneWorkerClientContractAndTimestampedHMAC(t *testing.T) {
+	rawToken := "cp-generated-worker-secret-2026"
+	tokenHash := sha256HexString(rawToken)
+
+	srv := NewWorkerServer(WorkerConfig{
+		WorkerID:  "worker-cp-01",
+		AuthToken: rawToken,
+		DataDir:   t.TempDir(),
+	})
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	tmpDir := t.TempDir()
+	srcDev := filepath.Join(tmpDir, "source.raw")
+	dstDev := filepath.Join(tmpDir, "target.raw")
+	hashIdx := filepath.Join(tmpDir, "prev.hashes.json")
+	if err := os.WriteFile(srcDev, bytes.Repeat([]byte("CP-DELTA-BLOCK-"), 512), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	signControlPlaneReq := func(method, path string, body []byte, signingKey string) *http.Request {
+		req, _ := http.NewRequest(method, ts.URL+path, bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		tsStr := "1734940800"
+		sig := ComputeTimestampedHMAC(signingKey, method, path, tsStr, body)
+		req.Header.Set("X-Worker-Timestamp", tsStr)
+		req.Header.Set("X-Worker-Signature", sig)
+		req.Header.Set("X-Worker-Token", sig)
+		return req
+	}
+
+	// 1. Push job using Control Plane alias fields (source_device, target_upload_url, format, previous_hash_index) signed with sha256_hex(rawToken)
+	var receivedUpload []byte
+	uploadSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		receivedUpload, _ = io.ReadAll(r.Body)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer uploadSrv.Close()
+
+	pushPayload := []byte(`{"job_id":"cp-push-1","source_device":` + mustJSONString(srcDev) + `,"target_upload_url":` + mustJSONString(uploadSrv.URL+"/nfc/disk-0.vmdk") + `,"format":"streamOptimized","sync":true}`)
+	pushResp, err := http.DefaultClient.Do(signControlPlaneReq(http.MethodPost, "/jobs/push", pushPayload, tokenHash))
+	if err != nil {
+		t.Fatalf("Control Plane push failed: %v", err)
+	}
+	pushBody, _ := io.ReadAll(pushResp.Body)
+	pushResp.Body.Close()
+	if pushResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 for Control Plane push, got %d: %s", pushResp.StatusCode, string(pushBody))
+	}
+	if len(receivedUpload) == 0 {
+		t.Fatal("expected uploaded VMDK bytes on target_upload_url")
+	}
+
+	// 2. Pull job using Control Plane alias fields (source_url, target_device)
+	sourceSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("control-plane-pull-payload"))
+	}))
+	defer sourceSrv.Close()
+
+	pullPayload := []byte(`{"job_id":"cp-pull-1","source_url":` + mustJSONString(sourceSrv.URL+"/disk.raw") + `,"target_device":` + mustJSONString(dstDev) + `,"sync":true}`)
+	pullResp, err := http.DefaultClient.Do(signControlPlaneReq(http.MethodPost, "/jobs/pull", pullPayload, tokenHash))
+	if err != nil {
+		t.Fatalf("Control Plane pull failed: %v", err)
+	}
+	pullBody, _ := io.ReadAll(pullResp.Body)
+	pullResp.Body.Close()
+	if pullResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 for Control Plane pull, got %d: %s", pullResp.StatusCode, string(pullBody))
+	}
+	gotPull, _ := os.ReadFile(dstDev)
+	if string(gotPull) != "control-plane-pull-payload" {
+		t.Fatalf("unexpected pull output: %q", string(gotPull))
+	}
+
+	// 3. Delta job using Control Plane alias fields (source_device, target_device, chunk_size_bytes, previous_hash_index)
+	deltaDst := filepath.Join(tmpDir, "delta-target.raw")
+	deltaPayload := []byte(`{"job_id":"cp-delta-1","source_device":` + mustJSONString(srcDev) + `,"target_device":` + mustJSONString(deltaDst) + `,"chunk_size_bytes":4096,"previous_hash_index":` + mustJSONString(hashIdx) + `,"sync":true}`)
+	deltaResp, err := http.DefaultClient.Do(signControlPlaneReq(http.MethodPost, "/jobs/delta", deltaPayload, tokenHash))
+	if err != nil {
+		t.Fatalf("Control Plane delta failed: %v", err)
+	}
+	deltaBody, _ := io.ReadAll(deltaResp.Body)
+	deltaResp.Body.Close()
+	if deltaResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 for Control Plane delta, got %d: %s", deltaResp.StatusCode, string(deltaBody))
+	}
+
+	// 4. Forged X-Worker-Signature must be rejected even if X-Worker-Token carries the raw secret
+	forgedReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/jobs/delta", bytes.NewReader(deltaPayload))
+	forgedReq.Header.Set("Content-Type", "application/json")
+	forgedReq.Header.Set("X-Worker-Timestamp", "1734940800")
+	forgedReq.Header.Set("X-Worker-Token", rawToken)
+	forgedReq.Header.Set("X-Worker-Signature", "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef")
+	forgedResp, err := http.DefaultClient.Do(forgedReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forgedResp.Body.Close()
+	if forgedResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for forged X-Worker-Signature, got %d", forgedResp.StatusCode)
+	}
+}
+
+func mustJSONString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}

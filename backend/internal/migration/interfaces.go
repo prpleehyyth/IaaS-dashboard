@@ -146,6 +146,9 @@ func NewDriverAdapter(base drivers.HypervisorDriver, simulator bool) *DriverAdap
 	}
 	if mh, ok := base.(MigrationHypervisor); ok {
 		adapter.liveHook = mh
+	} else if md, ok := base.(drivers.MigrationDriver); ok {
+		_, isSimDriver := base.(*drivers.SimulatorDriver)
+		adapter.liveHook = NewDriversMigrationBridge(base, md, !simulator && !isSimDriver)
 	}
 	return adapter
 }

@@ -54,17 +54,51 @@ type JobRequest struct {
 	JobID              string        `json:"job_id"`
 	MigrationID        string        `json:"migration_id"`
 	SourcePath         string        `json:"source_path"`
+	SourceDevice       string        `json:"source_device"`
+	SourceURL          string        `json:"source_url"`
 	TargetPath         string        `json:"target_path"`
+	TargetDevice       string        `json:"target_device"`
+	TargetUploadURL    string        `json:"target_upload_url"`
 	SourceFormat       string        `json:"source_format"`
 	TargetFormat       string        `json:"target_format"`
+	Format             string        `json:"format"`
 	Compression        string        `json:"compression"` // "none"/"raw" or "gzip"
 	ChunkSize          int           `json:"chunk_size"`
+	ChunkSizeBytes     int           `json:"chunk_size_bytes"`
 	BandwidthLimitMBps int           `json:"bandwidth_limit_mbps"`
 	HashMapPath        string        `json:"hash_map_path"`
+	PreviousHashIndex  string        `json:"previous_hash_index"`
 	Extents            []BlockExtent `json:"extents"`
 	UseQemuImg         bool          `json:"use_qemu_img"`
 	Sync               bool          `json:"sync"`
 	CallbackURL        string        `json:"callback_url"`
+}
+
+// Normalize reconciles Control Plane WorkerClient alias fields into canonical JobRequest fields.
+func (r *JobRequest) Normalize() {
+	if strings.TrimSpace(r.SourcePath) == "" {
+		if strings.TrimSpace(r.SourceDevice) != "" {
+			r.SourcePath = strings.TrimSpace(r.SourceDevice)
+		} else if strings.TrimSpace(r.SourceURL) != "" {
+			r.SourcePath = strings.TrimSpace(r.SourceURL)
+		}
+	}
+	if strings.TrimSpace(r.TargetPath) == "" {
+		if strings.TrimSpace(r.TargetDevice) != "" {
+			r.TargetPath = strings.TrimSpace(r.TargetDevice)
+		} else if strings.TrimSpace(r.TargetUploadURL) != "" {
+			r.TargetPath = strings.TrimSpace(r.TargetUploadURL)
+		}
+	}
+	if strings.TrimSpace(r.TargetFormat) == "" && strings.TrimSpace(r.Format) != "" {
+		r.TargetFormat = strings.TrimSpace(r.Format)
+	}
+	if r.ChunkSize <= 0 && r.ChunkSizeBytes > 0 {
+		r.ChunkSize = r.ChunkSizeBytes
+	}
+	if strings.TrimSpace(r.HashMapPath) == "" && strings.TrimSpace(r.PreviousHashIndex) != "" {
+		r.HashMapPath = strings.TrimSpace(r.PreviousHashIndex)
+	}
 }
 
 type TransferStats struct {
@@ -481,6 +515,11 @@ func QemuNBDDetach(ctx context.Context, nbdDevice string) error {
 	return nil
 }
 
+func sha256HexString(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}
+
 // ComputeHMACToken computes an HMAC-SHA256 signature for worker API authentication.
 func ComputeHMACToken(secret, method, path string, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
@@ -492,27 +531,44 @@ func ComputeHMACToken(secret, method, path string, body []byte) string {
 	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
 }
 
-// VerifyWorkerToken validates X-Worker-Token against secret using constant-time direct compare
-// OR HMAC-SHA256 signature verification ("sha256=<hex>" over METHOD\nPATH\nBODY or raw body).
-func VerifyWorkerToken(secret, headerToken, method, path string, body []byte) bool {
-	if secret == "" || headerToken == "" {
-		return false
-	}
+// ComputeTimestampedHMAC computes the Control Plane WorkerClient HMAC-SHA256 signature over
+// UPPER(METHOD)\nPATH\nTIMESTAMP\nBODY using key (typically sha256_hex(rawToken)).
+func ComputeTimestampedHMAC(key, method, path, timestamp string, body []byte) string {
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write([]byte(strings.ToUpper(method)))
+	mac.Write([]byte("\n"))
+	mac.Write([]byte(path))
+	mac.Write([]byte("\n"))
+	mac.Write([]byte(timestamp))
+	mac.Write([]byte("\n"))
+	mac.Write(body)
+	return hex.EncodeToString(mac.Sum(nil))
+}
 
-	// 1. Constant-time direct shared-secret match
-	if subtle.ConstantTimeCompare([]byte(headerToken), []byte(secret)) == 1 {
-		return true
-	}
-
-	// 2. HMAC-SHA256 verification (with or without "sha256=" prefix)
-	rawSig := strings.TrimPrefix(strings.TrimSpace(headerToken), "sha256=")
+func verifyHMACDigest(providedHex, key, method, path, timestamp string, body []byte) bool {
+	rawSig := strings.TrimPrefix(strings.TrimSpace(providedHex), "sha256=")
 	providedBytes, err := hex.DecodeString(rawSig)
 	if err != nil || len(providedBytes) != sha256.Size {
 		return false
 	}
 
-	// Match METHOD\nPATH\nBODY format
-	expectedFull := hmac.New(sha256.New, []byte(secret))
+	// 1. Control Plane WorkerClient format: UPPER(METHOD)\nPATH\nTIMESTAMP\nBODY
+	if timestamp != "" {
+		expectedTS := hmac.New(sha256.New, []byte(key))
+		expectedTS.Write([]byte(strings.ToUpper(method)))
+		expectedTS.Write([]byte("\n"))
+		expectedTS.Write([]byte(path))
+		expectedTS.Write([]byte("\n"))
+		expectedTS.Write([]byte(timestamp))
+		expectedTS.Write([]byte("\n"))
+		expectedTS.Write(body)
+		if hmac.Equal(providedBytes, expectedTS.Sum(nil)) {
+			return true
+		}
+	}
+
+	// 2. Method+Path+Body format: UPPER(METHOD)\nPATH\nBODY
+	expectedFull := hmac.New(sha256.New, []byte(key))
 	expectedFull.Write([]byte(strings.ToUpper(method)))
 	expectedFull.Write([]byte("\n"))
 	expectedFull.Write([]byte(path))
@@ -522,10 +578,58 @@ func VerifyWorkerToken(secret, headerToken, method, path string, body []byte) bo
 		return true
 	}
 
-	// Match body-only HMAC format
-	expectedBody := hmac.New(sha256.New, []byte(secret))
+	// 3. Body-only HMAC format
+	expectedBody := hmac.New(sha256.New, []byte(key))
 	expectedBody.Write(body)
 	return hmac.Equal(providedBytes, expectedBody.Sum(nil))
+}
+
+// VerifyWorkerRequest validates worker authentication headers supporting:
+// - Control Plane WorkerClient timestamped HMAC (X-Worker-Timestamp + X-Worker-Signature / X-Worker-Token) signed with sha256_hex(secret) or raw secret
+// - Non-timestamped HMAC-SHA256 over METHOD\nPATH\nBODY or BODY
+// - Constant-time direct shared-secret match on X-Worker-Token
+func VerifyWorkerRequest(secret, tokenHeader, signatureHeader, timestampHeader, method, path string, body []byte) bool {
+	if secret == "" {
+		return false
+	}
+	tokenHeader = strings.TrimSpace(tokenHeader)
+	signatureHeader = strings.TrimSpace(signatureHeader)
+	timestampHeader = strings.TrimSpace(timestampHeader)
+	if tokenHeader == "" && signatureHeader == "" {
+		return false
+	}
+
+	secretHash := sha256HexString(secret)
+	candidateKeys := []string{secret, secretHash}
+
+	// If X-Worker-Signature is provided, strictly verify it against candidate keys.
+	if signatureHeader != "" {
+		for _, key := range candidateKeys {
+			if verifyHMACDigest(signatureHeader, key, method, path, timestampHeader, body) {
+				return true
+			}
+		}
+		return false
+	}
+
+	// Otherwise validate X-Worker-Token via constant-time match or HMAC-SHA256 signature.
+	if subtle.ConstantTimeCompare([]byte(tokenHeader), []byte(secret)) == 1 {
+		return true
+	}
+	if subtle.ConstantTimeCompare([]byte(tokenHeader), []byte(secretHash)) == 1 {
+		return true
+	}
+	for _, key := range candidateKeys {
+		if verifyHMACDigest(tokenHeader, key, method, path, timestampHeader, body) {
+			return true
+		}
+	}
+	return false
+}
+
+// VerifyWorkerToken validates X-Worker-Token against secret (without separate signature/timestamp headers).
+func VerifyWorkerToken(secret, headerToken, method, path string, body []byte) bool {
+	return VerifyWorkerRequest(secret, headerToken, "", "", method, path, body)
 }
 
 type managedJob struct {
@@ -585,8 +689,10 @@ func (s *WorkerServer) AuthMiddleware(next http.Handler) http.Handler {
 		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 
 		token := strings.TrimSpace(r.Header.Get("X-Worker-Token"))
-		if !VerifyWorkerToken(s.cfg.AuthToken, token, r.Method, r.URL.Path, bodyBytes) {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid or missing X-Worker-Token"})
+		signature := strings.TrimSpace(r.Header.Get("X-Worker-Signature"))
+		timestamp := strings.TrimSpace(r.Header.Get("X-Worker-Timestamp"))
+		if !VerifyWorkerRequest(s.cfg.AuthToken, token, signature, timestamp, r.Method, r.URL.Path, bodyBytes) {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid or missing worker authentication"})
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -699,8 +805,9 @@ func (s *WorkerServer) handleStartJob(w http.ResponseWriter, r *http.Request, jo
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON payload: " + err.Error()})
 		return
 	}
+	req.Normalize()
 	if strings.TrimSpace(req.SourcePath) == "" || strings.TrimSpace(req.TargetPath) == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "source_path and target_path are required"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "source_path/source_device/source_url and target_path/target_device/target_upload_url are required"})
 		return
 	}
 	if req.JobID == "" {
@@ -954,9 +1061,12 @@ func (s *WorkerServer) SendHeartbeat(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	tokenHash := sha256HexString(s.cfg.AuthToken)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Worker-Token", s.cfg.AuthToken)
-	req.Header.Set("X-Worker-Signature", ComputeHMACToken(s.cfg.AuthToken, http.MethodPost, req.URL.Path, body))
+	req.Header.Set("X-Worker-Timestamp", ts)
+	req.Header.Set("X-Worker-Signature", ComputeTimestampedHMAC(tokenHash, http.MethodPost, req.URL.Path, ts, body))
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
